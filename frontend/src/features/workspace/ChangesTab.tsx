@@ -19,12 +19,12 @@ export function ChangesTab({ job, uploads }: Props) {
 
   const choices = uploads.filter((u) => u.job_id && u.job_id !== job.id && u.job_status === "completed");
   const summary = useQuery({
-    queryKey: ["changes", job.id, job.finished_at, against],
+    queryKey: ["changes", job.id, job.rules_version, against],
     queryFn: () => api.changes(job.id, against),
   });
   const base = summary.data?.base;
   const list = useQuery({
-    queryKey: ["change-list", job.id, job.finished_at, against, kind, page],
+    queryKey: ["change-list", job.id, job.rules_version, against, kind, page],
     queryFn: () => api.changeList(job.id, kind, page, against),
     enabled: !!base,
     placeholderData: keepPreviousData,

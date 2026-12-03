@@ -2,7 +2,7 @@
 
 import csv
 import io
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Mapping
 
 from app.modules.connections.models import Connection
 from app.modules.connections.rules import CATEGORY_LABELS, SENIORITY_LABELS
@@ -33,7 +33,8 @@ def _line(values: list[object]) -> str:
     return buffer.getvalue()
 
 
-def rows(connections: Iterable[Connection]) -> Iterator[str]:
+def rows(connections: Iterable[Connection], labels: Mapping[str, str] = CATEGORY_LABELS) -> Iterator[str]:
+    """CSV lines. `labels`: the user's category labels (built-in and their own)."""
     yield "﻿" + _line(list(HEADER))  # BOM: Excel then reads the file as UTF-8
     for c in connections:
         yield _line(
@@ -45,7 +46,7 @@ def rows(connections: Iterable[Connection]) -> Iterator[str]:
                 c.company,
                 c.position,
                 c.connected_on.isoformat() if c.connected_on else "",
-                "; ".join(CATEGORY_LABELS.get(k, k) for k in c.categories),
+                "; ".join(labels.get(k, k) for k in c.categories),
                 SENIORITY_LABELS.get(c.seniority, c.seniority),
             ]
         )

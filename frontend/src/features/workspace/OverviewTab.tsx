@@ -17,7 +17,7 @@ const LAST = new Set(["other", "unknown"]);
 
 export function OverviewTab({ job, onPickCategory, onPickLevel }: Props) {
   const [asTable, setAsTable] = useState(false);
-  const stats = useQuery({ queryKey: ["stats", job.id, job.finished_at], queryFn: () => api.stats(job.id) });
+  const stats = useQuery({ queryKey: ["stats", job.id, job.rules_version], queryFn: () => api.stats(job.id) });
 
   // Biggest first; "Other" and "Unknown" always at the end so they don't crowd the real categories.
   const categoryBars = useMemo(

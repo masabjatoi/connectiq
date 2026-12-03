@@ -19,8 +19,9 @@ from app.core.logging import get_logger
 from app.db.session import unit_of_work
 from app.modules.connections import normalize, overrides, transform
 from app.modules.connections.models import Connection, RowIssue
-from app.modules.connections.rules import RULES_VERSION
+from app.modules.connections.ruleset import Ruleset
 from app.modules.jobs.models import ProcessingJob
+from app.modules.rules.service import load_ruleset
 from app.modules.uploads import reader
 from app.modules.uploads.models import Upload, UploadContent
 
@@ -138,9 +139,13 @@ def run(job_id: uuid.UUID) -> Outcome:
 
     order = normalize.slash_order([r.values.get("connected_on", "") for r in records])
     s = get_settings()
-    result = transform.transform(records, order, lambda n: _set_progress(job_id, n), s.progress_every_rows)
     with unit_of_work() as session:
-        finished = _finish(session, job_id, job.owner_id, job.upload_id, result)
+        ruleset = load_ruleset(session, job.owner_id)  # the user's own rules apply from the first file on
+    result = transform.transform(
+        records, order, lambda n: _set_progress(job_id, n), s.progress_every_rows, ruleset=ruleset
+    )
+    with unit_of_work() as session:
+        finished = _finish(session, job_id, job.owner_id, job.upload_id, result, ruleset)
     if finished:
         log.info("job.completed", job_id=str(job_id), rows=result.processed)
         return Outcome.COMPLETED
@@ -148,7 +153,12 @@ def run(job_id: uuid.UUID) -> Outcome:
 
 
 def _finish(
-    session: Session, job_id: uuid.UUID, owner_id: uuid.UUID, upload_id: uuid.UUID, result: transform.Outcome
+    session: Session,
+    job_id: uuid.UUID,
+    owner_id: uuid.UUID,
+    upload_id: uuid.UUID,
+    result: transform.Outcome,
+    ruleset: Ruleset,
 ) -> bool:
     job = session.get(ProcessingJob, job_id, with_for_update=True)
     if job is None or job.status != "processing":  # deleted, or another worker reclaimed it
@@ -182,7 +192,7 @@ def _finish(
     job.duplicate_rows = result.duplicates
     job.warning_rows = result.warning_rows
     job.summary = transform.summarize(result.rows)
-    job.rules_version = RULES_VERSION
+    job.rules_version = ruleset.version  # a later rules change makes this stale and re-classifies
     job.finished_at = now()
     # The temporary copy of the file is no longer needed once its results are saved.
     session.execute(delete(UploadContent).where(UploadContent.upload_id == upload_id))

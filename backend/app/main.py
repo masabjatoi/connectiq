@@ -12,6 +12,7 @@ from app.db.session import UnitOfWorkMiddleware
 from app.modules.auth.router import router as auth_router
 from app.modules.connections.router import router as insights_router
 from app.modules.jobs.router import router as jobs_router
+from app.modules.rules.router import router as rules_router
 from app.modules.uploads.router import router as uploads_router
 
 
@@ -33,6 +34,7 @@ def create_app() -> FastAPI:
     app.include_router(uploads_router)
     app.include_router(jobs_router)
     app.include_router(insights_router)
+    app.include_router(rules_router)
     return app
 
 

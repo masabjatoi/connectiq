@@ -91,3 +91,33 @@ def normalize_email(value: str | None) -> str | None:
         return None
     text = text.lower()
     return text if _EMAIL.match(text) and len(text) <= 254 else None
+
+
+# Legal-form words dropped from the end of a company name, so "Acme", "Acme Inc." and "ACME (Pvt) Ltd" match.
+COMPANY_SUFFIXES = frozenset(
+    {
+        "inc", "incorporated", "llc", "ltd", "limited", "pvt", "private", "corp", "corporation", "co",
+        "gmbh", "plc", "llp", "lp", "pte", "pty", "smc", "bv", "nv", "ag", "sa", "srl", "sarl", "spa",
+        "kk", "sdn", "bhd", "oy", "ab", "as",
+    }
+)  # fmt: skip
+
+
+def company_key(value: str | None) -> str | None:
+    """A company name in a form for grouping: lower case, no accents or punctuation, no legal suffix."""
+    if not value:
+        return None
+    text = unicodedata.normalize("NFKD", value)
+    text = "".join(ch for ch in text if not unicodedata.combining(ch)).lower().replace("&", " and ")
+    words: list[str] = []
+    previous_was_letter = False
+    for word in re.sub(r"[^a-z0-9]+", " ", text).split():
+        is_letter = len(word) == 1 and word.isalpha()
+        if is_letter and previous_was_letter:
+            words[-1] += word  # "S.A." / "L.L.C." arrive as single letters: one word ("sa", "llc")
+        else:
+            words.append(word)
+        previous_was_letter = is_letter
+    while len(words) > 1 and words[-1] in COMPANY_SUFFIXES:
+        words.pop()
+    return " ".join(words) or None

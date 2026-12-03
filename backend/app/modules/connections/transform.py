@@ -14,11 +14,12 @@ from typing import Any
 
 from app.modules.connections.normalize import (
     clean_text,
+    company_key,
     normalize_email,
     normalize_profile_url,
     parse_date,
 )
-from app.modules.connections.rules import classify, seniority
+from app.modules.connections.ruleset import BUILTIN, Ruleset
 from app.modules.uploads.reader import Record
 
 
@@ -41,7 +42,9 @@ class Outcome:
     warning_rows: int = 0
 
 
-def transform_record(record: Record, date_order: str) -> tuple[dict[str, Any] | None, list[Issue]]:
+def transform_record(
+    record: Record, date_order: str, ruleset: Ruleset = BUILTIN
+) -> tuple[dict[str, Any] | None, list[Issue]]:
     v = record.values
     n = record.row_number
     issues: list[Issue] = []
@@ -68,7 +71,8 @@ def transform_record(record: Record, date_order: str) -> tuple[dict[str, Any] | 
 
     company, position = clean_text(v.get("company")), clean_text(v.get("position"))
     full_name = " ".join(p for p in (first, last) if p) or None
-    categories = list(classify(position).categories)
+    classified = ruleset.classify(position)
+    categories = list(classified.categories)
     row = {
         "row_number": n,
         "first_name": first,
@@ -78,12 +82,13 @@ def transform_record(record: Record, date_order: str) -> tuple[dict[str, Any] | 
         "profile_key": profile.key if profile else None,
         "email": email,
         "company": company,
+        "company_key": company_key(company),
         "position": position,
         "connected_on": connected_on,
         "categories": categories,
         "auto_categories": list(categories),
         "categories_overridden": False,
-        "seniority": seniority(position, categories),
+        "seniority": classified.seniority,
         "search_text": " ".join(p for p in (full_name, company, position) if p).lower(),
     }
     return row, issues
@@ -94,6 +99,7 @@ def transform(
     date_order: str,
     on_progress: Callable[[int], None] | None = None,
     progress_every: int = 500,
+    ruleset: Ruleset = BUILTIN,
 ) -> Outcome:
     out = Outcome()
     first_row_for_key: dict[str, int] = {}
@@ -101,7 +107,7 @@ def transform(
         out.processed += 1
         if on_progress is not None and out.processed % progress_every == 0:
             on_progress(out.processed)
-        row, issues = transform_record(record, date_order)
+        row, issues = transform_record(record, date_order, ruleset)
         if row is None:
             out.skipped += 1
             out.issues.extend(issues)

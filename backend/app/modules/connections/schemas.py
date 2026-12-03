@@ -19,6 +19,7 @@ class ConnectionOut(BaseModel):
     auto_categories: list[str]
     categories_overridden: bool
     seniority: str
+    company_key: str | None
 
     model_config = {"from_attributes": True}
 
@@ -74,10 +75,6 @@ class UnmatchedTitlesOut(BaseModel):
     items: list[TitleCountOut]
 
 
-class TitleFixOut(BaseModel):
-    updated: int
-
-
 class ComparedFileOut(BaseModel):
     job_id: uuid.UUID
     upload_id: uuid.UUID
@@ -95,7 +92,8 @@ class ChangesOut(BaseModel):
 
 
 class CompanyOut(BaseModel):
-    name: str
+    key: str  # normalized name: what the company is grouped and filtered by
+    name: str  # the most common spelling in the file
     count: int
     categories: dict[str, int]
     seniority: dict[str, int]

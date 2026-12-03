@@ -103,24 +103,6 @@ def test_fix_without_profile_url_stays_on_that_row(user_client: TestClient, sent
     assert people["Ann"]["categories"] == ["other"]  # same title, untouched
 
 
-def test_fix_all_with_a_title(user_client: TestClient, sent: list[Any]) -> None:
-    job = completed_job(user_client, FIRST)["id"]
-    response = user_client.post(
-        f"/api/v1/jobs/{job}/categories/by-title",
-        json={"title": "  VISIONARY ", "categories": ["consulting"]},
-    )
-    assert response.status_code == 200, response.text
-    assert response.json() == {"updated": 3}  # Ann, Bob and Dan, whatever the case
-    assert set(_people(user_client, job, categories=["consulting"])) == {"Ann", "Bob", "Dan"}
-    assert _counts(user_client, job) == {"consulting": 3, "founder": 1, "hr_recruitment": 1, "other": 1}
-    titles = user_client.get(f"/api/v1/jobs/{job}/unmatched-titles").json()
-    assert titles["items"][0] == {"title": "Visionary", "count": 3, "fixed": 3}
-    missing = user_client.post(
-        f"/api/v1/jobs/{job}/categories/by-title", json={"title": "Nobody", "categories": ["finance"]}
-    )
-    assert missing.json() == {"updated": 0}
-
-
 def test_fixes_are_private_to_their_owner(user_client: TestClient, sent: list[Any]) -> None:
     job = completed_job(user_client, FIRST)["id"]
     ann = _people(user_client, job)["Ann"]["id"]
@@ -128,10 +110,6 @@ def test_fixes_are_private_to_their_owner(user_client: TestClient, sent: list[An
     sign_up(intruder, "intruder@example.com")
     assert _fix(intruder, job, ann, ["founder"]).status_code == 404
     assert intruder.delete(f"/api/v1/jobs/{job}/connections/{ann}/categories").status_code == 404
-    by_title = intruder.post(
-        f"/api/v1/jobs/{job}/categories/by-title", json={"title": "Visionary", "categories": ["founder"]}
-    )
-    assert by_title.status_code == 404
     for path in ("unmatched-titles", "changes", "changes/added", "companies", "stats"):
         assert intruder.get(f"/api/v1/jobs/{job}/{path}").status_code == 404, path
     # The intruder's own fix for the same person never touches the owner's data.

@@ -103,3 +103,37 @@ def test_0002_backfills_existing_results_and_downgrades(scratch_url: str) -> Non
     engine.dispose()
     assert "seniority" not in columns and "auto_categories" not in columns
     assert "category_overrides" not in tables
+
+
+def test_0003_backfills_company_keys_and_downgrade_removes_own_categories(scratch_url: str) -> None:
+    config = Config("alembic.ini")
+    command.upgrade(config, "0001")
+    ids = _insert_old_results(scratch_url)
+    engine = create_engine(scratch_url)
+    with engine.begin() as conn:
+        conn.execute(
+            text("UPDATE connections SET company = 'Acme (Pvt) Ltd' WHERE id = :id"), {"id": ids["c1"]}
+        )
+    command.upgrade(config, "0003")
+    with engine.begin() as conn:
+        key = conn.scalar(text("SELECT company_key FROM connections WHERE id = :id"), {"id": ids["c1"]})
+        assert key == "acme"
+        assert conn.scalar(text("SELECT rules_revision FROM users")) == 0
+        # An own category on a fixed person and in the rules' answer.
+        conn.execute(
+            text(
+                "UPDATE connections SET categories = ARRAY['c_0123456789'], categories_overridden = true,"
+                " auto_categories = ARRAY['c_0123456789', 'founder', 'c_level'] WHERE id = :id"
+            ),
+            {"id": ids["c2"]},
+        )
+    command.downgrade(config, "0002")
+    with engine.connect() as conn:
+        row = conn.execute(
+            text("SELECT categories, auto_categories, categories_overridden FROM connections WHERE id = :id"),
+            {"id": ids["c2"]},
+        ).one()
+    engine.dispose()
+    # Only the own category goes; the built-in "c_level" (which also starts with "c_") stays.
+    assert row.auto_categories == ["founder", "c_level"]
+    assert row.categories == ["founder", "c_level"] and row.categories_overridden is False

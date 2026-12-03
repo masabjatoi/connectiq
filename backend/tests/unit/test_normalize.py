@@ -4,6 +4,7 @@ import pytest
 
 from app.modules.connections.normalize import (
     clean_text,
+    company_key,
     normalize_email,
     normalize_profile_url,
     parse_date,
@@ -89,3 +90,27 @@ def test_clean_text_trims_collapses_and_drops_control_characters() -> None:
     assert clean_text("   ") is None
     assert clean_text("é") == "é"  # NFC
     assert len(clean_text("x" * 1000) or "") == 500
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ("Acme", "acme"),
+        ("Acme Inc.", "acme"),
+        ("ACME (Pvt) Ltd", "acme"),
+        ("Acme Private Limited", "acme"),
+        ("Acme SMC-Private Limited", "acme"),
+        ("Acme, LLC", "acme"),
+        ("Acme Ltd Pakistan", "acme ltd pakistan"),  # only trailing legal words are dropped
+        ("Acme, L.L.C.", "acme"),
+        ("A B C Consulting", "abc consulting"),
+        ("Société Générale S.A.", "societe generale"),
+        ("Systems Limited", "systems"),
+        ("Limited", "limited"),  # never emptied
+        ("Johnson & Johnson", "johnson and johnson"),
+        ("  ", None),
+        (None, None),
+    ],
+)
+def test_company_key(value: str | None, expected: str | None) -> None:
+    assert company_key(value) == expected

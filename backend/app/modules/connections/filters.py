@@ -5,13 +5,14 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from app.modules.connections.rules import CATEGORY_KEYS, SENIORITY_KEYS
+from app.modules.connections.rules import SENIORITY_KEYS
+from app.modules.connections.ruleset import is_category_key
 
 MissingField = Literal["company", "position", "email", "profile_url"]
 
 
 class ConnectionFilters(BaseModel):
-    categories: list[str] = Field(default_factory=list, max_length=len(CATEGORY_KEYS))
+    categories: list[str] = Field(default_factory=list, max_length=50)
     q: str | None = Field(default=None, max_length=100)
     company: str | None = Field(default=None, max_length=100)
     # Exactly this company (case-insensitive), as chosen in the company view.
@@ -25,8 +26,8 @@ class ConnectionFilters(BaseModel):
     @field_validator("categories")
     @classmethod
     def _known_categories(cls, value: list[str]) -> list[str]:
-        unknown = [v for v in value if v not in CATEGORY_KEYS]
-        if unknown:
+        # Shape only: a key of a category the user doesn't have simply matches nothing.
+        if not all(is_category_key(v) for v in value):
             raise ValueError("Unknown category.")
         return list(dict.fromkeys(value))
 

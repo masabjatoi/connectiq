@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.core.pagination import PageParams, Sort, paginate
 from app.modules.connections.filters import ConnectionFilters, escape_like
 from app.modules.connections.models import Connection, RowIssue
+from app.modules.connections.normalize import company_key
 
 SORT_COLUMNS: dict[str, Any] = {
     "name": func.lower(Connection.full_name),
@@ -47,7 +48,7 @@ class ConnectionRepository:
                 func.lower(Connection.company).like(f"%{escape_like(f.company.lower())}%", escape="\\")
             )
         if f.company_is:
-            stmt = stmt.where(func.lower(Connection.company) == f.company_is.lower())
+            stmt = stmt.where(Connection.company_key == company_key(f.company_is))
         if f.seniority:
             stmt = stmt.where(Connection.seniority.in_(f.seniority))
         if f.connected_from:

@@ -171,6 +171,7 @@ def change_page(
 
 @dataclass
 class CompanyRow:
+    key: str
     name: str
     count: int
     categories: dict[str, int]
@@ -187,13 +188,19 @@ def companies(
     sort: CompanySort,
     params: PageParams,
 ) -> tuple[list[CompanyRow], int]:
-    """Connections grouped by company (case-insensitive). With categories chosen, only those connections count."""
-    key = func.lower(Connection.company)
-    where = [Connection.owner_id == owner_id, Connection.job_id == job_id, Connection.company.is_not(None)]
+    """Connections grouped by company (normalize.company_key: case, punctuation and legal suffixes ignored).
+
+    With categories chosen, only those connections count."""
+    key = Connection.company_key
+    where = [
+        Connection.owner_id == owner_id,
+        Connection.job_id == job_id,
+        Connection.company_key.is_not(None),
+    ]
     if categories:
         where.append(Connection.categories.overlap(categories))
     if q:
-        where.append(key.like(f"%{escape_like(q.lower())}%", escape="\\"))
+        where.append(func.lower(Connection.company).like(f"%{escape_like(q.lower())}%", escape="\\"))
     grouped = (
         select(
             key.label("key"),
@@ -217,15 +224,17 @@ def companies(
     for r in session.execute(
         select(inner.c.key, inner.c.category, func.count()).group_by(inner.c.key, inner.c.category)
     ):
-        by_category[r[0]][r[1]] = int(r[2])
+        by_category[str(r[0])][r[1]] = int(r[2])
     by_level: dict[str, dict[str, int]] = {k: {} for k in keys}
     for r in session.execute(
         select(key, Connection.seniority, func.count())
         .where(*where, key.in_(keys))
         .group_by(key, Connection.seniority)
     ):
-        by_level[r[0]][r[1]] = int(r[2])
-    return [CompanyRow(r.name, int(r.n), by_category[r.key], by_level[r.key]) for r in page], total
+        by_level[str(r[0])][r[1]] = int(r[2])
+    return [
+        CompanyRow(str(r.key), r.name, int(r.n), by_category[r.key], by_level[r.key]) for r in page
+    ], total
 
 
 # --- Chart numbers ------------------------------------------------------------------------------------------------

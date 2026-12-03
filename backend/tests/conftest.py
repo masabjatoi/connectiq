@@ -16,6 +16,7 @@ os.environ["REDIS_URL"] = _env(
 )
 os.environ["APP_ENV"] = "test"
 
+import uuid
 from collections.abc import Callable, Iterator
 from typing import Any
 
@@ -34,6 +35,8 @@ from app.main import app
 TABLES = [
     "row_issues",
     "category_overrides",
+    "classification_rules",
+    "custom_categories",
     "connections",
     "processing_jobs",
     "upload_contents",
@@ -71,6 +74,22 @@ def sent() -> Iterator[list[tuple[str, tuple[Any, ...]]]]:
     """Captures tasks that would have been sent to Celery."""
     captured: list[tuple[str, tuple[Any, ...]]] = []
     tasks.set_sender_for_tests(lambda name, args: captured.append((name, args)))
+    yield captured
+
+
+@pytest.fixture
+def run_tasks() -> Iterator[list[tuple[str, tuple[Any, ...]]]]:
+    """Like `sent`, but re-classification tasks also run at once, as the worker would run them."""
+    from app.modules.rules import reclassify
+
+    captured: list[tuple[str, tuple[Any, ...]]] = []
+
+    def run(name: str, args: tuple[Any, ...]) -> None:
+        captured.append((name, args))
+        if name == "rules.reclassify":
+            assert reclassify.run(uuid.UUID(args[0])) is not None
+
+    tasks.set_sender_for_tests(run)
     yield captured
 
 

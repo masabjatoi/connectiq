@@ -5,7 +5,6 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 from app.modules.connections.filters import ConnectionFilters
-from app.modules.connections.rules import CATEGORY_KEYS, CATEGORY_LABELS
 from app.modules.jobs.models import ProcessingJob
 
 
@@ -37,6 +36,8 @@ class JobOut(BaseModel):
     missing_company: int
     missing_position: int
     rules_version: str | None
+    # False while the results are being re-classified with the user's latest rules.
+    rules_current: bool
     error_code: str | None
     error_message: str | None
     retryable: bool
@@ -45,7 +46,9 @@ class JobOut(BaseModel):
     finished_at: datetime | None
 
     @classmethod
-    def build(cls, job: ProcessingJob, *, retryable: bool) -> "JobOut":
+    def build(
+        cls, job: ProcessingJob, *, retryable: bool, categories: list[tuple[str, str]], rules_current: bool
+    ) -> "JobOut":
         counts = (job.summary or {}).get("categories", {})
         if job.status == "completed":
             progress = 100
@@ -67,13 +70,13 @@ class JobOut(BaseModel):
             duplicate_rows=job.duplicate_rows,
             warning_rows=job.warning_rows,
             category_counts=[
-                CategoryCount(key=k, label=CATEGORY_LABELS[k], count=int(counts.get(k, 0)))
-                for k in CATEGORY_KEYS
+                CategoryCount(key=k, label=label, count=int(counts.get(k, 0))) for k, label in categories
             ],
             with_email=int((job.summary or {}).get("with_email", 0)),
             missing_company=int((job.summary or {}).get("missing_company", 0)),
             missing_position=int((job.summary or {}).get("missing_position", 0)),
             rules_version=job.rules_version,
+            rules_current=rules_current,
             error_code=job.error_code,
             error_message=job.error_message,
             retryable=retryable,

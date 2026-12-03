@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Text, func
+from sqlalchemy import DateTime, ForeignKey, Integer, Text, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, IdMixin, TimestampMixin
@@ -13,6 +13,8 @@ class User(IdMixin, TimestampMixin, Base):
     # Stored lower-cased (the service normalizes), so a plain unique constraint is case-insensitive.
     email: Mapped[str] = mapped_column(Text, unique=True)
     password_hash: Mapped[str] = mapped_column(Text)
+    # Raised on every change to the user's rules or categories; results classified with an older one are redone.
+    rules_revision: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
 
 
 class UserSession(IdMixin, Base):

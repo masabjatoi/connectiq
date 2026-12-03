@@ -9,7 +9,11 @@ import type {
   Connection,
   Job,
   Page,
+  Preview,
   ResultFilters,
+  BuiltinRules,
+  Rule,
+  RuleInput,
   RowIssue,
   SortState,
   Stats,
@@ -72,7 +76,18 @@ export const api = {
   register: (email: string, password: string) => request<User>("POST", "/auth/register", { json: { email, password } }),
   logout: () => request<void>("POST", "/auth/logout"),
 
-  categories: () => request<Category[]>("GET", "/meta/categories"),
+  /** Built-in categories, then the user's own. */
+  categories: () => request<Category[]>("GET", "/categories"),
+  createCategory: (label: string) => request<Category>("POST", "/categories", { json: { label } }),
+  renameCategory: (key: string, label: string) => request<Category>("PATCH", `/categories/${key}`, { json: { label } }),
+  deleteCategory: (key: string) => request<void>("DELETE", `/categories/${key}`),
+  rules: () => request<Rule[]>("GET", "/rules"),
+  createRule: (rule: RuleInput) => request<Rule>("POST", "/rules", { json: rule }),
+  updateRule: (id: string, rule: RuleInput) => request<Rule>("PUT", `/rules/${id}`, { json: rule }),
+  deleteRule: (id: string) => request<void>("DELETE", `/rules/${id}`),
+  previewRule: (position: string, draft?: RuleInput, jobId?: string) =>
+    request<Preview>("POST", "/rules/preview", { json: { position, draft: draft ?? null, job_id: jobId ?? null } }),
+  builtinRules: () => request<BuiltinRules>("GET", "/rules/builtin"),
   uploads: () => request<Page<Upload>>("GET", "/uploads", { params: new URLSearchParams({ page_size: "20" }) }),
   upload: (file: File) => {
     const form = new FormData();
@@ -93,8 +108,6 @@ export const api = {
     request<Connection>("PUT", `/jobs/${jobId}/connections/${connectionId}/categories`, { json: { categories } }),
   resetCategories: (jobId: string, connectionId: string) =>
     request<Connection>("DELETE", `/jobs/${jobId}/connections/${connectionId}/categories`),
-  fixByTitle: (jobId: string, title: string, categories: string[]) =>
-    request<{ updated: number }>("POST", `/jobs/${jobId}/categories/by-title`, { json: { title, categories } }),
   unmatchedTitles: (jobId: string) =>
     request<UnmatchedTitles>("GET", `/jobs/${jobId}/unmatched-titles`, { params: new URLSearchParams({ limit: "100" }) }),
   changes: (jobId: string, against?: string) =>

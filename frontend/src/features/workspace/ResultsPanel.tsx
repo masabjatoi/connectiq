@@ -13,7 +13,7 @@ import { ChangesTab } from "./ChangesTab";
 import { CompaniesTab } from "./CompaniesTab";
 import { FilterControls } from "./FilterControls";
 import { OverviewTab } from "./OverviewTab";
-import { TitlesTab } from "./TitlesTab";
+import { RulesTab } from "./RulesTab";
 
 interface Props {
   job: Job;
@@ -23,7 +23,7 @@ interface Props {
   initialFilters: ResultFilters;
 }
 
-type TabKey = "connections" | "overview" | "companies" | "changes" | "titles";
+type TabKey = "connections" | "overview" | "companies" | "changes" | "rules";
 
 const PAGE_SIZE = 50;
 const SORTABLE: Record<string, NonNullable<SortState["sort"]>> = {
@@ -57,6 +57,14 @@ export function ResultsPanel({ job, categories, levels, uploads, initialFilters 
         </Button>
       }
     >
+      {!job.rules_current && (
+        <Alert
+          type="info"
+          showIcon
+          style={{ marginBottom: 12 }}
+          message="Applying your latest rules to all your files. The numbers below update in a moment."
+        />
+      )}
       <Tabs
         activeKey={tab}
         onChange={(k) => setTab(k as TabKey)}
@@ -100,9 +108,11 @@ export function ResultsPanel({ job, categories, levels, uploads, initialFilters 
           },
           { key: "changes", label: "Changes", children: <ChangesTab job={job} uploads={uploads} /> },
           {
-            key: "titles",
-            label: "Unrecognised titles",
-            children: <TitlesTab job={job} categories={categories} onShowTitle={(title) => show({ categories: ["other"] }, title)} />,
+            key: "rules",
+            label: "Rules",
+            children: (
+              <RulesTab job={job} categories={categories} levels={levels} onShowTitle={(title) => show({ categories: ["other"] }, title)} />
+            ),
           },
         ]}
       />
@@ -134,13 +144,13 @@ function ConnectionsTab({ job, categories, levels, filters, setFilters, search, 
   useEffect(() => setPage(1), [effective, sort]);
 
   const rows = useQuery({
-    queryKey: ["connections", job.id, effective, sort, page],
+    queryKey: ["connections", job.id, job.rules_version, effective, sort, page],
     queryFn: () => api.connections(job.id, effective, sort, page, PAGE_SIZE),
     placeholderData: keepPreviousData,
   });
 
   const refresh = () => {
-    for (const key of ["job", "connections", "unmatched", "companies", "changes", "change-list"]) {
+    for (const key of ["job", "connections", "unmatched", "companies", "changes", "change-list", "stats"]) {
       void queryClient.invalidateQueries({ queryKey: [key, job.id] });
     }
   };

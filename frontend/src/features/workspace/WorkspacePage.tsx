@@ -27,7 +27,8 @@ export function WorkspacePage() {
     queryKey: ["job", jobId],
     queryFn: () => api.job(jobId!),
     enabled: !!jobId,
-    refetchInterval: (q) => (isActive(q.state.data?.status) ? 1000 : false),
+    // Poll while processing, and while results are being re-classified after a rules change.
+    refetchInterval: (q) => (isActive(q.state.data?.status) ? 1000 : q.state.data?.rules_current === false ? 1500 : false),
   });
 
   // When a job finishes, refresh the upload list so its status is current.

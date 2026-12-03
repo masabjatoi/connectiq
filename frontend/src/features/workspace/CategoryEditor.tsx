@@ -54,6 +54,7 @@ export function CategoryEditor({ open, heading, scope, categories, initial, auto
       <Space direction="vertical" style={{ width: "100%" }}>
         <Select
           mode="multiple"
+          optionFilterProp="label"
           autoFocus
           maxCount={5}
           style={{ width: "100%" }}

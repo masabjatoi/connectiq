@@ -31,7 +31,7 @@ export function CompaniesTab({ job, categories, onPickCompany }: Props) {
   const categoryLabel = Object.fromEntries(categories.map((c) => [c.key, c.label]));
 
   const companies = useQuery({
-    queryKey: ["companies", job.id, job.finished_at, only, q, sort, page],
+    queryKey: ["companies", job.id, job.rules_version, only, q, sort, page],
     queryFn: () => api.companies(job.id, { categories: only, q, sort, page }),
     placeholderData: keepPreviousData,
   });
@@ -43,6 +43,7 @@ export function CompaniesTab({ job, categories, onPickCompany }: Props) {
           <label className="ciq-label">Only count people in</label>
           <Select
             mode="multiple"
+            optionFilterProp="label"
             allowClear
             placeholder="All categories"
             style={{ width: "100%" }}
@@ -71,7 +72,7 @@ export function CompaniesTab({ job, categories, onPickCompany }: Props) {
       </Row>
       {companies.isError && <Alert type="error" showIcon message={(companies.error as Error).message} />}
       <Table<Company>
-        rowKey={(c) => c.name.toLowerCase()}
+        rowKey="key"
         size="middle"
         loading={companies.isFetching}
         dataSource={companies.data?.items ?? []}
@@ -111,8 +112,8 @@ export function CompaniesTab({ job, categories, onPickCompany }: Props) {
         ]}
       />
       <Typography.Paragraph type="secondary" style={{ marginTop: 8 }}>
-        Click a company to see its people in the Connections tab. Company names are grouped ignoring upper and lower case only,
-        so "Acme" and "Acme Inc" are listed separately.
+        Click a company to see its people in the Connections tab. Spellings are grouped ignoring case, punctuation and legal
+        endings, so "Acme", "Acme Inc." and "ACME (Pvt) Ltd" count as one company.
       </Typography.Paragraph>
     </>
   );

@@ -24,6 +24,7 @@ class Connection(IdMixin, Base):
         # Applying a saved category fix finds the person in every job of the owner.
         Index("ix_connections_owner_profile_key", "owner_id", "profile_key"),
         Index("ix_connections_categories", "categories", postgresql_using="gin"),
+        Index("ix_connections_job_company_key", "job_id", "company_key"),
         Index(
             "ix_connections_search",
             "search_text",
@@ -42,6 +43,8 @@ class Connection(IdMixin, Base):
     profile_key: Mapped[str | None] = mapped_column(Text)
     email: Mapped[str | None] = mapped_column(Text)
     company: Mapped[str | None] = mapped_column(Text)
+    # The company name without case, punctuation or legal suffix (normalize.company_key): grouping and exact match.
+    company_key: Mapped[str | None] = mapped_column(Text)
     position: Mapped[str | None] = mapped_column(Text)
     connected_on: Mapped[date | None] = mapped_column(Date)
     categories: Mapped[list[str]] = mapped_column(ARRAY(Text))

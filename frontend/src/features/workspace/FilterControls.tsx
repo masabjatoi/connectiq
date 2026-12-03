@@ -33,6 +33,7 @@ export function FilterControls({ value, onChange, categories, levels, showMissin
         <label className="ciq-label">Categories</label>
         <Select
           mode="multiple"
+          optionFilterProp="label"
           allowClear
           placeholder="All categories"
           style={{ width: "100%" }}
@@ -46,6 +47,7 @@ export function FilterControls({ value, onChange, categories, levels, showMissin
         <label className="ciq-label">Seniority</label>
         <Select
           mode="multiple"
+          optionFilterProp="label"
           allowClear
           placeholder="All levels"
           style={{ width: "100%" }}
@@ -96,6 +98,7 @@ export function FilterControls({ value, onChange, categories, levels, showMissin
           <label className="ciq-label">Missing information</label>
           <Select
             mode="multiple"
+            optionFilterProp="label"
             allowClear
             placeholder="Any"
             style={{ width: "100%" }}

@@ -1,4 +1,4 @@
-"""Phase 2 routes on a completed job: category fixes, unrecognised titles, changes, companies and chart numbers."""
+"""Routes on a completed job: category fixes, unrecognised titles, changes, companies and chart numbers."""
 
 import uuid
 
@@ -13,7 +13,7 @@ from app.modules.auth.deps import current_user
 from app.modules.auth.models import User
 from app.modules.connections import insights, overrides
 from app.modules.connections.models import Connection
-from app.modules.connections.rules import CATEGORY_KEYS, SENIORITY_LABELS
+from app.modules.connections.rules import SENIORITY_LABELS
 from app.modules.connections.schemas import (
     ChangesOut,
     CompanyOut,
@@ -23,10 +23,10 @@ from app.modules.connections.schemas import (
     MonthCount,
     StatsOut,
     TitleCountOut,
-    TitleFixOut,
     UnmatchedTitlesOut,
 )
 from app.modules.jobs.router import completed_job
+from app.modules.rules import service as rules_service
 from app.modules.uploads.models import Upload
 
 router = APIRouter(prefix="/api/v1/jobs/{job_id}", tags=["insights"])
@@ -54,6 +54,9 @@ def fix_categories(
     """Replace one person's categories. The fix also applies to this person in other and future files."""
     job = completed_job(db, user, job_id)
     connection = _connection(db, user, job.id, connection_id)
+    rules_service.require_known_categories(db, user.id, body.categories)
+    order = {k: i for i, (k, _, _) in enumerate(rules_service.user_categories(db, user.id))}
+    body.categories.sort(key=order.__getitem__)
     overrides.set_categories(db, user.id, connection, body)
     return ConnectionOut.model_validate(connection)
 
@@ -70,18 +73,6 @@ def reset_categories(
     connection = _connection(db, user, job.id, connection_id)
     overrides.reset_categories(db, user.id, connection)
     return ConnectionOut.model_validate(connection)
-
-
-@router.post("/categories/by-title", response_model=TitleFixOut)
-def fix_categories_by_title(
-    job_id: uuid.UUID,
-    body: overrides.TitleFix,
-    user: User = Depends(current_user),
-    db: Session = Depends(get_session),
-) -> TitleFixOut:
-    """Give every connection in this file with exactly this title the same categories."""
-    job = completed_job(db, user, job_id)
-    return TitleFixOut(updated=overrides.fix_by_title(db, user.id, job.id, body))
 
 
 @router.get("/unmatched-titles", response_model=UnmatchedTitlesOut)
@@ -162,14 +153,15 @@ def companies(
     db: Session = Depends(get_session),
 ) -> Page[CompanyOut]:
     job = completed_job(db, user, job_id)
-    chosen = [c for c in dict.fromkeys(categories) if c in CATEGORY_KEYS]
+    known = {k for k, _, _ in rules_service.user_categories(db, user.id)}
+    chosen = [c for c in dict.fromkeys(categories) if c in known]
     text = " ".join(q.split()) if q else None
     rows, total = insights.companies(
         db, user.id, job.id, categories=chosen, q=text or None, sort=sort, params=params
     )
     return Page[CompanyOut](
         items=[
-            CompanyOut(name=r.name, count=r.count, categories=r.categories, seniority=r.seniority)
+            CompanyOut(key=r.key, name=r.name, count=r.count, categories=r.categories, seniority=r.seniority)
             for r in rows
         ],
         total=total,

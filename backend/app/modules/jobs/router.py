@@ -17,19 +17,30 @@ from app.modules.connections import export
 from app.modules.connections.filters import ConnectionFilters
 from app.modules.connections.repository import SORT_KEYS, ConnectionRepository
 from app.modules.connections.rules import CATEGORIES, SENIORITY_LEVELS
+from app.modules.connections.ruleset import ruleset_version
 from app.modules.connections.schemas import CategoryOut, ConnectionOut, RowIssueOut, issue_out
 from app.modules.jobs import service
 from app.modules.jobs.models import ProcessingJob
 from app.modules.jobs.pipeline import is_stale
 from app.modules.jobs.repository import JobRepository
 from app.modules.jobs.schemas import JobOut, ProcessRequest
+from app.modules.rules import service as rules_service
 from app.modules.uploads.repository import UploadRepository
 
 router = APIRouter(prefix="/api/v1", tags=["jobs"])
 
 
-def _out(job: ProcessingJob) -> JobOut:
-    return JobOut.build(job, retryable=job.status == "failed" or is_stale(job))
+def _out(db: Session, user: User, job: ProcessingJob) -> JobOut:
+    current = ruleset_version(user.rules_revision)
+    rules_current = job.status != "completed" or job.rules_version == current
+    if not rules_current:
+        rules_service.request_reclassify(user.id, current)
+    return JobOut.build(
+        job,
+        retryable=job.status == "failed" or is_stale(job),
+        categories=[(k, label) for k, label, _ in rules_service.user_categories(db, user.id)],
+        rules_current=rules_current,
+    )
 
 
 def result_filters(
@@ -85,21 +96,21 @@ def process_upload(
     )
     if not started.created:
         response.status_code = status.HTTP_200_OK
-    return _out(started.job)
+    return _out(db, user, started.job)
 
 
 @router.get("/jobs/{job_id}", response_model=JobOut)
 def get_job(
     job_id: uuid.UUID, user: User = Depends(current_user), db: Session = Depends(get_session)
 ) -> JobOut:
-    return _out(JobRepository(db, user.id).get(job_id))
+    return _out(db, user, JobRepository(db, user.id).get(job_id))
 
 
 @router.post("/jobs/{job_id}/retry", status_code=status.HTTP_202_ACCEPTED, response_model=JobOut)
 def retry_job(
     job_id: uuid.UUID, user: User = Depends(current_user), db: Session = Depends(get_session)
 ) -> JobOut:
-    return _out(service.retry(db, JobRepository(db, user.id), job_id))
+    return _out(db, user, service.retry(db, JobRepository(db, user.id), job_id))
 
 
 @router.get("/jobs/{job_id}/connections", response_model=Page[ConnectionOut])
@@ -149,7 +160,7 @@ def export_csv(
     connections = list(
         ConnectionRepository(db, user.id).stream(job.id, filters, sort, get_settings().export_max_rows)
     )
-    lines = list(export.rows(connections))
+    lines = list(export.rows(connections, rules_service.category_labels(db, user.id)))
     filename = f"connectiq-results-{job.id.hex[:8]}.csv"
     return StreamingResponse(
         iter(lines),

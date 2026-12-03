@@ -56,8 +56,12 @@ file you upload is `Connections.csv` inside it. The note lines LinkedIn puts abo
    - **Companies**: your connections grouped by company, with what they do and how senior they are. Narrow it
      to categories ("companies where I know HR people") and click a company to see its people.
    - **Changes**: after you upload a newer export, who is new and who is no longer there, matched by profile URL.
-   - **Unrecognised titles**: the most common job titles the rules put in "Other". Give a title its categories
-     in one click, which also teaches ConnectIQ about those people for future uploads.
+   - **Rules**: teach ConnectIQ your own way of grouping people. A rule says "when the title contains (or is
+     exactly) these words, add or remove these categories" or "set this seniority level". Add categories of your
+     own (Investors, Alumni...). Rules apply to every file you have uploaded and every file you upload later, to
+     everyone with a matching title, and changes re-apply automatically in a few seconds. Start from the list of
+     unrecognised titles ("Make a rule"), try any title before saving, and see the built-in rules your rules extend.
+     A fix for one person (the pencil) still wins over any rule.
 
 "Open a previous file" reopens earlier results. Uploading the same file again returns the existing results.
 
@@ -127,8 +131,9 @@ backend/    FastAPI app, Celery worker, Alembic migrations, tests
   app/modules/auth         accounts and cookie sessions
   app/modules/uploads      file validation (reader.py) and the CSV schema (schema.py)
   app/modules/jobs         processing jobs: pipeline, Celery task, API
-  app/modules/connections  cleaning, classification and seniority rules, filters, results, export,
-                           category fixes (overrides.py), companies/changes/charts (insights.py)
+  app/modules/connections  cleaning, built-in rules (rules.py), the rule engine (ruleset.py), filters,
+                           results, export, person fixes (overrides.py), companies/changes/charts (insights.py)
+  app/modules/rules        the user's own rules and categories, re-classification task
 frontend/   React + TypeScript + Ant Design, served by nginx (which also proxies /api)
 data/       your own exports (git-ignored, never committed)
 .github/    CI: tests, builds and a full Docker start on every push
@@ -145,14 +150,15 @@ PLAN.md     the single, current project plan
 
 ## Verification status
 
-Verified in the build environment: 203 backend tests (unit and integration, real PostgreSQL and Redis), lint and
+Verified in the build environment: 241 backend tests (unit and integration, real PostgreSQL and Redis), lint and
 strict type checks on Python 3.12 and 3.13; 15 frontend unit tests and the strict build; the real LinkedIn export
 processed end to end in a browser through the API, a Celery worker, Redis, PostgreSQL and this repository's nginx
-configuration, including every Phase 2 feature (details in [PLAN.md](PLAN.md), section 12).
+configuration, including every Phase 2 and Phase 3 feature (details in [PLAN.md](PLAN.md), section 12).
 
 Docker images couldn't be pulled in that environment; they were built and run on the owner's machine, and the CI
 `docker` job builds and starts the whole stack on every push. If anything fails, `docker compose logs api worker`
 says why.
 
 **Updating an existing install:** `docker compose up --build` applies the new database migration automatically
-(the `migrate` service). Results you processed before get a seniority level too; nothing has to be uploaded again.
+(the `migrate` service). Results you processed before are re-classified with the current rules the first time you
+open them; nothing has to be uploaded again.

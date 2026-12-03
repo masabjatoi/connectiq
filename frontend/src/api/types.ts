@@ -53,6 +53,8 @@ export interface Job {
   missing_company: number;
   missing_position: number;
   rules_version: string | null;
+  /** False while results are being re-classified with the latest rules. */
+  rules_current: boolean;
   error_code: string | null;
   error_message: string | null;
   retryable: boolean;
@@ -97,6 +99,8 @@ export interface Page<T> {
 export interface Category {
   key: string;
   label: string;
+  /** One of the user's own categories. */
+  custom?: boolean;
 }
 
 export type MissingField = "company" | "position" | "email" | "profile_url";
@@ -150,6 +154,7 @@ export interface Changes {
 export type ChangeKind = "added" | "removed";
 
 export interface Company {
+  key: string;
   name: string;
   count: number;
   categories: Record<string, number>;
@@ -172,4 +177,42 @@ export interface Stats {
   by_seniority: LevelCount[];
   with_date: number;
   without_date: number;
+}
+
+export type RuleKind = "category" | "seniority";
+export type MatchType = "contains" | "exact";
+
+export interface RuleInput {
+  kind: RuleKind;
+  match: MatchType;
+  phrase: string;
+  add_categories: string[];
+  remove_categories: string[];
+  level: string | null;
+}
+
+export interface Rule extends RuleInput {
+  id: string;
+  created_at: string;
+}
+
+export interface Classified {
+  categories: string[];
+  seniority: string;
+}
+
+export interface Preview {
+  builtin: Classified;
+  current: Classified;
+  matched_rule_ids: string[];
+  with_draft: Classified | null;
+  draft_matches_title: boolean | null;
+  draft_matches_in_job: number | null;
+}
+
+export interface BuiltinRules {
+  version: string;
+  categories: { key: string; label: string; phrases: string[]; only_at_start: string[]; not_when: string[] }[];
+  seniority: { key: string; label: string; phrases: string[]; not_when: string[] }[];
+  abbreviations: Record<string, string>;
 }

@@ -107,8 +107,13 @@ finishes, then deletes it), staff/partner roles, SSO, refresh-token rotation, Ce
 | `uploads` | id, owner_id, original_filename, size_bytes, sha256, encoding, delimiter, header_row, columns, column_map, unknown_columns, data_rows | Unique `(owner_id, sha256)`: the same file uploaded twice returns the existing upload |
 | `upload_contents` | upload_id (PK), content (bytea) | The temporary copy of the file. Deleted when processing completes, or with the upload |
 | `processing_jobs` | id, owner_id, upload_id (unique), status, filters, attempts, total/processed/valid/invalid/duplicate rows, summary, rules_version, error_code, error_message, queued/started/finished_at | One job per upload: a second "process" request returns the same job |
-| `connections` | id, job_id, owner_id, row_number, first/last/full name, profile_url, profile_key, email, company, position, connected_on, categories (text[]), auto_categories (text[]), categories_overridden, seniority | Unique `(job_id, profile_key)`; GIN index on categories; trigram index for search; index `(owner_id, profile_key)` for category fixes |
+| `connections` | id, job_id, owner_id, row_number, first/last/full name, profile_url, profile_key, email, company, company_key, position, connected_on, categories (text[]), auto_categories (text[]), categories_overridden, seniority | Unique `(job_id, profile_key)`; GIN index on categories; trigram index for search; index `(owner_id, profile_key)` for category fixes |
 | `category_overrides` | id, owner_id, profile_key, categories (text[]) | A user's category fix for one person; unique `(owner_id, profile_key)` |
+| `classification_rules` | id, owner_id, kind, match, phrase, phrase_key, add_categories, remove_categories, level | The user's own rules; unique `(owner_id, kind, match, phrase_key)` |
+| `custom_categories` | id, owner_id, key (`c_` + 10 hex), label, label_key | The user's own categories; unique key and name per user |
+
+`users.rules_revision` counts changes to a user's rules and categories; `processing_jobs.rules_version` records
+`<built-in version>/<revision>` for the results; `connections.company_key` is the company name for grouping.
 | `row_issues` | id, job_id, owner_id, row_number, code, field, severity, duplicate_of_row | Codes only, never cell values |
 
 Every owned table carries `owner_id` and every query filters on it in SQL.
@@ -166,6 +171,11 @@ these is "Mid-level or unclear", which is honest: "Software Engineer" says nothi
 "Lead Generation" and "Headhunter" are excluded from the levels their words suggest. Checked by reading the most common
 titles at each level in the real export.
 
+The built-in rules are the defaults, not the limit: each user extends them with their own rules and categories, which
+apply to all their results, past and future (section 14). Precedence: a fix for one person > the user's rules > the
+built-in rules. One engine (`connections/ruleset.py`) classifies during processing, when results are re-classified, and
+in the rule preview.
+
 ## 8. API (`/api/v1`)
 
 | Method and path | Purpose |
@@ -180,9 +190,12 @@ titles at each level in the real export.
 | `GET /jobs/{id}/connections` | Results with filters, search, sort, pagination |
 | `GET /jobs/{id}/issues` | Skipped and flagged rows (row number, code, field) |
 | `GET /jobs/{id}/export.csv` | The filtered results as CSV, formula-safe |
-| `GET /meta/categories`, `GET /meta/seniority` | Category and seniority keys and labels for the filter controls |
+| `GET /meta/categories`, `GET /meta/seniority` | Built-in category and seniority keys and labels |
+| `GET/POST /categories`, `PATCH/DELETE /categories/{key}` | The user's categories: built-in, then their own (create, rename, delete) |
+| `GET/POST /rules`, `PUT/DELETE /rules/{id}` | The user's own rules; every change re-classifies all their results |
+| `POST /rules/preview` | What a title gets from the built-in rules, the user's rules and a draft rule; draft matches in a job |
+| `GET /rules/builtin` | The built-in rules, read-only |
 | `PUT`/`DELETE /jobs/{id}/connections/{cid}/categories` | Fix one person's categories / undo the fix (applies in every job of the user) |
-| `POST /jobs/{id}/categories/by-title` | Fix every connection in the job with exactly this title |
 | `GET /jobs/{id}/unmatched-titles` | Most common titles the rules put in Other, with counts |
 | `GET /jobs/{id}/changes`, `GET /jobs/{id}/changes/{added,removed}` | Compare with the previous upload (or `?against=<job>`) |
 | `GET /jobs/{id}/companies` | Connections grouped by company, per-category and per-level counts |
@@ -190,7 +203,7 @@ titles at each level in the real export.
 | `GET /healthz`, `GET /readyz` | Liveness and readiness (not under `/api`) |
 
 Filters: `categories` (any of), `seniority` (any of), `q` (name, company or position contains), `company` (contains),
-`company_is` (exactly, case-insensitive), `connected_from` / `connected_to`, `has_email`, `missing` (`company`, `position`).
+`company_is` (the same company: case, punctuation and legal suffix ignored), `connected_from` / `connected_to`, `has_email`, `missing` (`company`, `position`).
 Sort keys: `name`, `company`, `position`, `connected_on`, `row_number`; order `asc`/`desc`.
 
 ## 9. Frontend
@@ -208,7 +221,9 @@ React 18, TypeScript (strict), Vite, Ant Design 5, TanStack Query. One page afte
      per month, with hover tooltips and a "Show as tables" switch. Plain SVG/HTML, no chart library.
    - Companies: grouped by company with category and level breakdowns; click a company to open its people.
    - Changes: new and no-longer-present people compared with an earlier upload.
-   - Unrecognised titles: the most common "Other" titles, each fixable in one step.
+   - Rules: the user's rules (create, edit with a live "try a title" preview, delete), their own categories (add,
+     rename, delete), the most common unrecognised titles (each turns into a rule in one step), and the built-in
+     rules read-only. A banner shows while results are being re-classified.
 A "Recent files" selector reopens earlier results. Sign-in / create-account screen.
 
 ## 10. Security and privacy
@@ -235,6 +250,7 @@ A "Recent files" selector reopens earlier results. Sign-in / create-account scre
 | Integration (real PostgreSQL and Redis) | Auth API, upload API (validation errors, duplicate upload), processing lifecycle (queued → completed, failed, retry, stale reclaim, idempotent re-run), duplicate handling, results filters/sort/pagination, export, ownership isolation (404s), repositories, upload security (size limit, path-like names, CSRF header) |
 | Integration, Phase 2 | Category fixes (counts, validation, follows the person into a newer file, undo everywhere, rows without URL, fix by title, privacy between users), unrecognised titles, changes between uploads (both directions, bad comparisons), companies (grouping, category filter, exact-company click), stats (month gaps filled), migration 0002 backfill and downgrade on a database with old results |
 | Frontend | Vitest: query-string building, status helpers, chart scales, column shapes and month labels; TypeScript build |
+| Integration, Phase 3 | Rules apply to earlier files, later files and people never seen before; exact, contains, remove and seniority rules; a person's fix beats rules; validation, duplicates and limits; own categories everywhere (filters, counts, companies, export, fixes), rename and delete clean-up; privacy between users; stale results re-classified when opened (queued once); re-classification idempotent and locked; preview; built-in rules listing; company spellings grouped; migration 0003 backfill and a downgrade that keeps built-in keys |
 | CI | GitHub Actions (`.github/workflows/ci.yml`): the backend and frontend checks above on every push, plus building every Docker image and starting the stack |
 | End to end | Real stack (API + Celery worker + Redis + Postgres + built frontend), the real export processed through the API |
 
@@ -249,6 +265,7 @@ A "Recent files" selector reopens earlier results. Sign-in / create-account scre
 | 5 Docker | Dockerfiles, Compose (db, redis, migrate, api, worker, web, tests), health checks, README | Done, see below |
 | 6 Verification | Tests, builds, end-to-end on the real export | Done, see below |
 | 7 Phase 2 | Seniority, category fixes, unrecognised titles, changes, companies, charts, CI (section 13) | Done, see below |
+| 8 Phase 3 | Own rules and categories, automatic re-classification, preview, company names (section 14) | Done, see below |
 
 Verified (3 December 2026):
 
@@ -278,9 +295,24 @@ Phase 2 verified (3 December 2026):
   its 16 connections and the counts.
 - `actionlint` clean on the workflow. Its first run on GitHub is the remaining check.
 
+Phase 3 verified (3 December 2026):
+
+- Backend: 241 tests passing on Python 3.12 and 3.13; `ruff` and `mypy --strict` clean. Frontend: 15 tests; strict build.
+- Re-classifying 11,427 real rows (3,034 distinct titles, two files) took 0.4 s; a second run changes nothing.
+- End to end in Chrome with a real Celery worker, on files made from the real export: a rule made from the most common
+  unrecognised title moved its 14 people from Other to Technology in every file (applied in about 2.5 s); an own
+  category with a "contains" rule matched the 3 people the preview predicted; a remove rule took Consulting off the 5
+  "software consultant" titles the preview predicted; a newer upload got all three rules with no action; deleting the
+  category removed it everywhere; company spellings merged (3,939 groups to 3,907).
+- Bugs found and fixed during verification, each now covered by a test: the 0003 downgrade's pattern for own category
+  keys (`c_%`) also matched the built-in `c_level` (now an exact pattern); category dropdowns searched internal keys,
+  so own categories couldn't be found by typing their name; random rule ids made list order arbitrary (now creation
+  time); the rule preview could briefly show the previous rule's numbers (now only numbers for the current form).
+
 ## 13. Phase 2: better answers from the same file
 
-Scope agreed on 3 December 2026; built and verified the same day (section 12). Still no LLM, no scraping, no third-party enrichment: everything below works from the
+Scope agreed on 3 December 2026; built and verified the same day (section 12). The "fix all with this title" action
+of 2.2 was later replaced by rules (3.5). Still no LLM, no scraping, no third-party enrichment: everything below works from the
 columns already in the export. Ordered by build sequence.
 
 | # | Feature | Design | Done when |
@@ -296,6 +328,22 @@ columns already in the export. Ordered by build sequence.
 Not in Phase 2: user-defined title rules (a fix by title applies to that file's people, not to future strangers with
 the same title), notes or contact status per person, location or industry (not in the export).
 
-## 14. Next candidates (not scheduled)
+## 14. Phase 3: rules as data, nothing one-time
 
-ZIP upload of the LinkedIn archive; user-defined title rules; notes and contact status per person.
+Requested on 3 December 2026: every correction must be reusable and generic, not tied to the current built-in rules or to
+the people in one file. Built and verified the same day (section 12).
+
+**Precedence, highest first:** a fix for one person (2.2) > the user's own rules > the built-in rules.
+
+| # | Feature | Design | Done when |
+| --- | --- | --- | --- |
+| 3.1 | Own rules | A rule has a phrase and a match type: **title contains** (whole words, in any current role of the title, like the built-in rules) or **title is exactly** (whole title, ignoring case, spacing and punctuation). A category rule **adds** and/or **removes** categories ("Consultant" at an IT firm: add Technology, remove Consulting). A seniority rule sets a level; when several own rules match, the highest level wins. Rules are per user (`classification_rules`), validated (known categories, at least one effect, at most 500 rules). | `GET/POST/PUT/DELETE /api/v1/rules`; unit tests on titles unrelated to the owner's file |
+| 3.2 | Own categories | Users add categories of their own ("Investors", "Alumni") with a label; key `c_<id>`. They work everywhere a built-in category works: rules, fixes, filters, counts, charts, companies, export. Renaming keeps the key; deleting removes it from rules, fixes and results. At most 30. | `GET/POST/PATCH/DELETE /api/v1/categories` |
+| 3.3 | Re-apply automatically | Each job records the ruleset it was classified with (`<built-in version>/<user revision>`). Any change to rules or categories raises the user's revision and queues a background re-classification of **all** the user's results; a new built-in version does the same the next time a job is opened. Re-classification works per distinct title and updates rows in bulk; fixed people keep their fix. The UI shows "Applying your rules..." and refreshes when done. | A rule created on one file changes matching people in every file, including later uploads; idempotent; tested on the real export size |
+| 3.4 | Try a title | `POST /api/v1/rules/preview`: what a title gets from the built-in rules, from the user's rules, and which rules matched; with a job, how many of its connections a draft rule would match. | Shown live in the rule editor |
+| 3.5 | "Fix by title" becomes a rule | The Unrecognised titles list creates an exact-title rule instead of one-off fixes, so a stranger with that title in a later export is covered too. The built-in rules are listed read-only so users can see what they extend. | `POST /jobs/{id}/categories/by-title` removed |
+| 3.6 | Company names | `company_key`: lower-cased, punctuation removed, legal suffixes dropped (Inc, LLC, Ltd, Limited, (Pvt.) Ltd, Private Limited, Corp, GmbH, PLC, Co...). "Acme", "Acme Inc." and "ACME (Pvt) Ltd" group together; the exact-company filter uses the same key. Backfilled by migration. | Unit tests; Companies tab groups them |
+
+## 15. Next candidates (not scheduled)
+
+ZIP upload of the LinkedIn archive; notes and contact status per person.

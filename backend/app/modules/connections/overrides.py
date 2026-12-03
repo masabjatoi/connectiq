@@ -17,8 +17,9 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from app.db.base import uuid7
 from app.modules.connections.models import CategoryOverride, Connection
-from app.modules.connections.rules import CATEGORY_KEYS
+from app.modules.connections.ruleset import is_category_key
 from app.modules.jobs.models import ProcessingJob
 
 MAX_CATEGORIES = 5
@@ -32,24 +33,12 @@ class CategoryFix(BaseModel):
     @field_validator("categories")
     @classmethod
     def _valid(cls, value: list[str]) -> list[str]:
-        if any(v not in CATEGORY_KEYS for v in value):
+        if not all(is_category_key(v) for v in value):
             raise ValueError("Unknown category.")
-        chosen = set(value)
-        if chosen & _ALONE and len(chosen) > 1:
+        chosen = list(dict.fromkeys(value))
+        if set(chosen) & _ALONE and len(chosen) > 1:
             raise ValueError("Other and Unknown can't be combined with other categories.")
-        return [k for k in CATEGORY_KEYS if k in chosen]  # one stable order everywhere
-
-
-class TitleFix(CategoryFix):
-    title: str = Field(min_length=1, max_length=300)
-
-
-def _normalized_title(value: str) -> str:
-    return " ".join(value.split()).lower()
-
-
-def _title_column() -> Any:
-    return func.lower(func.regexp_replace(func.btrim(Connection.position), r"\s+", " ", "g"))
+        return chosen  # put in the user's category order by the router, which knows their categories
 
 
 def recount(session: Session, job_ids: Iterable[uuid.UUID]) -> None:
@@ -72,10 +61,7 @@ def _save(session: Session, owner_id: uuid.UUID, keys: list[str], categories: li
     for start in range(0, len(keys), _KEY_CHUNK):
         chunk = keys[start : start + _KEY_CHUNK]
         stmt = insert(CategoryOverride).values(
-            [
-                {"id": uuid.uuid4(), "owner_id": owner_id, "profile_key": k, "categories": categories}
-                for k in chunk
-            ]
+            [{"id": uuid7(), "owner_id": owner_id, "profile_key": k, "categories": categories} for k in chunk]
         )
         session.execute(
             stmt.on_conflict_do_update(
@@ -132,24 +118,6 @@ def reset_categories(session: Session, owner_id: uuid.UUID, connection: Connecti
     )
     recount(session, {r[0] for r in result})
     session.refresh(connection)
-
-
-def fix_by_title(session: Session, owner_id: uuid.UUID, job_id: uuid.UUID, fix: TitleFix) -> int:
-    """Apply one fix to every connection in this job with exactly this title (case and spacing ignored)."""
-    matches = session.execute(
-        select(Connection.id, Connection.profile_key).where(
-            Connection.owner_id == owner_id,
-            Connection.job_id == job_id,
-            _title_column() == _normalized_title(fix.title),
-        )
-    ).all()
-    if not matches:
-        return 0
-    keys = sorted({m.profile_key for m in matches if m.profile_key})
-    rows = [m.id for m in matches if not m.profile_key]
-    _save(session, owner_id, keys, fix.categories)
-    recount(session, _set_rows(session, owner_id, keys, rows, fix.categories))
-    return len(matches)
 
 
 def apply_saved(session: Session, owner_id: uuid.UUID, rows: list[dict[str, Any]]) -> int:
