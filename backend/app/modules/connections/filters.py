@@ -1,0 +1,47 @@
+"""The filter model shared by job creation, the results list and the export. Pure; no database here."""
+
+from datetime import date
+from typing import Literal
+
+from pydantic import BaseModel, Field, field_validator, model_validator
+
+from app.modules.connections.rules import CATEGORY_KEYS
+
+MissingField = Literal["company", "position", "email", "profile_url"]
+
+
+class ConnectionFilters(BaseModel):
+    categories: list[str] = Field(default_factory=list, max_length=len(CATEGORY_KEYS))
+    q: str | None = Field(default=None, max_length=100)
+    company: str | None = Field(default=None, max_length=100)
+    connected_from: date | None = None
+    connected_to: date | None = None
+    has_email: bool | None = None
+    missing: list[MissingField] = Field(default_factory=list, max_length=4)
+
+    @field_validator("categories")
+    @classmethod
+    def _known_categories(cls, value: list[str]) -> list[str]:
+        unknown = [v for v in value if v not in CATEGORY_KEYS]
+        if unknown:
+            raise ValueError("Unknown category.")
+        return list(dict.fromkeys(value))
+
+    @field_validator("q", "company")
+    @classmethod
+    def _blank_is_none(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = " ".join(value.split())
+        return value or None
+
+    @model_validator(mode="after")
+    def _range(self) -> "ConnectionFilters":
+        if self.connected_from and self.connected_to and self.connected_from > self.connected_to:
+            raise ValueError("The 'from' date must be on or before the 'to' date.")
+        return self
+
+
+def escape_like(value: str) -> str:
+    """Make user text literal inside a LIKE pattern."""
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")

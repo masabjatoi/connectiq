@@ -1,0 +1,111 @@
+"""Tests run against a real PostgreSQL test database (built with Alembic) and a real Redis database."""
+
+import os
+
+
+def _env(name: str, default: str) -> str:
+    return os.environ.get(name) or default
+
+
+# Point the app at the test database and a separate Redis database before any app module reads settings.
+_BASE_URL = _env("DATABASE_URL", "postgresql+psycopg://connectiq:connectiq@localhost:5432/connectiq")
+TEST_DB = "connectiq_test"
+os.environ["DATABASE_URL"] = _BASE_URL.rsplit("/", 1)[0] + f"/{TEST_DB}"
+os.environ["REDIS_URL"] = _env(
+    "TEST_REDIS_URL", _env("REDIS_URL", "redis://localhost:6379/0").rsplit("/", 1)[0] + "/15"
+)
+os.environ["APP_ENV"] = "test"
+
+from collections.abc import Callable, Iterator
+from typing import Any
+
+import pytest
+from alembic import command
+from alembic.config import Config
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, text
+
+from app.config import get_settings
+from app.core import tasks
+from app.core.redis import get_redis
+from app.db.session import get_engine
+from app.main import app
+
+TABLES = [
+    "row_issues",
+    "connections",
+    "processing_jobs",
+    "upload_contents",
+    "uploads",
+    "user_sessions",
+    "users",
+]
+CSRF = {"X-Requested-With": "ConnectIQ"}
+PASSWORD = "correct horse battery staple"
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _database() -> Iterator[None]:
+    admin = create_engine(_BASE_URL.rsplit("/", 1)[0] + "/postgres", isolation_level="AUTOCOMMIT")
+    with admin.connect() as conn:
+        conn.execute(text(f"DROP DATABASE IF EXISTS {TEST_DB} WITH (FORCE)"))
+        conn.execute(text(f"CREATE DATABASE {TEST_DB}"))
+    admin.dispose()
+    command.upgrade(Config("alembic.ini"), "head")
+    yield
+    get_engine().dispose()
+
+
+@pytest.fixture(autouse=True)
+def _clean() -> Iterator[None]:
+    yield
+    with get_engine().begin() as conn:
+        conn.execute(text(f"TRUNCATE {', '.join(TABLES)} CASCADE"))
+    get_redis().flushdb()
+    tasks.set_sender_for_tests(None)
+
+
+@pytest.fixture
+def sent() -> Iterator[list[tuple[str, tuple[Any, ...]]]]:
+    """Captures tasks that would have been sent to Celery."""
+    captured: list[tuple[str, tuple[Any, ...]]] = []
+    tasks.set_sender_for_tests(lambda name, args: captured.append((name, args)))
+    yield captured
+
+
+@pytest.fixture
+def settings_override() -> Iterator[Callable[..., None]]:
+    s = get_settings()
+    saved: dict[str, Any] = {}
+
+    def apply(**values: Any) -> None:
+        for key, value in values.items():
+            saved.setdefault(key, getattr(s, key))
+            setattr(s, key, value)
+
+    yield apply
+    for key, value in saved.items():
+        setattr(s, key, value)
+
+
+def new_client() -> TestClient:
+    client = TestClient(app)
+    client.headers.update(CSRF)
+    return client
+
+
+@pytest.fixture
+def client() -> TestClient:
+    return new_client()
+
+
+def sign_up(client: TestClient, email: str = "owner@example.com") -> dict[str, Any]:
+    response = client.post("/api/v1/auth/register", json={"email": email, "password": PASSWORD})
+    assert response.status_code == 201, response.text
+    return response.json()  # type: ignore[no-any-return]
+
+
+@pytest.fixture
+def user_client(client: TestClient) -> TestClient:
+    sign_up(client)
+    return client

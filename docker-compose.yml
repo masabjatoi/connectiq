@@ -1,0 +1,132 @@
+# ConnectIQ: `docker compose up --build`, then open http://localhost:8080
+# Only the web port is published (on 127.0.0.1 by default). The API, PostgreSQL and Redis are
+# reachable only inside this Compose network.
+name: connectiq
+
+x-backend-env: &backend-env
+  APP_ENV: ${APP_ENV:-local}
+  DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-connectiq}:${POSTGRES_PASSWORD:-connectiq}@db:5432/${POSTGRES_DB:-connectiq}
+  REDIS_URL: redis://redis:6379/0
+  MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-20}
+  MAX_ROWS: ${MAX_ROWS:-100000}
+  CSV_REQUIRED_COLUMNS: ${CSV_REQUIRED_COLUMNS:-first_name,last_name,profile_url}
+  ALLOW_REGISTRATION: ${ALLOW_REGISTRATION:-true}
+  COOKIE_SECURE: ${COOKIE_SECURE:-false}
+  SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:-12}
+
+x-backend-build: &backend-build
+  context: ./backend
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-connectiq}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-connectiq}
+      POSTGRES_DB: ${POSTGRES_DB:-connectiq}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  # One-shot: applies database migrations, then exits. api and worker wait for it to succeed.
+  migrate:
+    build: *backend-build
+    image: connectiq-backend:local
+    environment: *backend-env
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    build: *backend-build
+    image: connectiq-backend:local
+    environment: *backend-env
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/readyz', timeout=4)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    restart: unless-stopped
+
+  worker:
+    build: *backend-build
+    image: connectiq-backend:local
+    environment: *backend-env
+    command: ["celery", "-A", "app.worker", "worker", "-l", "info", "--concurrency", "2"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A app.worker inspect ping -d celery@$$HOSTNAME --timeout 10 | grep -q pong"]
+      interval: 30s
+      timeout: 20s
+      retries: 5
+      start_period: 20s
+    # Celery finishes the running job on a normal stop; unfinished jobs are redelivered (acks_late).
+    stop_grace_period: 60s
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ./frontend
+    ports:
+      - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-8080}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/ || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    restart: unless-stopped
+
+  # The backend test suite against the same PostgreSQL server (it creates its own `connectiq_test` database):
+  #   docker compose --profile test run --rm tests
+  tests:
+    profiles: ["test"]
+    build:
+      context: ./backend
+      args:
+        INSTALL_DEV: "true"
+    image: connectiq-backend:test
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-connectiq}:${POSTGRES_PASSWORD:-connectiq}@db:5432/${POSTGRES_DB:-connectiq}
+      REDIS_URL: redis://redis:6379/0
+    command: ["pytest", "-q", "-p", "no:cacheprovider"]
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+volumes:
+  pgdata:

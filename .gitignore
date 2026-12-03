@@ -1,0 +1,27 @@
+# Real exports and anything else with personal data. Never commit these.
+data/
+
+# Local configuration and secrets
+.env
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Node
+node_modules/
+dist/
+*.tsbuildinfo
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Local run logs
+docker-check.log

@@ -1,0 +1,37 @@
+"""FastAPI app factory."""
+
+from fastapi import FastAPI
+
+from app.api.health import router as health_router
+from app.core.body_limit import BodyLimitMiddleware
+from app.core.errors import install_error_handlers
+from app.core.logging import configure_logging
+from app.core.request_context import RequestIdMiddleware
+from app.core.security_headers import CsrfHeaderMiddleware, SecurityHeadersMiddleware
+from app.db.session import UnitOfWorkMiddleware
+from app.modules.auth.router import router as auth_router
+from app.modules.jobs.router import router as jobs_router
+from app.modules.uploads.router import router as uploads_router
+
+
+def create_app() -> FastAPI:
+    configure_logging()
+    app = FastAPI(
+        title="ConnectIQ API", version="1.0.0", docs_url="/api/docs", openapi_url="/api/openapi.json"
+    )
+    # Middleware added first sits innermost. Order, outermost first:
+    # security headers -> request id -> CSRF header check -> body limit -> unit of work -> routes
+    app.add_middleware(UnitOfWorkMiddleware)
+    app.add_middleware(BodyLimitMiddleware)
+    app.add_middleware(CsrfHeaderMiddleware)
+    app.add_middleware(RequestIdMiddleware)
+    app.add_middleware(SecurityHeadersMiddleware)
+    install_error_handlers(app)
+    app.include_router(health_router)
+    app.include_router(auth_router)
+    app.include_router(uploads_router)
+    app.include_router(jobs_router)
+    return app
+
+
+app = create_app()

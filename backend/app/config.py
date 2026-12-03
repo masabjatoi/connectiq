@@ -1,0 +1,66 @@
+"""Settings from environment variables. No secrets or environment-specific values live in code."""
+
+from functools import lru_cache
+from typing import Annotated
+
+from pydantic import Field, field_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    app_env: str = "local"
+    database_url: str = "postgresql+psycopg://connectiq:connectiq@localhost:5432/connectiq"
+    redis_url: str = "redis://localhost:6379/0"
+
+    # Database pool and per-request statement timeout (web requests only).
+    db_pool_size: int = 5
+    db_max_overflow: int = 5
+    db_statement_timeout_ms: int = 15_000
+
+    # Uploads and CSV limits.
+    max_upload_mb: int = 20
+    max_rows: int = 100_000
+    max_columns: int = 60
+    max_request_body_kb: int = 64
+    # Canonical fields that must be present as columns (see app/modules/uploads/schema.py).
+    # Comma-separated in the environment, e.g. CSV_REQUIRED_COLUMNS=first_name,profile_url
+    csv_required_columns: Annotated[list[str], NoDecode] = Field(
+        default_factory=lambda: ["first_name", "last_name", "profile_url"]
+    )
+
+    # Sessions and login protection.
+    session_cookie_name: str = "connectiq_session"
+    session_ttl_hours: int = 12
+    cookie_secure: bool = False  # set true when served over HTTPS
+    allow_registration: bool = True
+    login_max_attempts: int = 10
+    login_window_seconds: int = 900
+
+    # Processing.
+    progress_every_rows: int = 500
+    job_stale_seconds: int = 900
+    task_max_retries: int = 3
+    task_retry_backoff_max_seconds: int = 60
+    task_time_limit_seconds: int = 600
+    task_soft_time_limit_seconds: int = 540
+
+    max_page_size: int = 200
+    export_max_rows: int = 100_000
+
+    @field_validator("csv_required_columns", mode="before")
+    @classmethod
+    def _split(cls, value: object) -> object:
+        if isinstance(value, str):
+            return [v.strip() for v in value.split(",") if v.strip()]
+        return value
+
+    @property
+    def max_upload_bytes(self) -> int:
+        return self.max_upload_mb * 1024 * 1024
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
