@@ -107,7 +107,8 @@ finishes, then deletes it), staff/partner roles, SSO, refresh-token rotation, Ce
 | `uploads` | id, owner_id, original_filename, size_bytes, sha256, encoding, delimiter, header_row, columns, column_map, unknown_columns, data_rows | Unique `(owner_id, sha256)`: the same file uploaded twice returns the existing upload |
 | `upload_contents` | upload_id (PK), content (bytea) | The temporary copy of the file. Deleted when processing completes, or with the upload |
 | `processing_jobs` | id, owner_id, upload_id (unique), status, filters, attempts, total/processed/valid/invalid/duplicate rows, summary, rules_version, error_code, error_message, queued/started/finished_at | One job per upload: a second "process" request returns the same job |
-| `connections` | id, job_id, owner_id, row_number, first/last/full name, profile_url, profile_key, email, company, position, connected_on, categories (text[]) | Unique `(job_id, profile_key)`; GIN index on categories; trigram index for search |
+| `connections` | id, job_id, owner_id, row_number, first/last/full name, profile_url, profile_key, email, company, position, connected_on, categories (text[]), auto_categories (text[]), categories_overridden, seniority | Unique `(job_id, profile_key)`; GIN index on categories; trigram index for search; index `(owner_id, profile_key)` for category fixes |
+| `category_overrides` | id, owner_id, profile_key, categories (text[]) | A user's category fix for one person; unique `(owner_id, profile_key)` |
 | `row_issues` | id, job_id, owner_id, row_number, code, field, severity, duplicate_of_row | Codes only, never cell values |
 
 Every owned table carries `owner_id` and every query filters on it in SQL.
@@ -157,6 +158,14 @@ Other (position present, no rule matched), Unknown (no position). Example: "CTO"
 On the real export (rules version 2026-12-03.2): 5,928 connections; Founder 324, C-level & Board 297, HR & Recruitment 1,137,
 Technology 2,633, Other 733, Unknown 151. A labelled sample of real titles (precision per category) is the next quality step.
 
+**Seniority** (rules version 2026-12-03.3, same file): one level per connection, from the same title. Founder or C-level
+means VP / C-level / Founder; otherwise the highest of: VP, managing/general partner, board member (executive); director,
+head, general/country manager (Head / Director); senior, lead, principal, manager, supervisor, assistant/associate director
+or VP (Senior / Lead / Manager); junior, intern, trainee, student, graduate (Entry / Junior / Student). A title with none of
+these is "Mid-level or unclear", which is honest: "Software Engineer" says nothing about rank. "Assistant Manager",
+"Lead Generation" and "Headhunter" are excluded from the levels their words suggest. Checked by reading the most common
+titles at each level in the real export.
+
 ## 8. API (`/api/v1`)
 
 | Method and path | Purpose |
@@ -171,11 +180,17 @@ Technology 2,633, Other 733, Unknown 151. A labelled sample of real titles (prec
 | `GET /jobs/{id}/connections` | Results with filters, search, sort, pagination |
 | `GET /jobs/{id}/issues` | Skipped and flagged rows (row number, code, field) |
 | `GET /jobs/{id}/export.csv` | The filtered results as CSV, formula-safe |
-| `GET /meta/categories` | Category keys and labels for the filter controls |
+| `GET /meta/categories`, `GET /meta/seniority` | Category and seniority keys and labels for the filter controls |
+| `PUT`/`DELETE /jobs/{id}/connections/{cid}/categories` | Fix one person's categories / undo the fix (applies in every job of the user) |
+| `POST /jobs/{id}/categories/by-title` | Fix every connection in the job with exactly this title |
+| `GET /jobs/{id}/unmatched-titles` | Most common titles the rules put in Other, with counts |
+| `GET /jobs/{id}/changes`, `GET /jobs/{id}/changes/{added,removed}` | Compare with the previous upload (or `?against=<job>`) |
+| `GET /jobs/{id}/companies` | Connections grouped by company, per-category and per-level counts |
+| `GET /jobs/{id}/stats` | Connections per month and per seniority level, for the charts |
 | `GET /healthz`, `GET /readyz` | Liveness and readiness (not under `/api`) |
 
-Filters: `categories` (any of), `q` (name, company or position contains), `company` (contains),
-`connected_from` / `connected_to`, `has_email`, `missing` (`company`, `position`).
+Filters: `categories` (any of), `seniority` (any of), `q` (name, company or position contains), `company` (contains),
+`company_is` (exactly, case-insensitive), `connected_from` / `connected_to`, `has_email`, `missing` (`company`, `position`).
 Sort keys: `name`, `company`, `position`, `connected_on`, `row_number`; order `asc`/`desc`.
 
 ## 9. Frontend
@@ -185,8 +200,16 @@ React 18, TypeScript (strict), Vite, Ant Design 5, TanStack Query. One page afte
 1. Upload (drag and drop): file name, size, rows found, columns found, unknown columns, or the validation error.
 2. Filters: categories, connected date range, company, has email.
 3. Process: a progress bar polls `GET /jobs/{id}` until `completed` or `failed`; a failed job shows its message and a Retry button.
-4. Results: category counts (click to filter), search box, sortable server-side paginated table, skipped-rows list, CSV export.
-A "Recent files" selector reopens earlier results. Sign-in / create-account screen. No charts, no dashboards.
+4. Results, in tabs:
+   - Connections: category counts (click to filter), search, filters (including seniority), sortable server-side paginated
+     table with a seniority column, a fix button on each row's categories (fixed ones shown in blue), skipped-rows list,
+     CSV export of the current filters.
+   - Overview: bar charts of categories and seniority (click a bar to open those people) and a column chart of connections
+     per month, with hover tooltips and a "Show as tables" switch. Plain SVG/HTML, no chart library.
+   - Companies: grouped by company with category and level breakdowns; click a company to open its people.
+   - Changes: new and no-longer-present people compared with an earlier upload.
+   - Unrecognised titles: the most common "Other" titles, each fixable in one step.
+A "Recent files" selector reopens earlier results. Sign-in / create-account screen.
 
 ## 10. Security and privacy
 
@@ -208,9 +231,11 @@ A "Recent files" selector reopens earlier results. Sign-in / create-account scre
 
 | Layer | Tests (backend/tests) |
 | --- | --- |
-| Unit | CSV reading (preamble, BOM, encodings, delimiters, limits), header and schema validation, normalization, classification, filter parsing, export escaping |
+| Unit | CSV reading (preamble, BOM, encodings, delimiters, limits), header and schema validation, normalization, classification, seniority levels, filter parsing, export escaping |
 | Integration (real PostgreSQL and Redis) | Auth API, upload API (validation errors, duplicate upload), processing lifecycle (queued → completed, failed, retry, stale reclaim, idempotent re-run), duplicate handling, results filters/sort/pagination, export, ownership isolation (404s), repositories, upload security (size limit, path-like names, CSRF header) |
-| Frontend | Vitest: query-string building and status helpers; TypeScript build |
+| Integration, Phase 2 | Category fixes (counts, validation, follows the person into a newer file, undo everywhere, rows without URL, fix by title, privacy between users), unrecognised titles, changes between uploads (both directions, bad comparisons), companies (grouping, category filter, exact-company click), stats (month gaps filled), migration 0002 backfill and downgrade on a database with old results |
+| Frontend | Vitest: query-string building, status helpers, chart scales, column shapes and month labels; TypeScript build |
+| CI | GitHub Actions (`.github/workflows/ci.yml`): the backend and frontend checks above on every push, plus building every Docker image and starting the stack |
 | End to end | Real stack (API + Celery worker + Redis + Postgres + built frontend), the real export processed through the API |
 
 ## 12. Phases and status
@@ -223,6 +248,7 @@ A "Recent files" selector reopens earlier results. Sign-in / create-account scre
 | 4 Frontend | Sign-in, upload, filters, status, results, issues, export | Done |
 | 5 Docker | Dockerfiles, Compose (db, redis, migrate, api, worker, web, tests), health checks, README | Done, see below |
 | 6 Verification | Tests, builds, end-to-end on the real export | Done, see below |
+| 7 Phase 2 | Seniority, category fixes, unrecognised titles, changes, companies, charts, CI (section 13) | Done, see below |
 
 Verified (3 December 2026):
 
@@ -235,9 +261,41 @@ Verified (3 December 2026):
 - Compose file validated with `docker compose config`; the worker health-check command tested against a live worker.
 - Bug found by the end-to-end run and fixed: the worker process did not load every model (regression test added).
 
-Not verified: building and running the Docker images, because the build environment could not pull base images
-(registry blocked). The first `docker compose up --build` on a machine with Docker Hub access is the remaining check.
+Docker: the build environment could not pull base images, so the images were first built and started on the owner's
+machine (reported running on 3 December 2026). From Phase 2 on, the CI `docker` job builds every image and starts the
+stack on each push.
 
-## 13. Next candidates (not scheduled)
+Phase 2 verified (3 December 2026):
 
-ZIP upload of the LinkedIn archive; re-import with change history; editing categories per contact.
+- Backend: 203 tests passing (56 new), `ruff` and `mypy --strict` clean, on Python 3.13 and on 3.12 (the Docker and CI
+  version) with the pinned requirements.
+- Frontend: 15 Vitest tests; strict TypeScript production build.
+- Migration 0002 applied to a database holding the real export processed by Phase 1 (11,856 rows): backfilled in 2.5 s.
+- End to end in Chrome through nginx with an older and a newer export made from the real file: a category fix made on the
+  older file appeared on the same person in the newer one (marked as edited); seniority filter and export column; Overview
+  charts with tooltips; clicking a bar or a company opens exactly those people (94 of 94); Changes showed 424 new, 5 gone,
+  5,499 in both, equal to an independent count from the two files; fixing the most common unrecognised title updated
+  its 16 connections and the counts.
+- `actionlint` clean on the workflow. Its first run on GitHub is the remaining check.
+
+## 13. Phase 2: better answers from the same file
+
+Scope agreed on 3 December 2026; built and verified the same day (section 12). Still no LLM, no scraping, no third-party enrichment: everything below works from the
+columns already in the export. Ordered by build sequence.
+
+| # | Feature | Design | Done when |
+| --- | --- | --- | --- |
+| 2.1 | Seniority | Rules in `rules.py` give each connection one level: Entry / Junior, Mid-level, Senior / Lead / Manager, Head / Director, VP / C-level / Founder, Unknown. Highest level across the current roles of the title wins; past roles (`ex-`, `former`) are ignored as for categories. Stored in `connections.seniority`; existing rows are backfilled by the migration. | Filter `seniority` (any of) on results and export; column in the table and the CSV; unit tests on real-style titles (`Assistant Manager` is Mid, `Executive Assistant to the CEO` is not VP/C-level) |
+| 2.2 | Category fixes | A user can replace a connection's categories. The fix is saved per person (`category_overrides`, unique per owner and normalized profile URL), applied to that person in every job of the user, including files uploaded later. `auto_categories` keeps what the rules said so a fix can be undone. A "fix all with this title" action applies the same fix to every connection in the job with that exact title. Category counts are recalculated after every change. | `PUT`/`DELETE /jobs/{id}/connections/{cid}/categories`, `POST /jobs/{id}/categories/by-title`; a re-uploaded file shows the fix; counts match the table; another user's connection answers 404 |
+| 2.3 | Unrecognised titles | `GET /jobs/{id}/unmatched-titles`: the most common titles the rules put in Other, with counts, so missing keywords are visible. | Titles grouped case-insensitively, most common first; each can be opened in the table or fixed in one step (2.2) |
+| 2.4 | Compare with an earlier upload | Matches people by normalized profile URL (`profile_key`). Default comparison: the user's most recent completed upload made before this one; any other completed upload can be chosen. Rows without a profile URL can't be matched and are counted separately. | `GET /jobs/{id}/changes` (counts) and `/changes/added`, `/changes/removed` (paginated lists); correct on a test pair of files |
+| 2.5 | Company view | Connections grouped by company (case-insensitive), with a count per category, searchable, sortable by size or name, and limited to the selected categories when any are chosen ("companies where I know HR people"). Clicking a company filters the results to exactly that company (`company_is`). | `GET /jobs/{id}/companies`; counts agree with the filtered table |
+| 2.6 | Charts | Overview tab: bar chart of categories, bar chart of seniority, connections added per month (from Connected On). Plain SVG, no chart library, so no new dependency or CSP change. | `GET /jobs/{id}/stats`; month totals add up to the connections that have a date |
+| 2.7 | Automatic tests on GitHub | GitHub Actions on every push and pull request: backend `ruff`, `mypy --strict` and `pytest` against PostgreSQL 16 and Redis 7 service containers; frontend type check, Vitest and production build; `docker compose build` of every image. | Workflow file in `.github/workflows/ci.yml`; the first run on GitHub is green |
+
+Not in Phase 2: user-defined title rules (a fix by title applies to that file's people, not to future strangers with
+the same title), notes or contact status per person, location or industry (not in the export).
+
+## 14. Next candidates (not scheduled)
+
+ZIP upload of the LinkedIn archive; user-defined title rules; notes and contact status per person.

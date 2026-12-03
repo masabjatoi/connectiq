@@ -5,7 +5,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from app.modules.connections.rules import CATEGORY_KEYS
+from app.modules.connections.rules import CATEGORY_KEYS, SENIORITY_KEYS
 
 MissingField = Literal["company", "position", "email", "profile_url"]
 
@@ -14,6 +14,9 @@ class ConnectionFilters(BaseModel):
     categories: list[str] = Field(default_factory=list, max_length=len(CATEGORY_KEYS))
     q: str | None = Field(default=None, max_length=100)
     company: str | None = Field(default=None, max_length=100)
+    # Exactly this company (case-insensitive), as chosen in the company view.
+    company_is: str | None = Field(default=None, max_length=300)
+    seniority: list[str] = Field(default_factory=list, max_length=len(SENIORITY_KEYS))
     connected_from: date | None = None
     connected_to: date | None = None
     has_email: bool | None = None
@@ -27,7 +30,14 @@ class ConnectionFilters(BaseModel):
             raise ValueError("Unknown category.")
         return list(dict.fromkeys(value))
 
-    @field_validator("q", "company")
+    @field_validator("seniority")
+    @classmethod
+    def _known_levels(cls, value: list[str]) -> list[str]:
+        if any(v not in SENIORITY_KEYS for v in value):
+            raise ValueError("Unknown seniority level.")
+        return list(dict.fromkeys(value))
+
+    @field_validator("q", "company", "company_is")
     @classmethod
     def _blank_is_none(cls, value: str | None) -> str | None:
         if value is None:

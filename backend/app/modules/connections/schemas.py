@@ -1,5 +1,5 @@
 import uuid
-from datetime import date
+from datetime import date, datetime
 
 from pydantic import BaseModel
 
@@ -16,6 +16,9 @@ class ConnectionOut(BaseModel):
     position: str | None
     connected_on: date | None
     categories: list[str]
+    auto_categories: list[str]
+    categories_overridden: bool
+    seniority: str
 
     model_config = {"from_attributes": True}
 
@@ -57,3 +60,60 @@ def issue_out(issue: object) -> RowIssueOut:
         duplicate_of_row=issue.duplicate_of_row,  # type: ignore[attr-defined]
         message=ISSUE_MESSAGES.get(code, "This row has a problem."),
     )
+
+
+class TitleCountOut(BaseModel):
+    title: str
+    count: int
+    fixed: int
+
+
+class UnmatchedTitlesOut(BaseModel):
+    connections: int  # connections the rules put in Other
+    titles: int  # distinct titles among them
+    items: list[TitleCountOut]
+
+
+class TitleFixOut(BaseModel):
+    updated: int
+
+
+class ComparedFileOut(BaseModel):
+    job_id: uuid.UUID
+    upload_id: uuid.UUID
+    filename: str
+    uploaded_at: datetime
+    connections: int
+
+
+class ChangesOut(BaseModel):
+    base: ComparedFileOut | None  # None: no earlier processed file to compare with
+    added: int
+    removed: int
+    in_both: int
+    without_url: int
+
+
+class CompanyOut(BaseModel):
+    name: str
+    count: int
+    categories: dict[str, int]
+    seniority: dict[str, int]
+
+
+class MonthCount(BaseModel):
+    month: str  # YYYY-MM
+    count: int
+
+
+class LevelCount(BaseModel):
+    key: str
+    label: str
+    count: int
+
+
+class StatsOut(BaseModel):
+    by_month: list[MonthCount]
+    by_seniority: list[LevelCount]
+    with_date: int
+    without_date: int

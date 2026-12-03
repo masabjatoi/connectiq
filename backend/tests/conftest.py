@@ -33,6 +33,7 @@ from app.main import app
 
 TABLES = [
     "row_issues",
+    "category_overrides",
     "connections",
     "processing_jobs",
     "upload_contents",

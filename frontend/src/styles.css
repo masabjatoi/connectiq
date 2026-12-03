@@ -4,3 +4,64 @@
   color: rgba(0, 0, 0, 0.65);
   margin-bottom: 4px;
 }
+
+/* Charts (Overview tab). One series colour; text in text colours. */
+.ciq-viz {
+  --series-1: #257de0;
+  --series-1-hover: #1a63b8;
+  --viz-text: rgba(0, 0, 0, 0.88);
+  --viz-text-secondary: rgba(0, 0, 0, 0.55);
+  --viz-grid: #ececec;
+  --viz-surface: #ffffff;
+  position: relative;
+}
+.ciq-hbar { display: flex; flex-direction: column; gap: 2px; }
+.ciq-hbar-row {
+  display: grid;
+  grid-template-columns: minmax(120px, 34%) 1fr;
+  align-items: center;
+  gap: 12px;
+  min-height: 28px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  color: var(--viz-text);
+  font: inherit;
+  text-align: left;
+}
+.ciq-hbar-button { border: 0; background: transparent; cursor: pointer; width: 100%; }
+.ciq-hbar-button:hover, .ciq-hbar-row:focus-visible { background: #f5f7fa; outline: none; }
+.ciq-hbar-button:focus-visible { box-shadow: 0 0 0 2px #91caff; }
+.ciq-hbar-button.is-selected { background: #eef5ff; }
+.ciq-hbar-button.is-selected .ciq-hbar-label { font-weight: 600; }
+.ciq-hbar-label { color: var(--viz-text-secondary); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ciq-hbar-track { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ciq-hbar-bar { display: block; height: 16px; min-width: 2px; background: var(--series-1); border-radius: 0 4px 4px 0; }
+.ciq-hbar-button:hover .ciq-hbar-bar { background: var(--series-1-hover); }
+.ciq-hbar-value { color: var(--viz-text); font-size: 13px; font-variant-numeric: tabular-nums; }
+
+.ciq-columns { width: 100%; }
+.ciq-columns svg { display: block; }
+.ciq-column { fill: var(--series-1); }
+.ciq-column.is-hover { fill: var(--series-1-hover); }
+.ciq-grid { stroke: var(--viz-grid); stroke-width: 1; }
+.ciq-baseline { stroke: #d0d0d0; stroke-width: 1; }
+.ciq-axis-text { fill: var(--viz-text-secondary); font-size: 11px; font-variant-numeric: tabular-nums; }
+.ciq-hit { fill: transparent; cursor: default; outline: none; }
+.ciq-hit:focus-visible { stroke: #91caff; stroke-width: 2; }
+.ciq-chart-tip {
+  position: absolute;
+  transform: translateX(-50%);
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 6px 10px;
+  background: var(--viz-surface);
+  border: 1px solid #e5e5e5;
+  border-radius: 6px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+  font-size: 12px;
+  color: var(--viz-text-secondary);
+  white-space: nowrap;
+}
+.ciq-chart-tip strong { color: var(--viz-text); font-size: 15px; }

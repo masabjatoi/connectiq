@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.core.logging import get_logger
 from app.db.session import unit_of_work
-from app.modules.connections import normalize, transform
+from app.modules.connections import normalize, overrides, transform
 from app.modules.connections.models import Connection, RowIssue
 from app.modules.connections.rules import RULES_VERSION
 from app.modules.jobs.models import ProcessingJob
@@ -155,6 +155,8 @@ def _finish(
         return False
     session.execute(delete(Connection).where(Connection.job_id == job_id))
     session.execute(delete(RowIssue).where(RowIssue.job_id == job_id))
+    # The user's earlier category fixes follow each person into this file.
+    overrides.apply_saved(session, owner_id, result.rows)
     rows = [{**row, "job_id": job_id, "owner_id": owner_id} for row in result.rows]
     for start in range(0, len(rows), INSERT_BATCH):
         session.execute(insert(Connection), rows[start : start + INSERT_BATCH])

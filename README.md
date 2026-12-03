@@ -1,8 +1,9 @@
 # ConnectIQ
 
 Upload a connections CSV (for example your LinkedIn export), process it, and see who is in your network:
-founders, HR and recruitment people, engineers and more, with name, profile URL, position, company and
-connection date. Filter, search, sort, page through and export the results as CSV.
+founders, HR and recruitment people, engineers and more, with name, profile URL, position, company,
+seniority and connection date. Filter, search, sort, page through and export the results as CSV, fix categories
+the rules got wrong, see your network by company and in charts, and compare a new export with an older one.
 
 One workflow: **Upload CSV → Validate → Process → Filter → Display results.**
 No AI, no chat, no scraping. The complete plan and design are in [PLAN.md](PLAN.md).
@@ -45,8 +46,18 @@ file you upload is `Connections.csv` inside it. The note lines LinkedIn puts abo
 2. **Choose filters** (categories, connection dates, company, email) and click **Process file**.
 3. **Processing** runs in the background worker; the progress bar updates every second. If it fails, the
    message says why and **Retry** runs it again.
-4. **Results**: the category counts (click one to filter), a search box, more filters, a sortable, paged
-   table, the list of skipped rows with reasons, and **Export CSV** for exactly what is shown.
+4. **Results**, in five tabs:
+   - **Connections**: the category counts (click one to filter), a search box, more filters (including
+     seniority), a sortable, paged table, the list of skipped rows with reasons, and **Export CSV** for exactly
+     what is shown. The pencil next to a person's categories fixes them; the fix is kept for that person in
+     every upload, including newer exports you upload later (fixed categories show in blue; "Undo my fix" reverts).
+   - **Overview**: charts of connections by category, by seniority and per month. Click a bar to see those
+     people; "Show as tables" gives the same numbers as tables.
+   - **Companies**: your connections grouped by company, with what they do and how senior they are. Narrow it
+     to categories ("companies where I know HR people") and click a company to see its people.
+   - **Changes**: after you upload a newer export, who is new and who is no longer there, matched by profile URL.
+   - **Unrecognised titles**: the most common job titles the rules put in "Other". Give a title its categories
+     in one click, which also teaches ConnectIQ about those people for future uploads.
 
 "Open a previous file" reopens earlier results. Uploading the same file again returns the existing results.
 
@@ -116,9 +127,11 @@ backend/    FastAPI app, Celery worker, Alembic migrations, tests
   app/modules/auth         accounts and cookie sessions
   app/modules/uploads      file validation (reader.py) and the CSV schema (schema.py)
   app/modules/jobs         processing jobs: pipeline, Celery task, API
-  app/modules/connections  cleaning, classification rules, filters, results, export
+  app/modules/connections  cleaning, classification and seniority rules, filters, results, export,
+                           category fixes (overrides.py), companies/changes/charts (insights.py)
 frontend/   React + TypeScript + Ant Design, served by nginx (which also proxies /api)
 data/       your own exports (git-ignored, never committed)
+.github/    CI: tests, builds and a full Docker start on every push
 PLAN.md     the single, current project plan
 ```
 
@@ -132,10 +145,14 @@ PLAN.md     the single, current project plan
 
 ## Verification status
 
-Verified in the build environment: 147 backend tests (unit and integration, real PostgreSQL and Redis), lint and
-strict type checks; frontend unit tests and strict build; the real LinkedIn export processed end to end in a
-browser through the API, a Celery worker, Redis, PostgreSQL and this repository's nginx configuration.
+Verified in the build environment: 203 backend tests (unit and integration, real PostgreSQL and Redis), lint and
+strict type checks on Python 3.12 and 3.13; 15 frontend unit tests and the strict build; the real LinkedIn export
+processed end to end in a browser through the API, a Celery worker, Redis, PostgreSQL and this repository's nginx
+configuration, including every Phase 2 feature (details in [PLAN.md](PLAN.md), section 12).
 
-Not verified there: building and running the Docker images themselves, because that environment could not pull
-base images. `docker compose config` validates the Compose file. **The first `docker compose up --build` on your
-machine is the remaining check**; if anything fails, the container logs (`docker compose logs api worker`) say why.
+Docker images couldn't be pulled in that environment; they were built and run on the owner's machine, and the CI
+`docker` job builds and starts the whole stack on every push. If anything fails, `docker compose logs api worker`
+says why.
+
+**Updating an existing install:** `docker compose up --build` applies the new database migration automatically
+(the `migrate` service). Results you processed before get a seniority level too; nothing has to be uploaded again.

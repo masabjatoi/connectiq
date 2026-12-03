@@ -73,6 +73,9 @@ export interface Connection {
   position: string | null;
   connected_on: string | null;
   categories: string[];
+  auto_categories: string[];
+  categories_overridden: boolean;
+  seniority: string;
 }
 
 export interface RowIssue {
@@ -102,6 +105,9 @@ export interface ResultFilters {
   categories: string[];
   q?: string;
   company?: string;
+  /** Exactly this company (case-insensitive), chosen in the Companies tab. */
+  company_is?: string;
+  seniority: string[];
   connected_from?: string;
   connected_to?: string;
   has_email?: boolean;
@@ -111,4 +117,59 @@ export interface ResultFilters {
 export interface SortState {
   sort?: "name" | "company" | "position" | "connected_on" | "row_number";
   order?: "asc" | "desc";
+}
+
+export interface TitleCount {
+  title: string;
+  count: number;
+  fixed: number;
+}
+
+export interface UnmatchedTitles {
+  connections: number;
+  titles: number;
+  items: TitleCount[];
+}
+
+export interface ComparedFile {
+  job_id: string;
+  upload_id: string;
+  filename: string;
+  uploaded_at: string;
+  connections: number;
+}
+
+export interface Changes {
+  base: ComparedFile | null;
+  added: number;
+  removed: number;
+  in_both: number;
+  without_url: number;
+}
+
+export type ChangeKind = "added" | "removed";
+
+export interface Company {
+  name: string;
+  count: number;
+  categories: Record<string, number>;
+  seniority: Record<string, number>;
+}
+
+export interface MonthCount {
+  month: string;
+  count: number;
+}
+
+export interface LevelCount {
+  key: string;
+  label: string;
+  count: number;
+}
+
+export interface Stats {
+  by_month: MonthCount[];
+  by_seniority: LevelCount[];
+  with_date: number;
+  without_date: number;
 }

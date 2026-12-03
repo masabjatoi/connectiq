@@ -7,6 +7,7 @@ interface Props {
   value: ResultFilters;
   onChange: (next: ResultFilters) => void;
   categories: Category[];
+  levels: Category[];
   showMissing?: boolean;
 }
 
@@ -24,7 +25,7 @@ const MISSING_OPTIONS: { label: string; value: MissingField }[] = [
 ];
 
 /** The filter fields, used before processing and again on the results. */
-export function FilterControls({ value, onChange, categories, showMissing = false }: Props) {
+export function FilterControls({ value, onChange, categories, levels, showMissing = false }: Props) {
   const emailValue = value.has_email === undefined ? "any" : value.has_email ? "with" : "without";
   return (
     <Row gutter={[12, 12]}>
@@ -39,6 +40,19 @@ export function FilterControls({ value, onChange, categories, showMissing = fals
           options={categories.map((c) => ({ label: c.label, value: c.key }))}
           onChange={(categoriesValue: string[]) => onChange({ ...value, categories: categoriesValue })}
           aria-label="Categories"
+        />
+      </Col>
+      <Col xs={24} md={12}>
+        <label className="ciq-label">Seniority</label>
+        <Select
+          mode="multiple"
+          allowClear
+          placeholder="All levels"
+          style={{ width: "100%" }}
+          value={value.seniority}
+          options={levels.map((l) => ({ label: l.label, value: l.key }))}
+          onChange={(seniority: string[]) => onChange({ ...value, seniority })}
+          aria-label="Seniority"
         />
       </Col>
       <Col xs={24} md={12}>
@@ -57,7 +71,7 @@ export function FilterControls({ value, onChange, categories, showMissing = fals
           aria-label="Connected between"
         />
       </Col>
-      <Col xs={24} md={showMissing ? 8 : 12}>
+      <Col xs={24} md={12}>
         <label className="ciq-label">Company contains</label>
         <Input
           allowClear
@@ -67,7 +81,7 @@ export function FilterControls({ value, onChange, categories, showMissing = fals
           aria-label="Company contains"
         />
       </Col>
-      <Col xs={24} md={showMissing ? 8 : 12}>
+      <Col xs={24} md={12}>
         <label className="ciq-label">Email</label>
         <Select
           style={{ width: "100%" }}
@@ -78,7 +92,7 @@ export function FilterControls({ value, onChange, categories, showMissing = fals
         />
       </Col>
       {showMissing && (
-        <Col xs={24} md={8}>
+        <Col xs={24} md={12}>
           <label className="ciq-label">Missing information</label>
           <Select
             mode="multiple"

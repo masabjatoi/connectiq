@@ -16,7 +16,7 @@ from app.modules.auth.models import User
 from app.modules.connections import export
 from app.modules.connections.filters import ConnectionFilters
 from app.modules.connections.repository import SORT_KEYS, ConnectionRepository
-from app.modules.connections.rules import CATEGORIES
+from app.modules.connections.rules import CATEGORIES, SENIORITY_LEVELS
 from app.modules.connections.schemas import CategoryOut, ConnectionOut, RowIssueOut, issue_out
 from app.modules.jobs import service
 from app.modules.jobs.models import ProcessingJob
@@ -36,6 +36,8 @@ def result_filters(
     categories: list[str] = Query([], max_length=20),
     q: str | None = Query(None, max_length=100),
     company: str | None = Query(None, max_length=100),
+    company_is: str | None = Query(None, max_length=300),
+    seniority: list[str] = Query([], max_length=10),
     connected_from: date | None = Query(None),
     connected_to: date | None = Query(None),
     has_email: bool | None = Query(None),
@@ -46,6 +48,8 @@ def result_filters(
             categories=categories,
             q=q,
             company=company,
+            company_is=company_is,
+            seniority=seniority,
             connected_from=connected_from,
             connected_to=connected_to,
             has_email=has_email,
@@ -57,7 +61,7 @@ def result_filters(
         raise UnprocessableError("request.invalid_filters", message) from None
 
 
-def _completed(db: Session, user: User, job_id: uuid.UUID) -> ProcessingJob:
+def completed_job(db: Session, user: User, job_id: uuid.UUID) -> ProcessingJob:
     job = JobRepository(db, user.id).get(job_id)
     if job.status != "completed":
         raise ConflictError("jobs.not_completed", "Results are available once processing has completed.")
@@ -107,7 +111,7 @@ def list_connections(
     user: User = Depends(current_user),
     db: Session = Depends(get_session),
 ) -> Page[ConnectionOut]:
-    job = _completed(db, user, job_id)
+    job = completed_job(db, user, job_id)
     rows, total = ConnectionRepository(db, user.id).page(job.id, filters, params, sort)
     return Page[ConnectionOut](
         items=[ConnectionOut.model_validate(r) for r in rows],
@@ -125,7 +129,7 @@ def list_issues(
     user: User = Depends(current_user),
     db: Session = Depends(get_session),
 ) -> Page[RowIssueOut]:
-    job = _completed(db, user, job_id)
+    job = completed_job(db, user, job_id)
     rows, total = ConnectionRepository(db, user.id).issues(job.id, params, severity)
     return Page[RowIssueOut](
         items=[issue_out(r) for r in rows], total=total, page=params.page, page_size=params.page_size
@@ -140,7 +144,7 @@ def export_csv(
     user: User = Depends(current_user),
     db: Session = Depends(get_session),
 ) -> StreamingResponse:
-    job = _completed(db, user, job_id)
+    job = completed_job(db, user, job_id)
     # Read everything inside this request's transaction, then stream the text out.
     connections = list(
         ConnectionRepository(db, user.id).stream(job.id, filters, sort, get_settings().export_max_rows)
@@ -157,3 +161,8 @@ def export_csv(
 @router.get("/meta/categories", response_model=list[CategoryOut])
 def categories() -> list[CategoryOut]:
     return [CategoryOut(key=c.key, label=c.label) for c in CATEGORIES]
+
+
+@router.get("/meta/seniority", response_model=list[CategoryOut])
+def seniority_levels() -> list[CategoryOut]:
+    return [CategoryOut(key=level.key, label=level.label) for level in SENIORITY_LEVELS]

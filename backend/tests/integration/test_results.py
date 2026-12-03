@@ -108,3 +108,45 @@ def test_meta_categories(client: TestClient) -> None:
     categories = client.get("/api/v1/meta/categories").json()
     assert {"key": "founder", "label": "Founder"} in categories
     assert {"key": "hr_recruitment", "label": "HR & Recruitment"} in categories
+
+
+def test_seniority_filter_column_and_export(user_client: TestClient, sent: list[Any]) -> None:
+    job = completed_job(user_client)["id"]
+    assert set(_names(user_client, job, seniority=["senior"])) == {
+        "Alan Turing",
+        "Ada Lovelace",
+    }  # HR Manager
+    assert _names(user_client, job, seniority=["executive"]) == ["Ada Lovelace"]
+    assert _names(user_client, job, seniority=["unknown"]) == ["Edsger Dijkstra"]
+    assert _names(user_client, job, seniority=["senior"], categories=["hr_recruitment"]) == ["Ada Lovelace"]
+    item = user_client.get(f"/api/v1/jobs/{job}/connections", params={"q": "turing"}).json()["items"][0]
+    assert item["seniority"] == "senior"
+    bad = user_client.get(f"/api/v1/jobs/{job}/connections", params={"seniority": ["boss"]})
+    assert bad.status_code == 422
+    assert bad.json()["error"]["code"] == "request.invalid_filters"
+    csv_text = user_client.get(f"/api/v1/jobs/{job}/export.csv", params={"seniority": ["executive"]}).text
+    assert csv_text.splitlines()[0].endswith(",Seniority")
+    assert csv_text.splitlines()[1].endswith("VP / C-level / Founder")
+
+
+def test_company_is_matches_exactly(user_client: TestClient, sent: list[Any]) -> None:
+    rows = [
+        row("A", "One", "a-one", "", "Acme", "Engineer"),
+        row("B", "Two", "b-two", "", "ACME", "Recruiter"),
+        row("C", "Three", "c-three", "", "Acme Labs", "Engineer"),
+    ]
+    job = completed_job(user_client, rows)["id"]
+    assert set(_names(user_client, job, company_is="acme")) == {"A One", "B Two"}
+    assert len(_names(user_client, job, company="acme")) == 3  # "contains" also finds Acme Labs
+
+
+def test_meta_seniority(client: TestClient) -> None:
+    levels = client.get("/api/v1/meta/seniority").json()
+    assert [level["key"] for level in levels] == [
+        "executive",
+        "director",
+        "senior",
+        "mid",
+        "entry",
+        "unknown",
+    ]

@@ -1,19 +1,29 @@
-import { DownloadOutlined, LinkOutlined } from "@ant-design/icons";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Alert, Button, Card, Collapse, Input, Space, Table, Tag, Typography } from "antd";
+import { DownloadOutlined, EditOutlined, LinkOutlined } from "@ant-design/icons";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Alert, App as AntApp, Button, Card, Collapse, Input, Space, Table, Tabs, Tag, Tooltip, Typography } from "antd";
 import type { TableProps } from "antd";
 import { useEffect, useMemo, useState } from "react";
 
-import { api } from "../../api/client";
-import type { Category, Connection, Job, ResultFilters, RowIssue, SortState } from "../../api/types";
-import { toggle } from "../../lib/query";
+import { ApiError, api } from "../../api/client";
+import type { Category, Connection, Job, ResultFilters, RowIssue, SortState, Upload } from "../../api/types";
+import { EMPTY_FILTERS, toggle } from "../../lib/query";
+import { useDebounced } from "../../lib/useDebounced";
+import { CategoryEditor } from "./CategoryEditor";
+import { ChangesTab } from "./ChangesTab";
+import { CompaniesTab } from "./CompaniesTab";
 import { FilterControls } from "./FilterControls";
+import { OverviewTab } from "./OverviewTab";
+import { TitlesTab } from "./TitlesTab";
 
 interface Props {
   job: Job;
   categories: Category[];
+  levels: Category[];
+  uploads: Upload[];
   initialFilters: ResultFilters;
 }
+
+type TabKey = "connections" | "overview" | "companies" | "changes" | "titles";
 
 const PAGE_SIZE = 50;
 const SORTABLE: Record<string, NonNullable<SortState["sort"]>> = {
@@ -23,23 +33,103 @@ const SORTABLE: Record<string, NonNullable<SortState["sort"]>> = {
   connected_on: "connected_on",
 };
 
-function useDebounced<T>(value: T, ms: number): T {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    const t = setTimeout(() => setDebounced(value), ms);
-    return () => clearTimeout(t);
-  }, [value, ms]);
-  return debounced;
-}
-
-export function ResultsPanel({ job, categories, initialFilters }: Props) {
+export function ResultsPanel({ job, categories, levels, uploads, initialFilters }: Props) {
+  const [tab, setTab] = useState<TabKey>("connections");
   const [filters, setFilters] = useState<ResultFilters>(initialFilters);
   const [search, setSearch] = useState(initialFilters.q ?? "");
-  const [sort, setSort] = useState<SortState>({});
-  const [page, setPage] = useState(1);
   const q = useDebounced(search, 300);
   const effective = useMemo(() => ({ ...filters, q: q || undefined }), [filters, q]);
+  const [sort, setSort] = useState<SortState>({});
+
+  // Other tabs open the Connections tab with a fresh filter.
+  const show = (next: Partial<ResultFilters>, text = "") => {
+    setFilters({ ...EMPTY_FILTERS, ...next });
+    setSearch(text);
+    setTab("connections");
+  };
+
+  return (
+    <Card
+      title="Results"
+      extra={
+        <Button icon={<DownloadOutlined />} href={api.exportUrl(job.id, effective, sort)}>
+          Export CSV
+        </Button>
+      }
+    >
+      <Tabs
+        activeKey={tab}
+        onChange={(k) => setTab(k as TabKey)}
+        destroyInactiveTabPane={false}
+        items={[
+          {
+            key: "connections",
+            label: "Connections",
+            children: (
+              <ConnectionsTab
+                job={job}
+                categories={categories}
+                levels={levels}
+                filters={filters}
+                setFilters={setFilters}
+                search={search}
+                setSearch={setSearch}
+                effective={effective}
+                sort={sort}
+                setSort={setSort}
+              />
+            ),
+          },
+          {
+            key: "overview",
+            label: "Overview",
+            children: (
+              <OverviewTab
+                job={job}
+                onPickCategory={(key) => show({ categories: [key] })}
+                onPickLevel={(key) => show({ seniority: [key] })}
+              />
+            ),
+          },
+          {
+            key: "companies",
+            label: "Companies",
+            children: (
+              <CompaniesTab job={job} categories={categories} onPickCompany={(name, only) => show({ company_is: name, categories: only })} />
+            ),
+          },
+          { key: "changes", label: "Changes", children: <ChangesTab job={job} uploads={uploads} /> },
+          {
+            key: "titles",
+            label: "Unrecognised titles",
+            children: <TitlesTab job={job} categories={categories} onShowTitle={(title) => show({ categories: ["other"] }, title)} />,
+          },
+        ]}
+      />
+    </Card>
+  );
+}
+
+interface ConnectionsTabProps {
+  job: Job;
+  categories: Category[];
+  levels: Category[];
+  filters: ResultFilters;
+  setFilters: (f: ResultFilters) => void;
+  search: string;
+  setSearch: (s: string) => void;
+  effective: ResultFilters;
+  sort: SortState;
+  setSort: (s: SortState) => void;
+}
+
+function ConnectionsTab({ job, categories, levels, filters, setFilters, search, setSearch, effective, sort, setSort }: ConnectionsTabProps) {
+  const queryClient = useQueryClient();
+  const { message } = AntApp.useApp();
+  const [page, setPage] = useState(1);
+  const [editing, setEditing] = useState<Connection | null>(null);
   const labels = useMemo(() => Object.fromEntries(categories.map((c) => [c.key, c.label])), [categories]);
+  const levelLabels = useMemo(() => Object.fromEntries(levels.map((l) => [l.key, l.label])), [levels]);
 
   useEffect(() => setPage(1), [effective, sort]);
 
@@ -49,16 +139,58 @@ export function ResultsPanel({ job, categories, initialFilters }: Props) {
     placeholderData: keepPreviousData,
   });
 
+  const refresh = () => {
+    for (const key of ["job", "connections", "unmatched", "companies", "changes", "change-list"]) {
+      void queryClient.invalidateQueries({ queryKey: [key, job.id] });
+    }
+  };
+  const save = useMutation({
+    mutationFn: ({ id, cats }: { id: string; cats: string[] }) => api.fixCategories(job.id, id, cats),
+    onSuccess: () => {
+      setEditing(null);
+      message.success("Saved. This person keeps these categories in your other and future uploads.");
+      refresh();
+    },
+  });
+  const reset = useMutation({
+    mutationFn: (id: string) => api.resetCategories(job.id, id),
+    onSuccess: () => {
+      setEditing(null);
+      message.success("Back to the automatic categories.");
+      refresh();
+    },
+  });
+  const failure = save.error ?? reset.error;
+
   const columns: TableProps<Connection>["columns"] = [
     { title: "Name", dataIndex: "full_name", sorter: true, render: (v: string | null) => v ?? <Typography.Text type="secondary">No name</Typography.Text> },
     { title: "Position", dataIndex: "position", sorter: true, render: (v: string | null) => v ?? "" },
     { title: "Company", dataIndex: "company", sorter: true, render: (v: string | null) => v ?? "" },
-    { title: "Connected on", dataIndex: "connected_on", sorter: true, width: 130, render: (v: string | null) => v ?? "" },
+    { title: "Seniority", dataIndex: "seniority", width: 150, render: (v: string) => levelLabels[v] ?? v },
     {
       title: "Categories",
       dataIndex: "categories",
-      render: (keys: string[]) => keys.map((k) => <Tag key={k}>{labels[k] ?? k}</Tag>),
+      width: 260,
+      render: (keys: string[], record) => (
+        <Space size={[0, 4]} wrap>
+          {keys.map((k) => (
+            <Tag key={k} color={record.categories_overridden ? "blue" : undefined}>
+              {labels[k] ?? k}
+            </Tag>
+          ))}
+          <Tooltip title={record.categories_overridden ? "Fixed by you. Click to change or undo." : "Fix the categories"}>
+            <Button
+              size="small"
+              type="text"
+              icon={<EditOutlined />}
+              aria-label={`Fix categories of ${record.full_name ?? "this connection"}`}
+              onClick={() => setEditing(record)}
+            />
+          </Tooltip>
+        </Space>
+      ),
     },
+    { title: "Connected on", dataIndex: "connected_on", sorter: true, width: 130, render: (v: string | null) => v ?? "" },
     { title: "Email", dataIndex: "email", render: (v: string | null) => v ?? "" },
     {
       title: "Profile",
@@ -76,14 +208,7 @@ export function ResultsPanel({ job, categories, initialFilters }: Props) {
   ];
 
   return (
-    <Card
-      title="Results"
-      extra={
-        <Button icon={<DownloadOutlined />} href={api.exportUrl(job.id, effective, sort)}>
-          Export CSV
-        </Button>
-      }
-    >
+    <>
       <Space wrap style={{ marginBottom: 16 }}>
         {job.category_counts
           .filter((c) => c.count > 0)
@@ -108,7 +233,12 @@ export function ResultsPanel({ job, categories, initialFilters }: Props) {
         style={{ marginBottom: 12 }}
         aria-label="Search results"
       />
-      <FilterControls value={filters} onChange={setFilters} categories={categories} showMissing />
+      <FilterControls value={filters} onChange={setFilters} categories={categories} levels={levels} showMissing />
+      {filters.company_is && (
+        <Tag closable color="blue" style={{ marginTop: 12 }} onClose={() => setFilters({ ...filters, company_is: undefined })}>
+          Company: {filters.company_is}
+        </Tag>
+      )}
 
       {rows.isError && <Alert style={{ marginTop: 12 }} type="error" showIcon message={(rows.error as Error).message} />}
 
@@ -116,7 +246,7 @@ export function ResultsPanel({ job, categories, initialFilters }: Props) {
         style={{ marginTop: 16 }}
         rowKey="id"
         size="middle"
-        scroll={{ x: 1000 }}
+        scroll={{ x: 1200 }}
         loading={rows.isFetching}
         columns={columns}
         dataSource={rows.data?.items ?? []}
@@ -138,7 +268,29 @@ export function ResultsPanel({ job, categories, initialFilters }: Props) {
       />
 
       {job.skipped_rows + job.duplicate_rows + job.warning_rows > 0 && <IssuesList jobId={job.id} job={job} />}
-    </Card>
+
+      <CategoryEditor
+        open={editing !== null}
+        heading={editing ? `Categories for ${editing.full_name ?? "this connection"}` : ""}
+        scope={
+          editing?.profile_url
+            ? "Applies to this person in all your uploads, including ones you upload later."
+            : "This row has no profile URL, so the fix applies to this row only."
+        }
+        categories={categories.filter((c) => c.key !== "unknown" || editing?.categories.includes("unknown"))}
+        initial={editing?.categories ?? []}
+        automatic={editing?.categories_overridden ? editing.auto_categories : undefined}
+        saving={save.isPending || reset.isPending}
+        error={failure instanceof ApiError ? failure.message : failure ? "Something went wrong." : null}
+        onSave={(cats) => editing && save.mutate({ id: editing.id, cats })}
+        onReset={editing?.categories_overridden ? () => reset.mutate(editing.id) : undefined}
+        onClose={() => {
+          setEditing(null);
+          save.reset();
+          reset.reset();
+        }}
+      />
+    </>
   );
 }
 

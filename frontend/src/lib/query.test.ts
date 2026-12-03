@@ -9,7 +9,7 @@ describe("resultParams", () => {
 
   it("repeats list values and keeps sort and paging", () => {
     const params = resultParams(
-      { categories: ["founder", "hr_recruitment"], q: "  ada ", company: "", has_email: false, missing: ["company"] },
+      { categories: ["founder", "hr_recruitment"], seniority: [], q: "  ada ", company: "", has_email: false, missing: ["company"] },
       { sort: "name", order: "desc" },
       { page: 2, page_size: 50, ignored: undefined },
     );
@@ -24,6 +24,12 @@ describe("resultParams", () => {
     expect(params.has("ignored")).toBe(false);
   });
 
+  it("sends seniority levels and the exact company", () => {
+    const params = resultParams({ ...EMPTY_FILTERS, seniority: ["senior", "director"], company_is: "Acme & Co" });
+    expect(params.getAll("seniority")).toEqual(["senior", "director"]);
+    expect(params.get("company_is")).toBe("Acme & Co");
+  });
+
   it("encodes text safely", () => {
     expect(resultParams({ ...EMPTY_FILTERS, q: "a&b=c" }).toString()).toBe("q=a%26b%3Dc");
   });
@@ -32,8 +38,8 @@ describe("resultParams", () => {
 describe("helpers", () => {
   it("restores a job's saved filters", () => {
     expect(filtersFromJob({ categories: ["founder"] })).toEqual({
-      categories: ["founder"], missing: [], q: undefined, company: undefined, connected_from: undefined,
-      connected_to: undefined, has_email: undefined,
+      categories: ["founder"], seniority: [], missing: [], q: undefined, company: undefined, company_is: undefined,
+      connected_from: undefined, connected_to: undefined, has_email: undefined,
     });
     expect(filtersFromJob(undefined).categories).toEqual([]);
   });

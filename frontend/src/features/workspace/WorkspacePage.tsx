@@ -19,6 +19,7 @@ export function WorkspacePage() {
   const [startFilters, setStartFilters] = useState<ResultFilters>(EMPTY_FILTERS);
 
   const categories = useQuery({ queryKey: ["categories"], queryFn: api.categories, staleTime: Infinity });
+  const levels = useQuery({ queryKey: ["seniority-levels"], queryFn: api.seniorityLevels, staleTime: Infinity });
   const uploads = useQuery({ queryKey: ["uploads"], queryFn: api.uploads });
   const current = useQuery({ queryKey: ["upload", uploadId], queryFn: () => api.getUpload(uploadId!), enabled: !!uploadId });
   const jobId = current.data?.job_id ?? null;
@@ -156,7 +157,7 @@ export function WorkspacePage() {
           <Typography.Paragraph type="secondary">
             Every row is processed; these filters decide what the results show first. You can change them on the results.
           </Typography.Paragraph>
-          <FilterControls value={startFilters} onChange={setStartFilters} categories={categories.data ?? []} />
+          <FilterControls value={startFilters} onChange={setStartFilters} categories={categories.data ?? []} levels={levels.data ?? []} />
           <Button type="primary" size="large" style={{ marginTop: 16 }} loading={start.isPending} onClick={() => start.mutate()}>
             Process file
           </Button>
@@ -203,7 +204,14 @@ export function WorkspacePage() {
       )}
 
       {j?.status === "completed" && (
-        <ResultsPanel key={j.id} job={j} categories={categories.data ?? []} initialFilters={filtersFromJob(j.filters)} />
+        <ResultsPanel
+          key={j.id}
+          job={j}
+          categories={categories.data ?? []}
+          levels={levels.data ?? []}
+          uploads={uploads.data?.items ?? []}
+          initialFilters={filtersFromJob(j.filters)}
+        />
       )}
     </Space>
   );

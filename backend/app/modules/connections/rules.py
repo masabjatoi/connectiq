@@ -8,7 +8,7 @@ import re
 import unicodedata
 from dataclasses import dataclass
 
-RULES_VERSION = "2026-12-03.2"
+RULES_VERSION = "2026-12-03.3"
 
 
 @dataclass(frozen=True)
@@ -313,6 +313,7 @@ ABBREVIATIONS = {
     "vp": "vice president",
     "svp": "senior vice president",
     "evp": "executive vice president",
+    "avp": "assistant vice president",
     "asst": "assistant",
     "ta": "talent acquisition",
     "biz": "business",
@@ -378,3 +379,93 @@ def classify(position: str | None) -> Classification:
         return Classification(("other",), {})
     ordered = tuple(k for k in CATEGORY_KEYS if k in found)
     return Classification(ordered, found)
+
+
+# --- Seniority -------------------------------------------------------------------------------------------
+# One level per connection, independent of the categories: "Head of HR" and "HR Intern" are both HR.
+
+
+@dataclass(frozen=True)
+class Level:
+    key: str
+    label: str
+
+
+# Highest first: when a title has several roles, the highest level wins.
+SENIORITY_LEVELS: tuple[Level, ...] = (
+    Level("executive", "VP / C-level / Founder"),
+    Level("director", "Head / Director"),
+    Level("senior", "Senior / Lead / Manager"),
+    Level("mid", "Mid-level or unclear"),
+    Level("entry", "Entry / Junior / Student"),
+    Level("unknown", "Unknown (no position)"),
+)
+SENIORITY_KEYS = tuple(level.key for level in SENIORITY_LEVELS)
+SENIORITY_LABELS = {level.key: level.label for level in SENIORITY_LEVELS}
+
+# Founder and C-level categories already mean "executive" (with their exclusions, such as "Executive
+# Assistant to the CEO"). These phrases add the executive titles that aren't C-level categories.
+SENIORITY_RULES: dict[str, tuple[str, ...]] = {
+    "executive": (
+        "vice president",
+        "managing partner",
+        "general partner",
+        "senior partner",
+        "equity partner",
+        "board member",
+        "board of directors",
+    ),
+    "director": ("director", "head", "general manager", "country manager", "regional manager"),
+    "senior": (
+        "senior",
+        "lead",
+        "principal",
+        "staff engineer",
+        "staff software engineer",
+        "manager",
+        "supervisor",
+        "team leader",
+        "assistant director",
+        "associate director",
+        "deputy director",
+        "assistant vice president",
+        "associate vice president",
+        "expert",
+    ),
+    "entry": ("junior", "entry level", "graduate", "associate engineer", "associate software engineer"),
+}
+# Titles that are exactly one of these words ("Partner", "Owner") are executive.
+SENIORITY_EXACT: dict[str, tuple[str, ...]] = {"executive": ("partner", "owner", "co owner")}
+SENIORITY_EXCLUSIONS: dict[str, tuple[str, ...]] = {
+    # Banks use "Assistant/Associate Vice President" for mid-senior staff.
+    "executive": ("assistant vice president", "associate vice president"),
+    "director": ("assistant director", "associate director", "deputy director", "headhunter"),
+    # An assistant manager is a first-line role; a "lead" in "lead generation" is a task, not a rank.
+    "senior": ("assistant manager", "lead generation", "lead generator"),
+}
+_SENIORITY_ORDER = ("executive", "director", "senior", "entry")
+
+
+def seniority(position: str | None, categories: tuple[str, ...] | list[str] | None = None) -> str:
+    """The seniority level key of a title. Pass the title's categories to avoid classifying it twice."""
+    if not position or not position.strip():
+        return "unknown"
+    cats = set(categories if categories is not None else classify(position).categories)
+    if cats & {"founder", "c_level"}:
+        return "executive"
+    found: set[str] = set()
+    for text in segments(position):
+        for level in _SENIORITY_ORDER:
+            if level in found:
+                continue
+            masked = text
+            for excluded in sorted(SENIORITY_EXCLUSIONS.get(level, ()), key=len, reverse=True):
+                masked = masked.replace(f" {excluded} ", " ")
+            if any(_contains(masked, p) for p in SENIORITY_RULES.get(level, ())) or any(
+                text.strip() == p for p in SENIORITY_EXACT.get(level, ())
+            ):
+                found.add(level)
+    for level in _SENIORITY_ORDER:
+        if level in found:
+            return level
+    return "entry" if "student" in cats else "mid"

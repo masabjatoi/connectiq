@@ -46,6 +46,10 @@ class ConnectionRepository:
             stmt = stmt.where(
                 func.lower(Connection.company).like(f"%{escape_like(f.company.lower())}%", escape="\\")
             )
+        if f.company_is:
+            stmt = stmt.where(func.lower(Connection.company) == f.company_is.lower())
+        if f.seniority:
+            stmt = stmt.where(Connection.seniority.in_(f.seniority))
         if f.connected_from:
             stmt = stmt.where(Connection.connected_on >= f.connected_from)
         if f.connected_to:

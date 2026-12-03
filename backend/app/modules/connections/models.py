@@ -1,11 +1,11 @@
 import uuid
 from datetime import date
 
-from sqlalchemy import Date, ForeignKey, Index, Integer, Text, text
+from sqlalchemy import Boolean, Date, ForeignKey, Index, Integer, Text, UniqueConstraint, text
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.db.base import Base, IdMixin
+from app.db.base import Base, IdMixin, TimestampMixin
 
 
 class Connection(IdMixin, Base):
@@ -21,6 +21,8 @@ class Connection(IdMixin, Base):
             postgresql_where=text("profile_key IS NOT NULL"),
         ),
         Index("ix_connections_job_row", "job_id", "row_number"),
+        # Applying a saved category fix finds the person in every job of the owner.
+        Index("ix_connections_owner_profile_key", "owner_id", "profile_key"),
         Index("ix_connections_categories", "categories", postgresql_using="gin"),
         Index(
             "ix_connections_search",
@@ -43,8 +45,26 @@ class Connection(IdMixin, Base):
     position: Mapped[str | None] = mapped_column(Text)
     connected_on: Mapped[date | None] = mapped_column(Date)
     categories: Mapped[list[str]] = mapped_column(ARRAY(Text))
+    # What the rules said. `categories` differs only when the user fixed it (`categories_overridden`).
+    auto_categories: Mapped[list[str]] = mapped_column(ARRAY(Text))
+    categories_overridden: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    seniority: Mapped[str] = mapped_column(Text, server_default="unknown")
     # Lower-cased name, company and position: the target of the trigram search index.
     search_text: Mapped[str] = mapped_column(Text)
+
+
+class CategoryOverride(IdMixin, TimestampMixin, Base):
+    """A user's fix of one person's categories, keyed by the normalized profile URL.
+
+    Applied to that person in every job of the user, including files processed later.
+    """
+
+    __tablename__ = "category_overrides"
+    __table_args__ = (UniqueConstraint("owner_id", "profile_key", name="uq_category_overrides_owner_key"),)
+
+    owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    profile_key: Mapped[str] = mapped_column(Text)
+    categories: Mapped[list[str]] = mapped_column(ARRAY(Text))
 
 
 class RowIssue(IdMixin, Base):

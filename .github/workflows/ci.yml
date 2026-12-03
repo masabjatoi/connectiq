@@ -1,0 +1,121 @@
+# Runs on every push and pull request. Three independent jobs:
+#   backend  - lint, strict type check and the full test suite against real PostgreSQL 16 and Redis 7
+#   frontend - type check, unit tests and the production build
+#   docker   - builds every image and starts the whole stack with Compose, then checks it answers
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: connectiq
+          POSTGRES_PASSWORD: connectiq
+          POSTGRES_DB: connectiq
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U connectiq -d connectiq"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql+psycopg://connectiq:connectiq@localhost:5432/connectiq
+      REDIS_URL: redis://localhost:6379/0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12" # the version in backend/Dockerfile
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - name: Install
+        run: pip install -r requirements-dev.txt
+      - name: Lint
+        run: |
+          ruff check app tests
+          ruff format --check app tests
+      - name: Type check
+        run: mypy app
+      - name: Tests
+        run: pytest -q
+
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22" # the version in frontend/Dockerfile
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install
+        run: npm ci
+      - name: Tests
+        run: npm test
+      - name: Type check and build
+        run: npm run build
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate the Compose file
+        run: docker compose config --quiet
+      - name: Build every image
+        run: docker compose --profile test build
+      - name: Start the stack
+        run: docker compose up -d
+      - name: Wait until the app answers through nginx
+        run: |
+          for i in $(seq 1 60); do
+            if curl -fsS http://localhost:8080/api/v1/meta/categories > /dev/null; then
+              echo "Ready after $((i * 3)) seconds"
+              curl -fsS -o /dev/null -w "Web page: HTTP %{http_code}\n" http://localhost:8080/
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "The app didn't answer within 3 minutes"
+          exit 1
+      - name: Every service is healthy
+        run: |
+          docker compose ps -a
+          migrate_exit=$(docker inspect -f '{{.State.ExitCode}}' "$(docker compose ps -aq migrate)")
+          test "$migrate_exit" = "0"
+          for service in db redis api worker web; do
+            status=$(docker inspect -f '{{.State.Health.Status}}' "$(docker compose ps -q "$service")")
+            echo "$service: $status"
+            test "$status" = "healthy"
+          done
+      - name: Logs
+        if: failure()
+        run: docker compose logs --no-color --tail=200
+      - name: Stop
+        if: always()
+        run: docker compose down -v

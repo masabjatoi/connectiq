@@ -1,0 +1,105 @@
+"""Migration 0002 on a database that already holds results from before Phase 2."""
+
+import uuid
+from collections.abc import Callable, Iterator
+from typing import Any
+
+import pytest
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import create_engine, text
+
+from app.config import get_settings
+
+SCRATCH_DB = "connectiq_migration_test"
+
+
+@pytest.fixture
+def scratch_url(settings_override: Callable[..., None]) -> Iterator[str]:
+    base = get_settings().database_url.rsplit("/", 1)[0]
+    admin = create_engine(base + "/postgres", isolation_level="AUTOCOMMIT")
+    with admin.connect() as conn:
+        conn.execute(text(f"DROP DATABASE IF EXISTS {SCRATCH_DB} WITH (FORCE)"))
+        conn.execute(text(f"CREATE DATABASE {SCRATCH_DB}"))
+    url = f"{base}/{SCRATCH_DB}"
+    settings_override(database_url=url)
+    yield url
+    with admin.connect() as conn:
+        conn.execute(text(f"DROP DATABASE IF EXISTS {SCRATCH_DB} WITH (FORCE)"))
+    admin.dispose()
+
+
+def _insert_old_results(url: str) -> dict[str, Any]:
+    ids = {name: uuid.uuid4() for name in ("user", "upload", "job", "c1", "c2", "c3")}
+    engine = create_engine(url)
+    with engine.begin() as conn:
+        conn.execute(
+            text("INSERT INTO users (id, email, password_hash) VALUES (:id, 'old@example.com', 'x')"),
+            {"id": ids["user"]},
+        )
+        conn.execute(
+            text(
+                "INSERT INTO uploads (id, owner_id, original_filename, size_bytes, sha256, encoding, delimiter,"
+                " header_row, columns, column_map, unknown_columns, warnings, data_rows)"
+                " VALUES (:id, :owner, 'old.csv', 1, 'abc', 'utf-8', ',', 1, '[]', '{}', '[]', '[]', 3)"
+            ),
+            {"id": ids["upload"], "owner": ids["user"]},
+        )
+        conn.execute(
+            text(
+                "INSERT INTO processing_jobs (id, owner_id, upload_id, status) VALUES (:id, :o, :u, 'completed')"
+            ),
+            {"id": ids["job"], "o": ids["user"], "u": ids["upload"]},
+        )
+        for key, position, cats in (
+            ("c1", "Head of Human Resources", ["hr_recruitment"]),
+            ("c2", "Founder & CEO", ["founder", "c_level"]),
+            ("c3", None, ["unknown"]),
+        ):
+            conn.execute(
+                text(
+                    "INSERT INTO connections (id, job_id, owner_id, row_number, position, categories, search_text)"
+                    " VALUES (:id, :j, :o, 1, :p, :c, '')"
+                ),
+                {"id": ids[key], "j": ids["job"], "o": ids["user"], "p": position, "c": cats},
+            )
+    engine.dispose()
+    return ids
+
+
+def test_0002_backfills_existing_results_and_downgrades(scratch_url: str) -> None:
+    config = Config("alembic.ini")
+    command.upgrade(config, "0001")
+    ids = _insert_old_results(scratch_url)
+
+    command.upgrade(config, "0002")
+    engine = create_engine(scratch_url)
+    with engine.connect() as conn:
+        rows = {
+            r.id: r
+            for r in conn.execute(
+                text(
+                    "SELECT id, seniority, auto_categories, categories, categories_overridden FROM connections"
+                )
+            )
+        }
+    assert rows[ids["c1"]].seniority == "director"
+    assert rows[ids["c2"]].seniority == "executive"
+    assert rows[ids["c3"]].seniority == "unknown"
+    assert rows[ids["c2"]].auto_categories == ["founder", "c_level"] == rows[ids["c2"]].categories
+    assert not any(r.categories_overridden for r in rows.values())
+
+    command.downgrade(config, "0001")
+    with engine.connect() as conn:
+        columns = {
+            r[0]
+            for r in conn.execute(
+                text("SELECT column_name FROM information_schema.columns WHERE table_name = 'connections'")
+            )
+        }
+        tables = {
+            r[0] for r in conn.execute(text("SELECT tablename FROM pg_tables WHERE schemaname = 'public'"))
+        }
+    engine.dispose()
+    assert "seniority" not in columns and "auto_categories" not in columns
+    assert "category_overrides" not in tables

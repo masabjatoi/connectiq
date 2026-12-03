@@ -1,6 +1,6 @@
 import type { JobStatus, MissingField, ResultFilters, SortState } from "../api/types";
 
-export const EMPTY_FILTERS: ResultFilters = { categories: [], missing: [] };
+export const EMPTY_FILTERS: ResultFilters = { categories: [], seniority: [], missing: [] };
 
 /** Query parameters for the results list and the CSV export. Empty values are left out. */
 export function resultParams(f: ResultFilters, sort: SortState = {}, extra: Record<string, string | number | undefined> = {}): URLSearchParams {
@@ -8,6 +8,8 @@ export function resultParams(f: ResultFilters, sort: SortState = {}, extra: Reco
   for (const c of f.categories) params.append("categories", c);
   if (f.q?.trim()) params.set("q", f.q.trim());
   if (f.company?.trim()) params.set("company", f.company.trim());
+  if (f.company_is) params.set("company_is", f.company_is);
+  for (const s of f.seniority) params.append("seniority", s);
   if (f.connected_from) params.set("connected_from", f.connected_from);
   if (f.connected_to) params.set("connected_to", f.connected_to);
   if (f.has_email !== undefined) params.set("has_email", String(f.has_email));
@@ -28,6 +30,8 @@ export function filtersFromJob(saved: Partial<ResultFilters> | undefined): Resul
     categories: Array.isArray(saved?.categories) ? [...saved.categories] : [],
     q: saved?.q,
     company: saved?.company,
+    company_is: saved?.company_is,
+    seniority: Array.isArray(saved?.seniority) ? [...saved.seniority] : [],
     connected_from: saved?.connected_from,
     connected_to: saved?.connected_to,
     has_email: saved?.has_email,

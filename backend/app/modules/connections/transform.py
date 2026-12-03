@@ -18,7 +18,7 @@ from app.modules.connections.normalize import (
     normalize_profile_url,
     parse_date,
 )
-from app.modules.connections.rules import classify
+from app.modules.connections.rules import classify, seniority
 from app.modules.uploads.reader import Record
 
 
@@ -81,6 +81,9 @@ def transform_record(record: Record, date_order: str) -> tuple[dict[str, Any] | 
         "position": position,
         "connected_on": connected_on,
         "categories": categories,
+        "auto_categories": list(categories),
+        "categories_overridden": False,
+        "seniority": seniority(position, categories),
         "search_text": " ".join(p for p in (full_name, company, position) if p).lower(),
     }
     return row, issues

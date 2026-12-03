@@ -57,10 +57,11 @@ def test_export_rows() -> None:
         position="Founder",
         connected_on=date(2026, 12, 2),
         categories=["founder", "c_level"],
+        seniority="executive",
     )
     lines = list(export.rows([c]))
     assert lines[0].startswith("﻿First Name,Last Name,Profile URL")
     assert (
         lines[1]
-        == '\'=Ada,Lovelace,https://www.linkedin.com/in/ada,,"X, Inc",Founder,2026-12-02,Founder; C-level & Board\r\n'
+        == '\'=Ada,Lovelace,https://www.linkedin.com/in/ada,,"X, Inc",Founder,2026-12-02,Founder; C-level & Board,VP / C-level / Founder\r\n'
     )

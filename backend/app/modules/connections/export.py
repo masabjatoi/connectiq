@@ -5,7 +5,7 @@ import io
 from collections.abc import Iterable, Iterator
 
 from app.modules.connections.models import Connection
-from app.modules.connections.rules import CATEGORY_LABELS
+from app.modules.connections.rules import CATEGORY_LABELS, SENIORITY_LABELS
 
 HEADER = [
     "First Name",
@@ -16,6 +16,7 @@ HEADER = [
     "Position",
     "Connected On",
     "Categories",
+    "Seniority",
 ]
 _FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
 
@@ -45,5 +46,6 @@ def rows(connections: Iterable[Connection]) -> Iterator[str]:
                 c.position,
                 c.connected_on.isoformat() if c.connected_on else "",
                 "; ".join(CATEGORY_LABELS.get(k, k) for k in c.categories),
+                SENIORITY_LABELS.get(c.seniority, c.seniority),
             ]
         )

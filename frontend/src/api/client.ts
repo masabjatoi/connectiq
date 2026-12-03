@@ -1,7 +1,22 @@
 // The one way the app talks to the API. Same-origin requests with the session cookie, the CSRF header
 // on every call, and errors turned into ApiError with the server's code and plain message.
 
-import type { Category, Connection, Job, Page, ResultFilters, RowIssue, SortState, Upload, User } from "./types";
+import type {
+  Category,
+  ChangeKind,
+  Changes,
+  Company,
+  Connection,
+  Job,
+  Page,
+  ResultFilters,
+  RowIssue,
+  SortState,
+  Stats,
+  UnmatchedTitles,
+  Upload,
+  User,
+} from "./types";
 import { resultParams } from "../lib/query";
 
 const BASE = "/api/v1";
@@ -74,6 +89,28 @@ export const api = {
     request<Page<Connection>>("GET", `/jobs/${id}/connections`, { params: resultParams(filters, sort, { page, page_size: pageSize }) }),
   issues: (id: string, page: number) =>
     request<Page<RowIssue>>("GET", `/jobs/${id}/issues`, { params: new URLSearchParams({ page: String(page), page_size: "20" }) }),
+  fixCategories: (jobId: string, connectionId: string, categories: string[]) =>
+    request<Connection>("PUT", `/jobs/${jobId}/connections/${connectionId}/categories`, { json: { categories } }),
+  resetCategories: (jobId: string, connectionId: string) =>
+    request<Connection>("DELETE", `/jobs/${jobId}/connections/${connectionId}/categories`),
+  fixByTitle: (jobId: string, title: string, categories: string[]) =>
+    request<{ updated: number }>("POST", `/jobs/${jobId}/categories/by-title`, { json: { title, categories } }),
+  unmatchedTitles: (jobId: string) =>
+    request<UnmatchedTitles>("GET", `/jobs/${jobId}/unmatched-titles`, { params: new URLSearchParams({ limit: "100" }) }),
+  changes: (jobId: string, against?: string) =>
+    request<Changes>("GET", `/jobs/${jobId}/changes`, { params: new URLSearchParams(against ? { against } : {}) }),
+  changeList: (jobId: string, kind: ChangeKind, page: number, against?: string) =>
+    request<Page<Connection>>("GET", `/jobs/${jobId}/changes/${kind}`, {
+      params: new URLSearchParams({ page: String(page), page_size: "20", ...(against ? { against } : {}) }),
+    }),
+  companies: (jobId: string, opts: { categories: string[]; q?: string; sort: "size" | "name"; page: number }) => {
+    const params = new URLSearchParams({ sort: opts.sort, page: String(opts.page), page_size: "20" });
+    for (const c of opts.categories) params.append("categories", c);
+    if (opts.q?.trim()) params.set("q", opts.q.trim());
+    return request<Page<Company>>("GET", `/jobs/${jobId}/companies`, { params });
+  },
+  stats: (jobId: string) => request<Stats>("GET", `/jobs/${jobId}/stats`),
+  seniorityLevels: () => request<Category[]>("GET", "/meta/seniority"),
   exportUrl: (id: string, filters: ResultFilters, sort: SortState) => `${BASE}/jobs/${id}/export.csv?${resultParams(filters, sort).toString()}`,
 };
 
@@ -82,6 +119,8 @@ function filtersBody(f: ResultFilters): Record<string, unknown> {
   if (f.categories.length) body.categories = f.categories;
   if (f.q) body.q = f.q;
   if (f.company) body.company = f.company;
+  if (f.company_is) body.company_is = f.company_is;
+  if (f.seniority.length) body.seniority = f.seniority;
   if (f.connected_from) body.connected_from = f.connected_from;
   if (f.connected_to) body.connected_to = f.connected_to;
   if (f.has_email !== undefined) body.has_email = f.has_email;
