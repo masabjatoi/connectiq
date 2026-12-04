@@ -63,8 +63,9 @@ file you upload is `Connections.csv` inside it. The note lines LinkedIn puts abo
      unrecognised titles ("Make a rule"), try any title before saving, and see the built-in rules your rules extend.
      A fix for one person (the pencil) still wins over any rule.
    - **Chat** (optional, off until you set it up, see below): ask about these results in plain words ("which
-     founders work in fintech?", "tell me about <name>"). Each answer shows the lookups it made and cards for the
-     people it mentions; **Research** on a card searches the web for that person and their company.
+     founders work in fintech?", "tell me about <name>"). Each answer shows the lookups it made and a card for
+     every person it names. **Research** (on a card, or the magnifier next to any name in the Connections table)
+     searches the web for that person and their company.
 
 "Open a previous file" reopens earlier results. Uploading the same file again returns the existing results.
 
@@ -84,7 +85,8 @@ Connections tab. It doesn't sort or change anything, and it never sees email add
 
 1. Get a free API key at [console.groq.com](https://console.groq.com) (no card needed). In Groq's Data Controls,
    turn on Zero Data Retention so your questions and the names in answers aren't kept.
-2. Optional, for the Research button: a free key at [tavily.com](https://tavily.com) (1,000 searches a month).
+2. Optional, for the Research button: a free key at [tavily.com](https://tavily.com) (1,000 searches a month;
+   one research uses 2 or 3).
 3. Add to `.env` and restart:
 
    ```bash
@@ -107,8 +109,14 @@ instructions less reliably than Groq's.
 
 **What is sent where.** For each question: your question, and the name, title, company, categories and connection
 date of the people the tools return, to Groq (or your local Ollama). For Research: the person's name, company and
-title to Tavily, then the search results to the model. Answers can be wrong; check them against the table and
-the sources. Free Gemini and free Mistral are deliberately not supported: their free tiers use inputs to improve
+title to Tavily, then the checked search results to the model. Answers can be wrong; check them against the table
+and the sources.
+
+**How Research avoids mixing people up.** Search engines also return other people with the same name. Before the
+model sees anything, ConnectIQ keeps only pages that name the person together with their company (or their own
+profile page), plus pages about the company itself. Same-name pages without the company are listed separately as
+"may be someone else" and never summarized. If the company in your file is missing or generic ("Self-employed",
+"Confidential"), nothing can be confirmed by name alone, and Research says so. Free Gemini and free Mistral are deliberately not supported: their free tiers use inputs to improve
 their models.
 
 ## Configuration
@@ -195,7 +203,7 @@ PLAN.md     the single, current project plan
 
 ## Verification status
 
-Verified in the build environment: 271 backend tests (unit and integration, real PostgreSQL and Redis), lint and
+Verified in the build environment: 286 backend tests (unit and integration, real PostgreSQL and Redis), lint and
 strict type checks on Python 3.12 and 3.13; 18 frontend unit tests and the strict build; the real LinkedIn export
 processed end to end in a browser through the API, a Celery worker, Redis, PostgreSQL and this repository's nginx
 configuration, including every Phase 2, 3 and 4 feature (details in [PLAN.md](PLAN.md), section 12).

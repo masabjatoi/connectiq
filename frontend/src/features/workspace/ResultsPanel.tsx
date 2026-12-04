@@ -1,4 +1,4 @@
-import { DownloadOutlined, EditOutlined, LinkOutlined } from "@ant-design/icons";
+import { DownloadOutlined, EditOutlined, LinkOutlined, SearchOutlined } from "@ant-design/icons";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, App as AntApp, Button, Card, Collapse, Input, Space, Table, Tabs, Tag, Tooltip, Typography } from "antd";
 import type { TableProps } from "antd";
@@ -14,6 +14,7 @@ import { ChatTab } from "./ChatTab";
 import { CompaniesTab } from "./CompaniesTab";
 import { FilterControls } from "./FilterControls";
 import { OverviewTab } from "./OverviewTab";
+import { ResearchDrawer, type ResearchTarget } from "./ResearchDrawer";
 import { RulesTab } from "./RulesTab";
 
 interface Props {
@@ -140,6 +141,9 @@ function ConnectionsTab({ job, categories, levels, filters, setFilters, search, 
   const { message } = AntApp.useApp();
   const [page, setPage] = useState(1);
   const [editing, setEditing] = useState<Connection | null>(null);
+  const [researching, setResearching] = useState<ResearchTarget | null>(null);
+  const assist = useQuery({ queryKey: ["assist-status"], queryFn: api.assistStatus, staleTime: 60_000 });
+  const canResearch = assist.data?.research === true;
   const labels = useMemo(() => Object.fromEntries(categories.map((c) => [c.key, c.label])), [categories]);
   const levelLabels = useMemo(() => Object.fromEntries(levels.map((l) => [l.key, l.label])), [levels]);
 
@@ -175,7 +179,30 @@ function ConnectionsTab({ job, categories, levels, filters, setFilters, search, 
   const failure = save.error ?? reset.error;
 
   const columns: TableProps<Connection>["columns"] = [
-    { title: "Name", dataIndex: "full_name", sorter: true, render: (v: string | null) => v ?? <Typography.Text type="secondary">No name</Typography.Text> },
+    {
+      title: "Name",
+      dataIndex: "full_name",
+      sorter: true,
+      render: (v: string | null, record) =>
+        v ? (
+          <Space size={2}>
+            {v}
+            {canResearch && (
+              <Tooltip title="Research this person and their company on the web">
+                <Button
+                  size="small"
+                  type="text"
+                  icon={<SearchOutlined />}
+                  aria-label={`Research ${v}`}
+                  onClick={() => setResearching({ id: record.id, name: v })}
+                />
+              </Tooltip>
+            )}
+          </Space>
+        ) : (
+          <Typography.Text type="secondary">No name</Typography.Text>
+        ),
+    },
     { title: "Position", dataIndex: "position", sorter: true, render: (v: string | null) => v ?? "" },
     { title: "Company", dataIndex: "company", sorter: true, render: (v: string | null) => v ?? "" },
     { title: "Seniority", dataIndex: "seniority", width: 150, render: (v: string) => levelLabels[v] ?? v },
@@ -280,6 +307,8 @@ function ConnectionsTab({ job, categories, levels, filters, setFilters, search, 
       />
 
       {job.skipped_rows + job.duplicate_rows + job.warning_rows > 0 && <IssuesList jobId={job.id} job={job} />}
+
+      <ResearchDrawer jobId={job.id} target={researching} onClose={() => setResearching(null)} />
 
       <CategoryEditor
         open={editing !== null}

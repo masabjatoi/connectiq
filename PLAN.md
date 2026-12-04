@@ -325,6 +325,14 @@ Phase 4 verified (4 December 2026):
 - Bug found and fixed: the Chat tab crashed when an answer arrived, because an effect returned the value of
   `scrollIntoView`, which current Chrome makes a Promise, and React called it as a cleanup. Fixed, and a test now
   fails on any `useEffect` arrow that returns a value other than a state setter's.
+- Fixes after first use with Groq and Tavily (4 December 2026), from the owner's report: the Research button only
+  appeared when the model had called a lookup tool in that answer, and research summaries mixed in other people
+  with the same name. Now cards follow the names in the answer, Research is also on every row of the Connections
+  table, and research results are checked by name and company before the model sees them (section 15). 286 backend
+  tests (15 new); in Chrome, with a stand-in search that returns a real match, a same-name person at another firm
+  and an unrelated page for each query: the summary used only the match and the company page, the stranger was
+  listed apart and never sent to the model; a follow-up answered without any lookup still showed a card with
+  Research; Research from the table opened for a row.
 - Not verified: real calls to Groq and Tavily (unreachable from the build environment). Run
   `docker compose exec api python -m app.modules.assist.check` with real keys; the stand-in only proves ConnectIQ's
   side of the protocol, not answer quality.
@@ -374,9 +382,18 @@ people per answer), `get_person`, `overview` (category and seniority counts) and
 classifies, never writes, and never sees emails: the tools don't return them. It answers in plain text; the screen
 also shows which filters each lookup used, so every answer can be checked against the table.
 
-**Research.** Only when you press Research on a person. The server searches the web (Tavily) for the person's name,
-company and title, and the model summarizes the results with numbered sources, saying so when the results may be
-about someone else. It is told to keep to their professional role and company. The model can't browse on its own.
+**Research.** Only when you press Research on a person (a chat card, or any name in the Connections table). The
+server searches the web (Tavily) for `"name" "company"` (once more without quotes if nothing matches) and for the
+company. Each result is checked in code (`assist/matching.py`) before the model sees it: about the person only if it
+names them (first and last name together) and their company, or is their own profile page; about the company if it
+names the company as whole words. Same-name results without the company are returned as "possible", never
+summarized. Missing or generic companies (Self-employed, Confidential...) can't confirm anyone. The model writes
+two short paragraphs (the person, the company) citing numbered sources, and is told to keep to professional facts.
+The model can't browse on its own.
+
+**Cards.** Every person the answer names gets a card with Research, in the order named: people the tools returned,
+and people the model named from earlier answers (found by full name in this file). If it names nobody, the people
+the tools returned are shown.
 
 **Provider.** Off by default (`ASSIST_PROVIDER=off`). Options:
 

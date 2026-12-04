@@ -43,13 +43,16 @@ class ScriptedModel:
 
 
 class FakeSearch:
-    def __init__(self, results: list[WebResult]) -> None:
+    """The same results for every query, or results chosen by a function of the query."""
+
+    def __init__(self, results: list[WebResult] | Callable[[str], list[WebResult]]) -> None:
         self.results = results
         self.queries: list[str] = []
 
     def search(self, query: str, max_results: int) -> list[WebResult]:
         self.queries.append(query)
-        return self.results[:max_results]
+        found = self.results(query) if callable(self.results) else self.results
+        return found[:max_results]
 
 
 @pytest.fixture(autouse=True)
@@ -321,28 +324,120 @@ def _eve(client: TestClient, job: str) -> str:
     return str(ask(client, job, "eve").json()["people"][0]["id"])
 
 
-def test_research_summarizes_web_results_with_sources(user_client: TestClient, sent: list[Any]) -> None:
+def test_research_summarizes_only_results_about_this_person(user_client: TestClient, sent: list[Any]) -> None:
     job = completed_job(user_client, ROWS)["id"]
     eve = _eve(user_client, job)
-    model = ScriptedModel([Reply("These results match Eve Day of Gamma Labs [1]. Gamma Labs builds X [2].")])
-    search = FakeSearch(RESULTS)
+    person_results = [
+        *RESULTS,
+        WebResult(
+            "Eve Day | Delta Corp", "https://delta.example/eve", "Eve Day is head of sales at Delta Corp."
+        ),
+        WebResult("Eve Daylight", "https://blog.example/daylight", "Eve Daylight writes about Gamma Labs."),
+        WebResult("Gamma rays", "https://science.example/gamma", "Gamma rays and labs safety."),
+    ]
+    company_results = [
+        RESULTS[0],  # already a person source: not repeated
+        WebResult(
+            "About Gamma Labs", "https://gammalabs.example/about", "Gamma Labs makes tools for clinics."
+        ),
+        WebResult("Gamma Lab Supplies", "https://supplies.example", "Lab gear."),  # another company
+    ]
+    search = FakeSearch(lambda q: company_results if q.endswith(" company") else person_results)
+    model = ScriptedModel([Reply("Eve Day founded Gamma Labs [1]. Gamma Labs makes tools for clinics [3].")])
     use(model, search)
     response = user_client.post(f"/api/v1/jobs/{job}/assist/research", json={"connection_id": eve})
     assert response.status_code == 200, response.text
     body = response.json()
-    assert search.queries == ['"Eve Day" Gamma Labs Founder & CEO']
-    assert body["query"] == search.queries[0]
-    assert body["summary"].startswith("These results match Eve Day")
+    assert search.queries == ['"Eve Day" "Gamma Labs"', '"Gamma Labs" company']
+    assert body["queries"] == search.queries
     assert body["sources"] == [
-        {"number": 1, "title": "Eve Day - Gamma Labs", "url": "https://gamma.example/team"},
-        {"number": 2, "title": "Gamma Labs raises seed", "url": "https://news.example/gamma"},
+        {
+            "number": 1,
+            "title": "Eve Day - Gamma Labs",
+            "url": "https://gamma.example/team",
+            "about": "person",
+        },
+        {
+            "number": 2,
+            "title": "Gamma Labs raises seed",
+            "url": "https://news.example/gamma",
+            "about": "person",
+        },
+        {
+            "number": 3,
+            "title": "About Gamma Labs",
+            "url": "https://gammalabs.example/about",
+            "about": "company",
+        },
     ]
-    assert body["person"]["name"] == "Eve Day"
+    # Same name, other company: shown apart, never summarized. "Eve Daylight" and "Gamma rays" are dropped.
+    assert body["possible"] == [{"title": "Eve Day | Delta Corp", "url": "https://delta.example/eve"}]
+    assert body["summary"].startswith("Eve Day founded Gamma Labs")
     [messages] = model.seen
-    assert "clearly refer to this person" in messages[0]["content"]
-    assert "[2] Gamma Labs raises seed" in messages[1]["content"]
+    sent_text = messages[1]["content"]
+    assert "About the person:\n[1] Eve Day - Gamma Labs" in sent_text
+    assert "About the company:\n[3] About Gamma Labs" in sent_text
+    for stranger in ("Delta Corp", "Daylight", "Gamma rays", "Lab gear"):
+        assert stranger not in sent_text
     assert "@private.example" not in _all_text(model.seen)
     assert model.tools_seen == [[]]  # no tools during research
+
+
+def test_research_retries_once_then_says_plainly_when_nothing_matches(
+    user_client: TestClient, sent: list[Any]
+) -> None:
+    job = completed_job(user_client, ROWS)["id"]
+    eve = _eve(user_client, job)
+    strangers = [WebResult("Eve Day | Delta Corp", "https://delta.example/eve", "Eve Day, Delta Corp.")]
+    model = ScriptedModel([])
+    search = FakeSearch(lambda q: [] if q.endswith(" company") else strangers)
+    use(model, search)
+    body = user_client.post(f"/api/v1/jobs/{job}/assist/research", json={"connection_id": eve}).json()
+    assert search.queries == [
+        '"Eve Day" "Gamma Labs"',
+        "Eve Day Gamma Labs Founder & CEO",
+        '"Gamma Labs" company',
+    ]
+    assert body["sources"] == []
+    assert body["summary"] == (
+        "No web results mention both Eve Day and Gamma Labs. "
+        "The pages below mention someone with the same name; they may be someone else."
+    )
+    assert body["possible"] == [{"title": "Eve Day | Delta Corp", "url": "https://delta.example/eve"}]
+    assert model.seen == []  # nothing confirmed: the model isn't asked to summarize strangers
+
+    use(model, FakeSearch([]))
+    empty = user_client.post(f"/api/v1/jobs/{job}/assist/research", json={"connection_id": eve}).json()
+    assert (
+        empty["summary"] == "No web results mention both Eve Day and Gamma Labs." and empty["possible"] == []
+    )
+
+
+def test_research_with_a_generic_company_confirms_nothing_by_name_alone(
+    user_client: TestClient, sent: list[Any]
+) -> None:
+    job = completed_job(
+        user_client, [row("Ana", "Lee", "ana-lee", "", "Self-employed", "Consultant", "01 Feb 2025")]
+    )["id"]
+    use(ScriptedModel([call("search_connections", {"text": "ana"}), Reply("Ana Lee.")]))
+    ana = ask(user_client, job, "ana").json()["people"][0]["id"]
+    model = ScriptedModel([Reply("Ana Lee consults [1].")])
+    hits = [
+        WebResult("Ana Lee - consultant", "https://a.example", "Ana Lee, consultant."),
+        WebResult("Ana Lee", "https://www.linkedin.com/in/ana-lee/", "Profile."),
+    ]
+    search = FakeSearch(hits)
+    use(model, search)
+    body = user_client.post(f"/api/v1/jobs/{job}/assist/research", json={"connection_id": ana}).json()
+    assert search.queries == ['"Ana Lee" Consultant']  # no company search for "Self-employed"
+    # Only their own profile page is confirmed; the other Ana Lee may be anyone.
+    assert [s["url"] for s in body["sources"]] == ["https://www.linkedin.com/in/ana-lee/"]
+    assert body["possible"] == [{"title": "Ana Lee - consultant", "url": "https://a.example"}]
+    assert "https://a.example" not in model.seen[0][1]["content"]
+
+    use(model, FakeSearch(hits[:1]))
+    none = user_client.post(f"/api/v1/jobs/{job}/assist/research", json={"connection_id": ana}).json()
+    assert none["sources"] == [] and none["summary"].startswith("Nothing found that can be confirmed")
 
 
 def test_research_needs_a_search_key_and_a_name(user_client: TestClient, sent: list[Any]) -> None:
@@ -356,11 +451,31 @@ def test_research_needs_a_search_key_and_a_name(user_client: TestClient, sent: l
     use(ScriptedModel([]), FakeSearch(RESULTS))
     no_name = user_client.post(f"/api/v1/jobs/{job}/assist/research", json={"connection_id": nameless["id"]})
     assert no_name.status_code == 422 and no_name.json()["error"]["code"] == "research.no_name"
-    model = ScriptedModel([])
-    use(model, FakeSearch([]))
-    empty = user_client.post(f"/api/v1/jobs/{job}/assist/research", json={"connection_id": eve}).json()
-    assert empty["summary"] == "The web search found nothing about this person." and empty["sources"] == []
-    assert model.seen == []  # nothing to summarize: the model isn't called
+
+
+def test_cards_follow_the_people_the_answer_names(user_client: TestClient, sent: list[Any]) -> None:
+    job = completed_job(user_client, ROWS)["id"]
+    # Named without any lookup (from an earlier answer): still a card, found by name in this file.
+    use(ScriptedModel([Reply("As I said, Cat Kim is the HR Manager at Beta, and Bob Ray is at Acme.")]))
+    first = ask(user_client, job, "who were those two?").json()
+    assert first["steps"] == []
+    assert [p["name"] for p in first["people"]] == ["Cat Kim", "Bob Ray"]
+    assert "email" not in first["people"][0]
+    # The tools returned three people; the answer names one: one card.
+    use(
+        ScriptedModel(
+            [call("search_connections", {}), Reply("The founder is Eve Day, Founder & CEO at Gamma Labs.")]
+        )
+    )
+    assert [p["name"] for p in ask(user_client, job, "founder?").json()["people"]] == ["Eve Day"]
+    # Names nobody: the people the tools returned, as before.
+    use(
+        ScriptedModel([call("search_connections", {"categories": ["founder"]}), Reply("You have 1 founder.")])
+    )
+    assert [p["name"] for p in ask(user_client, job, "how many founders?").json()["people"]] == ["Eve Day"]
+    # A first name alone, or a name inside a longer word, isn't enough.
+    use(ScriptedModel([Reply("Cat and Bobby Rayner are not in this file.")]))
+    assert ask(user_client, job, "anyone?").json()["people"] == []
 
 
 def test_research_is_private_and_limited(

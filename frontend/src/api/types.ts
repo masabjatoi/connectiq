@@ -249,7 +249,10 @@ export interface ChatReply {
 
 export interface ResearchReply {
   person: ChatPerson;
-  query: string;
+  queries: string[];
   summary: string;
-  sources: { number: number; title: string; url: string }[];
+  /** Pages checked to be about this person (name and company) or about their company; the summary cites them. */
+  sources: { number: number; title: string; url: string; about: "person" | "company" }[];
+  /** Pages naming someone with the same name but not the company: never summarized. */
+  possible: { title: string; url: string }[];
 }

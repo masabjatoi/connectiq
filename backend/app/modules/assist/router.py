@@ -69,13 +69,20 @@ class SourceOut(BaseModel):
     number: int
     title: str
     url: str
+    about: Literal["person", "company"]
+
+
+class LinkOut(BaseModel):
+    title: str
+    url: str
 
 
 class ResearchOut(BaseModel):
     person: PersonOut
-    query: str
+    queries: list[str]
     summary: str
     sources: list[SourceOut]
+    possible: list[LinkOut]
 
 
 @router.get("/assist/status", response_model=StatusOut)
@@ -124,9 +131,11 @@ def research(
     )
     return ResearchOut(
         person=PersonOut.model_validate(result.person),
-        query=result.query,
+        queries=result.queries,
         summary=result.summary,
         sources=[
-            SourceOut(number=i, title=r.title, url=r.url) for i, r in enumerate(result.sources, start=1)
+            SourceOut(number=i, title=r.title, url=r.url, about=r.about)
+            for i, r in enumerate(result.sources, start=1)
         ],
+        possible=[LinkOut(title=r.title, url=r.url) for r in result.possible],
     )

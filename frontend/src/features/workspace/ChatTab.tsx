@@ -1,10 +1,11 @@
 import { LinkOutlined, SearchOutlined, SendOutlined } from "@ant-design/icons";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Alert, Button, Card, Drawer, Empty, Input, List, Space, Spin, Tag, Typography } from "antd";
+import { Alert, Button, Card, Empty, Input, List, Space, Spin, Tag, Typography } from "antd";
 import { useEffect, useRef, useState } from "react";
 
 import { ApiError, api } from "../../api/client";
-import type { ChatPerson, ChatStep, Job, ResearchReply } from "../../api/types";
+import type { ChatPerson, ChatStep, Job } from "../../api/types";
+import { ResearchDrawer } from "./ResearchDrawer";
 
 interface Message {
   role: "user" | "assistant";
@@ -49,7 +50,6 @@ export function ChatTab({ job }: { job: Job }) {
     onSuccess: (r) => setMessages((m) => [...m, { role: "assistant", content: r.reply, steps: r.steps, people: r.people }]),
     onError: (e) => setMessages((m) => [...m, { role: "assistant", content: errorText(e), failed: true }]),
   });
-  const research = useMutation({ mutationFn: (p: ChatPerson) => api.research(job.id, p.id) });
 
   // A block body on purpose: newer browsers return a Promise from scrollIntoView, and React would treat a
   // returned value as a cleanup function and crash calling it.
@@ -65,11 +65,7 @@ export function ChatTab({ job }: { job: Job }) {
     setDraft("");
     ask.mutate(next);
   };
-  const openResearch = (p: ChatPerson) => {
-    setResearching(p);
-    research.reset();
-    research.mutate(p);
-  };
+  const openResearch = (p: ChatPerson) => setResearching(p);
 
   if (status.isPending) return <Spin />;
   if (status.isError) return <Alert type="error" showIcon message={errorText(status.error)} />;
@@ -154,20 +150,7 @@ export function ChatTab({ job }: { job: Job }) {
         </Button>
       )}
 
-      <Drawer
-        open={researching !== null}
-        width={560}
-        title={researching ? `Research: ${researching.name ?? "this person"}` : ""}
-        onClose={() => setResearching(null)}
-      >
-        {research.isPending && (
-          <Space>
-            <Spin size="small" /> <Typography.Text type="secondary">Searching the web and summarizing...</Typography.Text>
-          </Space>
-        )}
-        {research.isError && <Alert type="error" showIcon message={errorText(research.error)} />}
-        {research.data && <ResearchView result={research.data} />}
-      </Drawer>
+      <ResearchDrawer jobId={job.id} target={researching} onClose={() => setResearching(null)} />
     </Space>
   );
 }
@@ -246,35 +229,5 @@ function ChatBubble({ message, canResearch, onResearch }: { message: Message; ca
         )}
       </div>
     </div>
-  );
-}
-
-function ResearchView({ result }: { result: ResearchReply }) {
-  return (
-    <Space direction="vertical" size="middle" style={{ width: "100%" }}>
-      <Alert
-        type="warning"
-        showIcon
-        message="Web results can be about someone else with the same name. Check the sources before relying on this."
-      />
-      <Text>{result.summary}</Text>
-      {result.sources.length > 0 && (
-        <div>
-          <Typography.Text strong>Sources</Typography.Text>
-          <ol style={{ paddingLeft: 20, marginTop: 4 }}>
-            {result.sources.map((s) => (
-              <li key={s.number}>
-                <a href={s.url} target="_blank" rel="noopener noreferrer">
-                  {s.title || s.url}
-                </a>
-              </li>
-            ))}
-          </ol>
-        </div>
-      )}
-      <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-        Searched for: {result.query}. Sent to the web search: this person's name, company and title.
-      </Typography.Text>
-    </Space>
   );
 }
