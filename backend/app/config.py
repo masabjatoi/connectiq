@@ -1,9 +1,9 @@
 """Settings from environment variables. No secrets or environment-specific values live in code."""
 
 from functools import lru_cache
-from typing import Annotated
+from typing import Annotated, Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
@@ -48,6 +48,21 @@ class Settings(BaseSettings):
 
     max_page_size: int = 200
     export_max_rows: int = 100_000
+
+    # Assistant (chat about results, research a person). Off unless a provider is chosen.
+    assist_provider: Literal["off", "groq", "ollama"] = "off"
+    groq_api_key: SecretStr | None = None
+    groq_model: str = "openai/gpt-oss-120b"
+    groq_base_url: str = "https://api.groq.com/openai/v1"
+    ollama_base_url: str = "http://host.docker.internal:11434/v1"
+    ollama_model: str = "qwen3:8b"
+    tavily_api_key: SecretStr | None = None
+    tavily_base_url: str = "https://api.tavily.com"
+    assist_timeout_seconds: int = 60
+    assist_max_steps: int = 5
+    assist_max_rows: int = 20
+    assist_questions_per_hour: int = 120
+    assist_research_per_day: int = 30
 
     @field_validator("csv_required_columns", mode="before")
     @classmethod

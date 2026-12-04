@@ -11,3 +11,4 @@ redis==8.2.0
 structlog==26.1.0
 argon2-cffi==25.1.0
 python-multipart==0.0.34
+httpx==0.29.0

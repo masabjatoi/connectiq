@@ -9,6 +9,7 @@ from app.core.logging import configure_logging
 from app.core.request_context import RequestIdMiddleware
 from app.core.security_headers import CsrfHeaderMiddleware, SecurityHeadersMiddleware
 from app.db.session import UnitOfWorkMiddleware
+from app.modules.assist.router import router as assist_router
 from app.modules.auth.router import router as auth_router
 from app.modules.connections.router import router as insights_router
 from app.modules.jobs.router import router as jobs_router
@@ -35,6 +36,7 @@ def create_app() -> FastAPI:
     app.include_router(jobs_router)
     app.include_router(insights_router)
     app.include_router(rules_router)
+    app.include_router(assist_router)
     return app
 
 

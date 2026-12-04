@@ -46,7 +46,7 @@ file you upload is `Connections.csv` inside it. The note lines LinkedIn puts abo
 2. **Choose filters** (categories, connection dates, company, email) and click **Process file**.
 3. **Processing** runs in the background worker; the progress bar updates every second. If it fails, the
    message says why and **Retry** runs it again.
-4. **Results**, in five tabs:
+4. **Results**, in six tabs:
    - **Connections**: the category counts (click one to filter), a search box, more filters (including
      seniority), a sortable, paged table, the list of skipped rows with reasons, and **Export CSV** for exactly
      what is shown. The pencil next to a person's categories fixes them; the fix is kept for that person in
@@ -62,6 +62,9 @@ file you upload is `Connections.csv` inside it. The note lines LinkedIn puts abo
      everyone with a matching title, and changes re-apply automatically in a few seconds. Start from the list of
      unrecognised titles ("Make a rule"), try any title before saving, and see the built-in rules your rules extend.
      A fix for one person (the pencil) still wins over any rule.
+   - **Chat** (optional, off until you set it up, see below): ask about these results in plain words ("which
+     founders work in fintech?", "tell me about <name>"). Each answer shows the lookups it made and cards for the
+     people it mentions; **Research** on a card searches the web for that person and their company.
 
 "Open a previous file" reopens earlier results. Uploading the same file again returns the existing results.
 
@@ -73,6 +76,40 @@ file you upload is `Connections.csv` inside it. The note lines LinkedIn puts abo
 | The same profile URL twice | The first row is kept; later ones are listed as duplicates |
 | Two different people with the same name | Both kept: names are never used to merge |
 | An invalid URL, date or email | That field is left empty and the row is kept, with a warning |
+
+## The assistant (optional)
+
+The Chat tab uses a language model that can only read your results, through the same searches as the
+Connections tab. It doesn't sort or change anything, and it never sees email addresses. It is off by default.
+
+1. Get a free API key at [console.groq.com](https://console.groq.com) (no card needed). In Groq's Data Controls,
+   turn on Zero Data Retention so your questions and the names in answers aren't kept.
+2. Optional, for the Research button: a free key at [tavily.com](https://tavily.com) (1,000 searches a month).
+3. Add to `.env` and restart:
+
+   ```bash
+   ASSIST_PROVIDER=groq
+   GROQ_API_KEY=your-groq-key
+   TAVILY_API_KEY=your-tavily-key   # optional
+   ```
+
+   ```bash
+   docker compose up -d --build
+   docker compose exec api python -m app.modules.assist.check
+   ```
+
+   The check asks the model to use a tool and runs one test search, and prints OK or the exact problem (wrong key,
+   quota, unreachable). It never prints your keys.
+
+**Fully local instead:** install [Ollama](https://ollama.com), run `ollama pull qwen3:8b`, and set
+`ASSIST_PROVIDER=ollama`. Nothing leaves your computer except Research searches. Smaller local models follow tool
+instructions less reliably than Groq's.
+
+**What is sent where.** For each question: your question, and the name, title, company, categories and connection
+date of the people the tools return, to Groq (or your local Ollama). For Research: the person's name, company and
+title to Tavily, then the search results to the model. Answers can be wrong; check them against the table and
+the sources. Free Gemini and free Mistral are deliberately not supported: their free tiers use inputs to improve
+their models.
 
 ## Configuration
 
@@ -88,6 +125,10 @@ Everything has a working default; copy `.env.example` to `.env` to change values
 | `ALLOW_REGISTRATION` | `true` | Set `false` after creating your account to stop new sign-ups |
 | `COOKIE_SECURE` | `false` | Set `true` when serving over HTTPS |
 | `SESSION_TTL_HOURS` | `12` | How long a sign-in lasts |
+| `ASSIST_PROVIDER` | `off` | `groq`, `ollama` or `off` (see "The assistant") |
+| `GROQ_API_KEY` / `GROQ_MODEL` | none / `openai/gpt-oss-120b` | Groq key and model |
+| `OLLAMA_BASE_URL` / `OLLAMA_MODEL` | `http://host.docker.internal:11434/v1` / `qwen3:8b` | Local Ollama address and model |
+| `TAVILY_API_KEY` | none | Turns on Research |
 
 ## Tests
 
@@ -134,6 +175,8 @@ backend/    FastAPI app, Celery worker, Alembic migrations, tests
   app/modules/connections  cleaning, built-in rules (rules.py), the rule engine (ruleset.py), filters,
                            results, export, person fixes (overrides.py), companies/changes/charts (insights.py)
   app/modules/rules        the user's own rules and categories, re-classification task
+  app/modules/assist       the optional chat: model client (provider.py), read-only tools (tools.py),
+                           web search (search.py), the tool loop and research (service.py), check command
 frontend/   React + TypeScript + Ant Design, served by nginx (which also proxies /api)
 data/       your own exports (git-ignored, never committed)
 .github/    CI: tests, builds and a full Docker start on every push
@@ -145,15 +188,20 @@ PLAN.md     the single, current project plan
 - Your CSV is stored only until processing completes, then deleted; the processed rows stay in your
   local database until you delete the upload (or the whole volume).
 - Each account sees only its own uploads and results.
-- Logs never contain names, emails or file contents.
+- Logs never contain names, emails or file contents, and never the text of chat questions or answers.
+- The assistant is off unless you turn it on. When on, it sends the data described under "The assistant", never
+  emails, and keeps no chat history on the server (the conversation lives in your browser tab).
 - Keep real exports in `data/` (git-ignored). Never commit them.
 
 ## Verification status
 
-Verified in the build environment: 241 backend tests (unit and integration, real PostgreSQL and Redis), lint and
-strict type checks on Python 3.12 and 3.13; 15 frontend unit tests and the strict build; the real LinkedIn export
+Verified in the build environment: 271 backend tests (unit and integration, real PostgreSQL and Redis), lint and
+strict type checks on Python 3.12 and 3.13; 18 frontend unit tests and the strict build; the real LinkedIn export
 processed end to end in a browser through the API, a Celery worker, Redis, PostgreSQL and this repository's nginx
-configuration, including every Phase 2 and Phase 3 feature (details in [PLAN.md](PLAN.md), section 12).
+configuration, including every Phase 2, 3 and 4 feature (details in [PLAN.md](PLAN.md), section 12).
+
+Not verified: real calls to Groq and Tavily. The build environment can't reach them, so the Chat tab was tested
+against a local stand-in server speaking the same protocol. Run the check command above once with your keys.
 
 Docker images couldn't be pulled in that environment; they were built and run on the owner's machine, and the CI
 `docker` job builds and starts the whole stack on every push. If anything fails, `docker compose logs api worker`

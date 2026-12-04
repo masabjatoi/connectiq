@@ -266,6 +266,7 @@ A "Recent files" selector reopens earlier results. Sign-in / create-account scre
 | 6 Verification | Tests, builds, end-to-end on the real export | Done, see below |
 | 7 Phase 2 | Seniority, category fixes, unrecognised titles, changes, companies, charts, CI (section 13) | Done, see below |
 | 8 Phase 3 | Own rules and categories, automatic re-classification, preview, company names (section 14) | Done, see below |
+| 9 Phase 4 | Chat over the results with read-only tools, Research on a person (section 15) | Done except a live Groq/Tavily call, see below |
 
 Verified (3 December 2026):
 
@@ -309,6 +310,25 @@ Phase 3 verified (3 December 2026):
   so own categories couldn't be found by typing their name; random rule ids made list order arbitrary (now creation
   time); the rule preview could briefly show the previous rule's numbers (now only numbers for the current form).
 
+Phase 4 verified (4 December 2026):
+
+- Backend: 271 tests passing on Python 3.12 and 3.13 (30 new: the tool loop with a scripted model and fake search,
+  and the HTTP clients with mocked responses); `ruff` and `mypy --strict` clean. Frontend: 18 tests; strict build.
+- The real HTTP clients against a local stand-in server that speaks the OpenAI chat-completions and Tavily formats:
+  `python -m app.modules.assist.check` reported the tool call, the final answer and the search as OK.
+- End to end in Chrome through nginx with a real worker, on a file made from the real export, the API set to the
+  stand-in: the Chat tab answered "how many founders" with 323 (equal to the Founder count in Connections), showed
+  the lookup and 5 person cards; Research opened with the wrong-person warning, a summary and 2 numbered sources; a
+  second question used `top_companies`; Clear conversation reset it. With the assistant off the tab shows how to
+  turn it on and no question box.
+- Of the 190 email addresses in the file, none appeared in any request sent to the model or the search.
+- Bug found and fixed: the Chat tab crashed when an answer arrived, because an effect returned the value of
+  `scrollIntoView`, which current Chrome makes a Promise, and React called it as a cleanup. Fixed, and a test now
+  fails on any `useEffect` arrow that returns a value other than a state setter's.
+- Not verified: real calls to Groq and Tavily (unreachable from the build environment). Run
+  `docker compose exec api python -m app.modules.assist.check` with real keys; the stand-in only proves ConnectIQ's
+  side of the protocol, not answer quality.
+
 ## 13. Phase 2: better answers from the same file
 
 Scope agreed on 3 December 2026; built and verified the same day (section 12). The "fix all with this title" action
@@ -344,6 +364,43 @@ the people in one file. Built and verified the same day (section 12).
 | 3.5 | "Fix by title" becomes a rule | The Unrecognised titles list creates an exact-title rule instead of one-off fixes, so a stranger with that title in a later export is covered too. The built-in rules are listed read-only so users can see what they extend. | `POST /jobs/{id}/categories/by-title` removed |
 | 3.6 | Company names | `company_key`: lower-cased, punctuation removed, legal suffixes dropped (Inc, LLC, Ltd, Limited, (Pvt.) Ltd, Private Limited, Corp, GmbH, PLC, Co...). "Acme", "Acme Inc." and "ACME (Pvt) Ltd" group together; the exact-company filter uses the same key. Backfilled by migration. | Unit tests; Companies tab groups them |
 
-## 15. Next candidates (not scheduled)
+## 15. Phase 4: chat about your results, and research a person
+
+Requested on 4 December 2026. The first use of a language model in ConnectIQ, kept narrow on purpose.
+
+**What the model may do.** Read the results you already have, through four read-only tools that call the existing
+queries (owner-scoped, one job at a time): `search_connections` (the same filters as the results table, at most 20
+people per answer), `get_person`, `overview` (category and seniority counts) and `top_companies`. The model never
+classifies, never writes, and never sees emails: the tools don't return them. It answers in plain text; the screen
+also shows which filters each lookup used, so every answer can be checked against the table.
+
+**Research.** Only when you press Research on a person. The server searches the web (Tavily) for the person's name,
+company and title, and the model summarizes the results with numbered sources, saying so when the results may be
+about someone else. It is told to keep to their professional role and company. The model can't browse on its own.
+
+**Provider.** Off by default (`ASSIST_PROVIDER=off`). Options:
+
+| Provider | Setting | Why |
+| --- | --- | --- |
+| Groq (recommended) | `ASSIST_PROVIDER=groq`, `GROQ_API_KEY` | Free tier without a card; doesn't train on API data and offers zero data retention (turn it on in Groq's Data Controls) |
+| Ollama (fully local) | `ASSIST_PROVIDER=ollama`, `OLLAMA_MODEL` | Nothing leaves the computer; needs Ollama installed and a model pulled |
+| Tavily (research) | `TAVILY_API_KEY` | 1,000 free searches a month; research is off without it |
+
+Not used: free Gemini and free Mistral, whose free tiers use your inputs to improve their models, which isn't
+acceptable for other people's names and jobs.
+
+**Limits.** 5 model steps per question; 120 questions an hour and 30 researches a day per user (Redis counters;
+they fail open if Redis is down); 60 s per model call. Chat history lives only in the browser tab; nothing is stored
+on the server. Logs record tool names and counts, never message text.
+
+| # | Done when |
+| --- | --- |
+| 4.1 | `GET /api/v1/assist/status`; `POST /api/v1/jobs/{id}/assist/chat` runs the tool loop and returns the reply, the lookups made and the people shown |
+| 4.2 | `POST /api/v1/jobs/{id}/assist/research` returns a summary with numbered sources, only for the owner's connection |
+| 4.3 | Tests with a scripted fake model and a fake search: tool use, no emails reach the model, step and rate limits, ownership, provider errors as plain messages, assistant off |
+| 4.4 | A Chat tab: messages, the lookups behind each answer, person cards with Research, an explanation when the assistant is off |
+| 4.5 | `docker compose exec api python -m app.modules.assist.check` confirms the configured model can call a tool, and that research works when a Tavily key is set |
+
+## 16. Next candidates (not scheduled)
 
 ZIP upload of the LinkedIn archive; notes and contact status per person.

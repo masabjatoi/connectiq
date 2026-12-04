@@ -13,6 +13,13 @@ x-backend-env: &backend-env
   ALLOW_REGISTRATION: ${ALLOW_REGISTRATION:-true}
   COOKIE_SECURE: ${COOKIE_SECURE:-false}
   SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:-12}
+  # Assistant: off unless ASSIST_PROVIDER is groq or ollama (see .env.example).
+  ASSIST_PROVIDER: ${ASSIST_PROVIDER:-off}
+  GROQ_API_KEY: ${GROQ_API_KEY:-}
+  GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-120b}
+  OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434/v1}
+  OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:8b}
+  TAVILY_API_KEY: ${TAVILY_API_KEY:-}
 
 x-backend-build: &backend-build
   context: ./backend
@@ -57,6 +64,9 @@ services:
     build: *backend-build
     image: connectiq-backend:local
     environment: *backend-env
+    # Lets the API reach Ollama running on this computer (Docker Desktop has this name already; Linux needs it).
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       migrate:
         condition: service_completed_successfully

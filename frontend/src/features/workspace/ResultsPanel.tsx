@@ -10,6 +10,7 @@ import { EMPTY_FILTERS, toggle } from "../../lib/query";
 import { useDebounced } from "../../lib/useDebounced";
 import { CategoryEditor } from "./CategoryEditor";
 import { ChangesTab } from "./ChangesTab";
+import { ChatTab } from "./ChatTab";
 import { CompaniesTab } from "./CompaniesTab";
 import { FilterControls } from "./FilterControls";
 import { OverviewTab } from "./OverviewTab";
@@ -23,7 +24,7 @@ interface Props {
   initialFilters: ResultFilters;
 }
 
-type TabKey = "connections" | "overview" | "companies" | "changes" | "rules";
+type TabKey = "connections" | "overview" | "companies" | "changes" | "rules" | "chat";
 
 const PAGE_SIZE = 50;
 const SORTABLE: Record<string, NonNullable<SortState["sort"]>> = {
@@ -114,6 +115,7 @@ export function ResultsPanel({ job, categories, levels, uploads, initialFilters 
               <RulesTab job={job} categories={categories} levels={levels} onShowTitle={(title) => show({ categories: ["other"] }, title)} />
             ),
           },
+          { key: "chat", label: "Chat", children: <ChatTab job={job} /> },
         ]}
       />
     </Card>

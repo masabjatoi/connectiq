@@ -1,0 +1,132 @@
+"""Assistant routes: status, chat about a job's results, research one person."""
+
+import uuid
+from typing import Any, Literal
+
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+
+from app.core.errors import UnprocessableError
+from app.core.redis import get_redis
+from app.db.session import get_session
+from app.modules.assist import service
+from app.modules.assist.provider import get_provider
+from app.modules.assist.search import get_search
+from app.modules.auth.deps import current_user
+from app.modules.auth.models import User
+from app.modules.jobs.router import completed_job
+from app.modules.rules import service as rules_service
+
+router = APIRouter(prefix="/api/v1", tags=["assist"])
+
+
+class StatusOut(BaseModel):
+    chat: bool
+    research: bool
+    provider: str | None
+    model: str | None
+
+
+class MessageIn(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1, max_length=2000)
+
+
+class ChatIn(BaseModel):
+    # The conversation so far, oldest first, ending with the user's new question.
+    messages: list[MessageIn] = Field(min_length=1, max_length=20)
+
+
+class StepOut(BaseModel):
+    tool: str
+    arguments: dict[str, Any]
+    summary: str
+
+
+class PersonOut(BaseModel):
+    id: uuid.UUID
+    name: str | None
+    position: str | None
+    company: str | None
+    categories: list[str]
+    seniority: str
+    connected_on: str | None
+    profile_url: str | None
+
+
+class ChatOut(BaseModel):
+    reply: str
+    steps: list[StepOut]
+    people: list[PersonOut]
+
+
+class ResearchIn(BaseModel):
+    connection_id: uuid.UUID
+
+
+class SourceOut(BaseModel):
+    number: int
+    title: str
+    url: str
+
+
+class ResearchOut(BaseModel):
+    person: PersonOut
+    query: str
+    summary: str
+    sources: list[SourceOut]
+
+
+@router.get("/assist/status", response_model=StatusOut)
+def status(user: User = Depends(current_user)) -> StatusOut:
+    provider = get_provider()
+    return StatusOut(
+        chat=provider is not None,
+        research=provider is not None and get_search() is not None,
+        provider=provider.name if provider else None,
+        model=provider.model if provider else None,
+    )
+
+
+@router.post("/jobs/{job_id}/assist/chat", response_model=ChatOut)
+def chat(
+    job_id: uuid.UUID, body: ChatIn, user: User = Depends(current_user), db: Session = Depends(get_session)
+) -> ChatOut:
+    job = completed_job(db, user, job_id)
+    if body.messages[-1].role != "user":
+        raise UnprocessableError("assist.no_question", "The last message must be your question.")
+    result = service.chat(
+        db,
+        get_redis(),
+        user.id,
+        job,
+        rules_service.category_labels(db, user.id),
+        [m.model_dump() for m in body.messages],
+    )
+    return ChatOut(
+        reply=result.reply,
+        steps=[StepOut(tool=s.tool, arguments=s.arguments, summary=s.summary) for s in result.steps],
+        people=[PersonOut.model_validate(p) for p in result.people],
+    )
+
+
+@router.post("/jobs/{job_id}/assist/research", response_model=ResearchOut)
+def research(
+    job_id: uuid.UUID,
+    body: ResearchIn,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_session),
+) -> ResearchOut:
+    job = completed_job(db, user, job_id)
+    result = service.research(
+        db, get_redis(), user.id, job, rules_service.category_labels(db, user.id), body.connection_id
+    )
+    return ResearchOut(
+        person=PersonOut.model_validate(result.person),
+        query=result.query,
+        summary=result.summary,
+        sources=[
+            SourceOut(number=i, title=r.title, url=r.url) for i, r in enumerate(result.sources, start=1)
+        ],
+    )

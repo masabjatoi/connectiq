@@ -2,7 +2,9 @@
 // on every call, and errors turned into ApiError with the server's code and plain message.
 
 import type {
+  AssistStatus,
   Category,
+  ChatReply,
   ChangeKind,
   Changes,
   Company,
@@ -10,6 +12,7 @@ import type {
   Job,
   Page,
   Preview,
+  ResearchReply,
   ResultFilters,
   BuiltinRules,
   Rule,
@@ -88,6 +91,11 @@ export const api = {
   previewRule: (position: string, draft?: RuleInput, jobId?: string) =>
     request<Preview>("POST", "/rules/preview", { json: { position, draft: draft ?? null, job_id: jobId ?? null } }),
   builtinRules: () => request<BuiltinRules>("GET", "/rules/builtin"),
+  assistStatus: () => request<AssistStatus>("GET", "/assist/status"),
+  chat: (jobId: string, messages: { role: "user" | "assistant"; content: string }[]) =>
+    request<ChatReply>("POST", `/jobs/${jobId}/assist/chat`, { json: { messages } }),
+  research: (jobId: string, connectionId: string) =>
+    request<ResearchReply>("POST", `/jobs/${jobId}/assist/research`, { json: { connection_id: connectionId } }),
   uploads: () => request<Page<Upload>>("GET", "/uploads", { params: new URLSearchParams({ page_size: "20" }) }),
   upload: (file: File) => {
     const form = new FormData();

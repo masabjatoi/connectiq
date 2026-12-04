@@ -216,3 +216,40 @@ export interface BuiltinRules {
   seniority: { key: string; label: string; phrases: string[]; not_when: string[] }[];
   abbreviations: Record<string, string>;
 }
+
+export interface AssistStatus {
+  chat: boolean;
+  research: boolean;
+  provider: string | null;
+  model: string | null;
+}
+
+export interface ChatStep {
+  tool: string;
+  arguments: Record<string, unknown>;
+  summary: string;
+}
+
+export interface ChatPerson {
+  id: string;
+  name: string | null;
+  position: string | null;
+  company: string | null;
+  categories: string[];
+  seniority: string;
+  connected_on: string | null;
+  profile_url: string | null;
+}
+
+export interface ChatReply {
+  reply: string;
+  steps: ChatStep[];
+  people: ChatPerson[];
+}
+
+export interface ResearchReply {
+  person: ChatPerson;
+  query: string;
+  summary: string;
+  sources: { number: number; title: string; url: string }[];
+}
