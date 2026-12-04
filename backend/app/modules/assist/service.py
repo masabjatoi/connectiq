@@ -7,6 +7,7 @@ Nothing is stored; the chat history lives in the browser and is sent with each q
 
 import hashlib
 import json
+import re
 import uuid
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -51,7 +52,7 @@ Rules:
   wants more than ConnectIQ has, find them with search_connections (text = their name), write their full name, and
   tell the user to press "Research" on their card. If several people match, list them so the user can pick.
 - You don't have anyone's email address.
-- Be brief and plain. No tables. Answer in the user's language."""
+- Be brief. Plain text only: no markdown, no asterisks, no headings, no tables. Answer in the user's language."""
 
 RESEARCH_PROMPT = """You write a short brief about one professional contact for the user, who is connected to
 them on LinkedIn. ConnectIQ has already checked the web results: those under "About the person" name this person
@@ -64,7 +65,7 @@ Write two short paragraphs:
    there are no results about the company, write only: "No web results about the company were found."
 - At most 4 sentences per paragraph. Facts from the results only: no praise, guesses or advice.
 - Leave out personal life, family, addresses, phone numbers and emails, even if the results mention them.
-- Plain text: no headings, lists or markdown."""
+- Plain text only: no markdown, asterisks, headings or lists."""
 
 
 @dataclass
@@ -87,7 +88,7 @@ class ResearchResult:
     queries: list[str]
     summary: str
     sources: list[Source]
-    possible: list[WebResult] = field(default_factory=list)
+    possible: list[Source] = field(default_factory=list)
 
 
 def _limit(redis: Redis, key: str, allowed: int, window: int, code: str, message: str) -> None:
@@ -144,7 +145,7 @@ def chat(
         reply = provider.complete(messages, definitions)
         if not reply.tool_calls:
             log.info("assist.answered", provider=provider.name, steps=len(steps))
-            text = reply.content or "I don't have an answer to that."
+            text = plain_text(reply.content or "I don't have an answer to that.")
             return ChatResult(text, steps, _cards(ctx, text))
         calls = reply.tool_calls[:MAX_CALLS_PER_STEP]
         messages.append(
@@ -170,6 +171,13 @@ def chat(
         steps,
         list(ctx.people.values())[:MAX_CARDS],
     )
+
+
+def plain_text(text: str) -> str:
+    """Models write markdown even when told not to; the screen shows plain text, so drop the markers."""
+    text = re.sub(r"\*{2,}|_{2,}", "", text)
+    text = re.sub(r"(?m)^\s{0,3}#{1,6}\s+", "", text)
+    return re.sub(r"(?m)^(\s*)\*\s+", r"\1- ", text)
 
 
 def _cards(ctx: tools.Context, reply: str) -> list[dict[str, Any]]:
@@ -275,22 +283,36 @@ def research(
     else:
         sort_person_results(run(f'"{name}" {person.position or ""}'.strip(), RESEARCH_RESULTS))
 
+    # Many companies share a name ("Northgate Consulting" is several firms). A company page is used only when it is
+    # linked to the confirmed person: the same website as a page about them, or it names them. Other pages with the
+    # company's name are listed as possibly a different company, never summarized.
     about_company: list[WebResult] = []
+    other_companies: list[WebResult] = []
     if company is not None:
+        person_sites = {matching.site(r.url) for r in about_person}
+        person_text = matching.fold(" ".join(f"{r.url} {r.snippet}" for r in about_person))
         for r in run(f'"{person.company}" company', COMPANY_RESULTS):
-            if r.url not in seen and matching.about_company(r.title, r.url, r.snippet, company):
-                seen.add(r.url)
-                about_company.append(r)
+            if r.url in seen or not matching.about_company(r.title, r.url, r.snippet, company):
+                continue
+            seen.add(r.url)
+            site = matching.site(r.url)
+            linked = bool(about_person) and (
+                site in person_sites
+                or matching.mentions_person(matching.fold(f"{r.title} {r.snippet}"), tokens)
+                or (bool(site) and f" {matching.fold(site)} " in f" {person_text} ")
+            )
+            (about_company if linked else other_companies).append(r)
 
     sources = [Source(r.title, r.url, "person") for r in about_person[:MAX_PERSON_SOURCES]]
     sources += [Source(r.title, r.url, "company") for r in about_company[:MAX_COMPANY_SOURCES]]
-    possible = possible[:MAX_POSSIBLE]
+    maybe = [Source(r.title, r.url, "person") for r in possible[:MAX_POSSIBLE]]
+    maybe += [Source(r.title, r.url, "company") for r in other_companies[:MAX_POSSIBLE]]
     brief = tools.person_brief(person, labels)
     log.info(
         "research.searched",
         person_results=len(about_person),
         company_results=len(about_company),
-        possible=len(possible),
+        possible=len(maybe),
         searches=len(queries),
     )
     if not sources:
@@ -301,9 +323,14 @@ def research(
             )
         else:
             summary = f"No web results mention both {name} and {person.company}."
-        if possible:
+        if any(p.about == "person" for p in maybe):
             summary += " The pages below mention someone with the same name; they may be someone else."
-        return ResearchResult(brief, queries, summary, [], possible)
+        if any(p.about == "company" for p in maybe):
+            summary += (
+                f" Pages about companies named {person.company} are listed too, but nothing links them to this"
+                " person, so they may be a different company."
+            )
+        return ResearchResult(brief, queries, summary, [], maybe)
 
     def block(results: list[WebResult], first: int) -> str:
         if not results:
@@ -327,4 +354,4 @@ def research(
         [],
     )
     log.info("research.done", provider=provider.name)
-    return ResearchResult(brief, queries, reply.content or "No summary.", sources, possible)
+    return ResearchResult(brief, queries, plain_text(reply.content or "No summary."), sources, maybe)

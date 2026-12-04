@@ -168,3 +168,15 @@ def test_keys_never_appear_in_settings_output(settings_override: Callable[..., N
     settings_override(groq_api_key=SecretStr("gsk_live_secret"), tavily_api_key=SecretStr("tvly-secret"))
     shown = json.dumps(get_settings().model_dump(mode="json")) + repr(get_settings())
     assert "gsk_live_secret" not in shown and "tvly-secret" not in shown
+
+
+def test_plain_text_drops_markdown_markers() -> None:
+    from app.modules.assist.service import plain_text
+
+    text = (
+        "## Founders\nYou have **50 founders** at __Acme__.\n* Northgate\n- Orbit Pay\nPress ***Research***."
+    )
+    assert (
+        plain_text(text)
+        == "Founders\nYou have 50 founders at Acme.\n- Northgate\n- Orbit Pay\nPress Research."
+    )

@@ -75,6 +75,7 @@ class SourceOut(BaseModel):
 class LinkOut(BaseModel):
     title: str
     url: str
+    about: Literal["person", "company"]
 
 
 class ResearchOut(BaseModel):
@@ -137,5 +138,5 @@ def research(
             SourceOut(number=i, title=r.title, url=r.url, about=r.about)
             for i, r in enumerate(result.sources, start=1)
         ],
-        possible=[LinkOut(title=r.title, url=r.url) for r in result.possible],
+        possible=[LinkOut(title=r.title, url=r.url, about=r.about) for r in result.possible],
     )

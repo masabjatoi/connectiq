@@ -114,8 +114,9 @@ and the sources.
 
 **How Research avoids mixing people up.** Search engines also return other people with the same name. Before the
 model sees anything, ConnectIQ keeps only pages that name the person together with their company (or their own
-profile page), plus pages about the company itself. Same-name pages without the company are listed separately as
-"may be someone else" and never summarized. If the company in your file is missing or generic ("Self-employed",
+profile page). Company pages are used only when they're linked to that person (the same website as a page about
+them, or they name them), because many companies share a name. Same-name people and same-name companies are listed
+separately as "may be someone else" or "may be a different company" and never summarized. If the company in your file is missing or generic ("Self-employed",
 "Confidential"), nothing can be confirmed by name alone, and Research says so. Free Gemini and free Mistral are deliberately not supported: their free tiers use inputs to improve
 their models.
 
@@ -203,7 +204,7 @@ PLAN.md     the single, current project plan
 
 ## Verification status
 
-Verified in the build environment: 286 backend tests (unit and integration, real PostgreSQL and Redis), lint and
+Verified in the build environment: 289 backend tests (unit and integration, real PostgreSQL and Redis), lint and
 strict type checks on Python 3.12 and 3.13; 18 frontend unit tests and the strict build; the real LinkedIn export
 processed end to end in a browser through the API, a Celery worker, Redis, PostgreSQL and this repository's nginx
 configuration, including every Phase 2, 3 and 4 feature (details in [PLAN.md](PLAN.md), section 12).

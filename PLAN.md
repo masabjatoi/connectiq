@@ -333,6 +333,10 @@ Phase 4 verified (4 December 2026):
   and an unrelated page for each query: the summary used only the match and the company page, the stranger was
   listed apart and never sent to the model; a follow-up answered without any lookup still showed a card with
   Research; Research from the table opened for a row.
+- First live run with Groq and Tavily (4 December 2026, recording the tutorial on fictional data): person matching
+  worked (a fictional founder got "no web results clearly about this person"), but the company paragraph merged two
+  real, unrelated firms that share the fictional company's name, and Groq wrote markdown that showed as raw
+  asterisks. Fixed: company pages must be linked to the confirmed person; markdown markers are stripped. 289 tests.
 - Not verified: real calls to Groq and Tavily (unreachable from the build environment). Run
   `docker compose exec api python -m app.modules.assist.check` with real keys; the stand-in only proves ConnectIQ's
   side of the protocol, not answer quality.
@@ -385,8 +389,9 @@ also shows which filters each lookup used, so every answer can be checked agains
 **Research.** Only when you press Research on a person (a chat card, or any name in the Connections table). The
 server searches the web (Tavily) for `"name" "company"` (once more without quotes if nothing matches) and for the
 company. Each result is checked in code (`assist/matching.py`) before the model sees it: about the person only if it
-names them (first and last name together) and their company, or is their own profile page; about the company if it
-names the company as whole words. Same-name results without the company are returned as "possible", never
+names them (first and last name together) and their company, or is their own profile page; about their company
+only if it names the company as whole words AND is linked to a confirmed person page (same website, or it names the
+person), since many companies share a name. Unlinked company pages are returned as "possible" too. Same-name results without the company are returned as "possible", never
 summarized. Missing or generic companies (Self-employed, Confidential...) can't confirm anyone. The model writes
 two short paragraphs (the person, the company) citing numbered sources, and is told to keep to professional facts.
 The model can't browse on its own.

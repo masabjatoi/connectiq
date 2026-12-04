@@ -10,6 +10,7 @@ import re
 import unicodedata
 from dataclasses import dataclass
 from typing import Literal
+from urllib.parse import urlsplit
 
 from app.modules.connections.normalize import company_key
 
@@ -126,3 +127,9 @@ def classify(
 
 def about_company(title: str, url: str, snippet: str, company: Company) -> bool:
     return mentions_company(fold(f"{title} {url} {snippet}"), company)
+
+
+def site(url: str) -> str:
+    """The host of a page without "www.", for telling whether two pages come from the same website."""
+    host = (urlsplit(url).hostname or "").lower()
+    return host[4:] if host.startswith("www.") else host

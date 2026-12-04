@@ -56,6 +56,37 @@ function SourceList({ title, sources }: { title: string; sources: ResearchReply[
   );
 }
 
+function Unconfirmed({ links, label }: { links: ResearchReply["possible"]; label: string }) {
+  if (links.length === 0) return null;
+  return (
+    <Collapse
+      size="small"
+      items={[
+        {
+          key: "possible",
+          label: (
+            <Space size={6}>
+              <Tag color="orange">{links.length}</Tag>
+              {label}
+            </Space>
+          ),
+          children: (
+            <ul style={{ paddingLeft: 18, margin: 0 }}>
+              {links.map((p) => (
+                <li key={p.url}>
+                  <a href={p.url} target="_blank" rel="noopener noreferrer">
+                    {p.title || p.url}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          ),
+        },
+      ]}
+    />
+  );
+}
+
 function ResearchView({ result }: { result: ResearchReply }) {
   const person = result.sources.filter((s) => s.about === "person");
   const company = result.sources.filter((s) => s.about === "company");
@@ -75,37 +106,18 @@ function ResearchView({ result }: { result: ResearchReply }) {
       <SourceList title="About the company" sources={company} />
       {result.sources.length > 0 && (
         <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-          Only pages that name this person together with their company (or their own profile) are used for the summary. Check the
-          sources before relying on it.
+          Only pages that name this person together with their company (or their own profile), and company pages linked to them,
+          are used for the summary. Check the sources before relying on it.
         </Typography.Text>
       )}
-      {result.possible.length > 0 && (
-        <Collapse
-          size="small"
-          items={[
-            {
-              key: "possible",
-              label: (
-                <Space size={6}>
-                  <Tag color="orange">{result.possible.length}</Tag>
-                  Same name, company not mentioned: may be someone else
-                </Space>
-              ),
-              children: (
-                <ul style={{ paddingLeft: 18, margin: 0 }}>
-                  {result.possible.map((p) => (
-                    <li key={p.url}>
-                      <a href={p.url} target="_blank" rel="noopener noreferrer">
-                        {p.title || p.url}
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              ),
-            },
-          ]}
-        />
-      )}
+      <Unconfirmed
+        links={result.possible.filter((p) => p.about === "person")}
+        label="Same name, company not mentioned: may be someone else"
+      />
+      <Unconfirmed
+        links={result.possible.filter((p) => p.about === "company")}
+        label="A company with the same name, not linked to this person: may be a different company"
+      />
       <Typography.Text type="secondary" style={{ fontSize: 12 }}>
         Searched for: {result.queries.join("  |  ")}. Sent to the web search: this person's name, company and title.
       </Typography.Text>

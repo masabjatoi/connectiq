@@ -71,3 +71,9 @@ def test_company_pages() -> None:
     assert ACME is not None
     assert matching.about_company("About us", "https://acmerobotics.example", "", ACME)
     assert not matching.about_company("Acme Foods", "https://acmefoods.example", "", ACME)
+
+
+def test_site() -> None:
+    assert matching.site("https://www.Gamma.example/team?x=1") == "gamma.example"
+    assert matching.site("https://blog.gamma.example") == "blog.gamma.example"
+    assert matching.site("not a url") == ""

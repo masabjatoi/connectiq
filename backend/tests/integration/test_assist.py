@@ -337,10 +337,11 @@ def test_research_summarizes_only_results_about_this_person(user_client: TestCli
     ]
     company_results = [
         RESULTS[0],  # already a person source: not repeated
-        WebResult(
-            "About Gamma Labs", "https://gammalabs.example/about", "Gamma Labs makes tools for clinics."
-        ),
-        WebResult("Gamma Lab Supplies", "https://supplies.example", "Lab gear."),  # another company
+        # The same website as a page about Eve: her Gamma Labs.
+        WebResult("About Gamma Labs", "https://gamma.example/about", "Gamma Labs makes tools for clinics."),
+        # Another firm with the same name: nothing links it to Eve.
+        WebResult("Gamma Labs Ltd, Leeds", "https://gammalabs-leeds.example", "Gamma Labs Ltd sells paint."),
+        WebResult("Gamma Lab Supplies", "https://supplies.example", "Lab gear."),  # not the name at all
     ]
     search = FakeSearch(lambda q: company_results if q.endswith(" company") else person_results)
     model = ScriptedModel([Reply("Eve Day founded Gamma Labs [1]. Gamma Labs makes tools for clinics [3].")])
@@ -366,18 +367,22 @@ def test_research_summarizes_only_results_about_this_person(user_client: TestCli
         {
             "number": 3,
             "title": "About Gamma Labs",
-            "url": "https://gammalabs.example/about",
+            "url": "https://gamma.example/about",
             "about": "company",
         },
     ]
     # Same name, other company: shown apart, never summarized. "Eve Daylight" and "Gamma rays" are dropped.
-    assert body["possible"] == [{"title": "Eve Day | Delta Corp", "url": "https://delta.example/eve"}]
+    # Same name at another company, and another company with the same name: shown apart, never summarized.
+    assert body["possible"] == [
+        {"title": "Eve Day | Delta Corp", "url": "https://delta.example/eve", "about": "person"},
+        {"title": "Gamma Labs Ltd, Leeds", "url": "https://gammalabs-leeds.example", "about": "company"},
+    ]
     assert body["summary"].startswith("Eve Day founded Gamma Labs")
     [messages] = model.seen
     sent_text = messages[1]["content"]
     assert "About the person:\n[1] Eve Day - Gamma Labs" in sent_text
     assert "About the company:\n[3] About Gamma Labs" in sent_text
-    for stranger in ("Delta Corp", "Daylight", "Gamma rays", "Lab gear"):
+    for stranger in ("Delta Corp", "Daylight", "Gamma rays", "Lab gear", "Leeds", "paint"):
         assert stranger not in sent_text
     assert "@private.example" not in _all_text(model.seen)
     assert model.tools_seen == [[]]  # no tools during research
@@ -403,13 +408,35 @@ def test_research_retries_once_then_says_plainly_when_nothing_matches(
         "No web results mention both Eve Day and Gamma Labs. "
         "The pages below mention someone with the same name; they may be someone else."
     )
-    assert body["possible"] == [{"title": "Eve Day | Delta Corp", "url": "https://delta.example/eve"}]
+    assert body["possible"] == [
+        {"title": "Eve Day | Delta Corp", "url": "https://delta.example/eve", "about": "person"}
+    ]
     assert model.seen == []  # nothing confirmed: the model isn't asked to summarize strangers
 
     use(model, FakeSearch([]))
     empty = user_client.post(f"/api/v1/jobs/{job}/assist/research", json={"connection_id": eve}).json()
     assert (
         empty["summary"] == "No web results mention both Eve Day and Gamma Labs." and empty["possible"] == []
+    )
+
+
+def test_company_pages_are_not_summarized_when_the_person_is_not_confirmed(
+    user_client: TestClient, sent: list[Any]
+) -> None:
+    job = completed_job(user_client, ROWS)["id"]
+    eve = _eve(user_client, job)
+    company_pages = [
+        WebResult("Gamma Labs, North Carolina", "https://gl-nc.example", "Gamma Labs offers consulting."),
+        WebResult("GAMMA LABS LLC trucking", "https://gl-ca.example", "Gamma Labs LLC runs 72 trucks."),
+    ]
+    model = ScriptedModel([])
+    use(model, FakeSearch(lambda q: company_pages if q.endswith(" company") else []))
+    body = user_client.post(f"/api/v1/jobs/{job}/assist/research", json={"connection_id": eve}).json()
+    assert body["sources"] == [] and model.seen == []  # which Gamma Labs? Unknown, so nothing is summarized
+    assert [p["about"] for p in body["possible"]] == ["company", "company"]
+    assert body["summary"] == (
+        "No web results mention both Eve Day and Gamma Labs. Pages about companies named Gamma Labs are listed "
+        "too, but nothing links them to this person, so they may be a different company."
     )
 
 
@@ -432,7 +459,9 @@ def test_research_with_a_generic_company_confirms_nothing_by_name_alone(
     assert search.queries == ['"Ana Lee" Consultant']  # no company search for "Self-employed"
     # Only their own profile page is confirmed; the other Ana Lee may be anyone.
     assert [s["url"] for s in body["sources"]] == ["https://www.linkedin.com/in/ana-lee/"]
-    assert body["possible"] == [{"title": "Ana Lee - consultant", "url": "https://a.example"}]
+    assert body["possible"] == [
+        {"title": "Ana Lee - consultant", "url": "https://a.example", "about": "person"}
+    ]
     assert "https://a.example" not in model.seen[0][1]["content"]
 
     use(model, FakeSearch(hits[:1]))

@@ -253,6 +253,7 @@ export interface ResearchReply {
   summary: string;
   /** Pages checked to be about this person (name and company) or about their company; the summary cites them. */
   sources: { number: number; title: string; url: string; about: "person" | "company" }[];
-  /** Pages naming someone with the same name but not the company: never summarized. */
-  possible: { title: string; url: string }[];
+  /** Never summarized: pages naming someone with the same name but not the company ("person"), and pages about
+   * a company with the same name that nothing links to this person ("company"). */
+  possible: { title: string; url: string; about: "person" | "company" }[];
 }
