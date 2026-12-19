@@ -648,7 +648,39 @@ far applications with each got), Analytics page (date range and country, stats c
 messages by week, opportunity funnel, outreach by purpose, suggestion quality, AI usage), two dashboard cards, an
 Opportunities and research card on each contact page, and Worth contacting buttons on Daily Priorities rows.
 
-## 22. Next phases
+## 22. Country detection and company research (between Phases 10 and 11)
+
+Why: LinkedIn's connections export has no country and no industry, so after the December 19 import none of 6,317
+contacts had a country and none of 4,310 companies an industry or headquarters. Ranking already scored both; it had
+nothing to score.
+
+- **Countries in job titles** (`enrichment/geo.py`, `countries.py`): a fixed list of countries, codes in capitals
+  (UK, UAE, KSA, USA) and unambiguous cities. A title naming one country gives the contact an `inferred` country
+  (and city) from source `inference`, with the words found as the note. Two countries, or none, give nothing. Words
+  that are also names or US states (Jordan, Georgia, Mexico as in New Mexico, Austin, Milan) and cities in two
+  countries (Hyderabad, Birmingham) are never matched. A company name naming a country ("Telenor Pakistan") gives
+  the company an inferred headquarters country, never the person's country. Runs after every connections import and
+  on demand; each run replaces only its own earlier guesses, so a changed title drops the old guess.
+- **Company facts** (`company_facts`, migration 0010): the same provenance rules as contact facts. Resolution: yours,
+  then verified, unverified, inferred; newest on a tie; `conflicting` when two of the same strength disagree. A
+  source's newer fact replaces only its own older one; you can confirm, correct ("not known" included) or withdraw.
+  Facts are the only writer of a company's industry, headquarters, website, size and description.
+- **Company research** (`enrichment/research.py`, `service.py`, Celery task `enrichment.research_companies`): the
+  companies most of your contacts work at (default: top 300 with at least 2 contacts; self-employed, freelance and
+  similar skipped). Step 1, one model call per 20 company names: only names are sent, never people, titles or
+  messages. Answers are checked against fixed lists (28 industries, size bands, known countries, a domain pattern);
+  anything else is dropped, and every value is `inferred` from source `llm`. Step 2, optional: one web search per
+  company, then one model call that may use only those results; a value is `unverified` (source `research`) only
+  when it cites one of the result URLs, with the snippet as evidence. One batch per task, committed per batch; a
+  quota error stops the run and keeps what was found; starting again resumes. Every call is counted on Analytics
+  (feature `enrichment`).
+- **Ranking**: countries are compared by canonical name, so a target of "UAE" matches "United Arab Emirates"
+  (engine version 2). Daily Priorities offers the research industries and the country list, and a person with an
+  unknown country has an "Add" button that saves your value after you check their profile yourself.
+- Pages: a "Fill in countries and company details" panel on Companies (coverage, the free title check, research
+  with its cost shown before starting, progress and Stop), and a details card on each company with every source.
+
+## 23. Next phases
 
 - Phase 11: tasks, an activity log and notes on any contact, company, outreach or opportunity, emails and LinkedIn DMs
   with statuses (planned, in progress, waiting for response, follow-up due, completed, rejected, archived), a global

@@ -11,7 +11,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, IdMixin
 
-FEATURES = ("chat", "research", "content")
+FEATURES = ("chat", "research", "content", "enrichment")
 KINDS = ("model", "search")
 
 

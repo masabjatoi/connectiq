@@ -9,6 +9,7 @@ import type { Confidence, DayObjective, DayObjectiveInput, RankedContact, ScoreR
 import { localDate } from "../../lib/dates";
 import { useDebounced } from "../../lib/useDebounced";
 import { StartOutreachButton } from "../outreach/StartOutreachButton";
+import { CountryCell } from "./CountryCell";
 import { CONFIDENCE_COLOR, ScoreExplanation, scoreColor } from "./ScoreExplanation";
 
 const COMPANY_TYPES = [
@@ -137,7 +138,7 @@ function RankingTable({ objective, label }: { objective: string; label: string }
               </Space>
             ),
           },
-          { title: "Country", width: 120, render: (_, row) => row.country ?? <Typography.Text type="secondary">Unknown</Typography.Text> },
+          { title: "Country", width: 130, render: (_, row) => <CountryCell row={row} /> },
           {
             title: "Confidence",
             width: 110,
@@ -208,6 +209,9 @@ export function PrioritiesPage() {
   const { message } = AntApp.useApp();
   const [form] = Form.useForm<DayObjectiveInput>();
   const objectives = useQuery({ queryKey: ["priority-objectives"], queryFn: api.priorityObjectives, staleTime: 60_000 });
+  const enrichment = useQuery({ queryKey: ["enrichment-options"], queryFn: api.enrichmentOptions, staleTime: Infinity });
+  const industryOptions = (enrichment.data?.industries ?? []).map((i) => ({ value: i, label: i }));
+  const countryOptions = (enrichment.data?.countries ?? []).map((c) => ({ value: c, label: c }));
   const day = useQuery({ queryKey: ["priority-day", today], queryFn: () => api.priorityDay(today) });
   const [lastRuns, setLastRuns] = useState<ScoreRun[] | null>(null);
   const [view, setView] = useState<"primary" | "secondary">("primary");
@@ -322,12 +326,12 @@ export function PrioritiesPage() {
                 tooltip="Where the people should be. Someone whose country is unknown is never ranked down for it; it shows as missing instead."
                 extra={chosen?.default_countries.length ? `Leave empty to use ${chosen.default_countries.join(", ")}.` : undefined}
               >
-                <Select mode="tags" placeholder="Any country" tokenSeparators={[","]} />
+                <Select mode="tags" placeholder="Any country" tokenSeparators={[","]} options={countryOptions} />
               </Form.Item>
             </Col>
             <Col xs={24} md={12}>
-              <Form.Item name="industries" label="Industries" tooltip="Matched against a company's industry when it's known.">
-                <Select mode="tags" placeholder="Any industry" tokenSeparators={[","]} />
+              <Form.Item name="industries" label="Industries" tooltip="Matched against a company's industry when it's known (Companies page: company research).">
+                <Select mode="tags" placeholder="Any industry" tokenSeparators={[","]} options={industryOptions} />
               </Form.Item>
             </Col>
             <Col xs={24} md={12}>

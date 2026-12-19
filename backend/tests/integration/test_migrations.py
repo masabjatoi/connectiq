@@ -414,3 +414,33 @@ def test_0009_adds_career_tables_and_downgrades(scratch_url: str) -> None:
         assert not tables() & PHASE_10 and "opportunity_id" not in outreach_columns()
     finally:
         engine.dispose()
+
+
+def test_0010_adds_company_research_and_downgrades(scratch_url: str) -> None:
+    config = Config("alembic.ini")
+    command.upgrade(config, "0001")
+    _insert_old_results(scratch_url)
+    command.upgrade(config, "0009")
+    engine = create_engine(scratch_url)
+    with engine.connect() as conn:
+        before = conn.execute(text("SELECT id, name, industry, hq_country FROM companies ORDER BY id")).all()
+    command.upgrade(config, "0010")
+
+    def exists(name: str) -> bool:
+        with engine.connect() as conn:
+            return bool(conn.execute(text(f"SELECT to_regclass('public.{name}') IS NOT NULL")).scalar())
+
+    try:
+        with engine.connect() as conn:
+            after = conn.execute(
+                text("SELECT id, name, industry, hq_country FROM companies ORDER BY id")
+            ).all()
+            assert after == before
+            assert (
+                conn.execute(text("SELECT count(*) FROM companies WHERE field_status <> '{}'")).scalar() == 0
+            )
+        assert exists("company_facts") and exists("enrichment_runs")
+        command.downgrade(config, "0009")
+        assert not exists("company_facts") and not exists("enrichment_runs")
+    finally:
+        engine.dispose()

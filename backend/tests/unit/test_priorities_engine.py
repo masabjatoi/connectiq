@@ -193,3 +193,13 @@ def test_do_not_contact_is_excluded() -> None:
     s = Signals(**{**FOUNDER.__dict__, "status": "do_not_contact"})
     assert engine.is_excluded(s)
     assert engine.recommend(s, "high", TODAY, "x").startswith("Don't contact")
+
+
+def test_countries_match_by_name_or_code() -> None:
+    prefs = Preferences(countries=("UAE",))
+    dubai = _score(
+        "remote_jobs_pakistan", Signals(**{**RECRUITER.__dict__, "country": "United Arab Emirates"}), prefs
+    )
+    assert [f.points for f in dubai.positives if f.evidence == "country" and f.dimension == "fit"] == [15]
+    hq = _score("remote_jobs_pakistan", Signals(**{**RECRUITER.__dict__, "company_hq_country": "uae"}), prefs)
+    assert [f.points for f in hq.positives if f.evidence == "company hq country"] == [10]

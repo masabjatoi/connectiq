@@ -341,6 +341,8 @@ def _company_row(c: Company, count: int) -> CompanyRow:
         website=c.website,
         hq_country=c.hq_country,
         industry=c.industry,
+        field_status=c.field_status or {},
+        researched_at=c.researched_at,
     )
 
 

@@ -238,7 +238,9 @@ def after_import(db: Session, owner_id: uuid.UUID, job_id: uuid.UUID) -> ImportB
     )
     # People from an imported LinkedIn archive who weren't contacts yet may be now (Phase 7).
     from app.modules.archive import service as archive  # imported here: archive depends on contacts
+    from app.modules.enrichment import countries  # imported here: enrichment depends on contacts
 
+    countries.detect(db, owner_id)
     archive.rematch(db, owner_id)
     return batch
 
