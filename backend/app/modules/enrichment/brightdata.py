@@ -87,8 +87,11 @@ class BrightData:
             json={"input": [{"url": u} for u in urls]},
         )
         if response.status_code >= 400:
-            log.warning("profiles.trigger_refused", status=response.status_code)
-            raise ProviderError("profiles.refused", "Bright Data didn't accept the request.")
+            reason = " ".join(response.text.split())[:200]  # Bright Data's own words; never holds the key
+            log.warning("profiles.trigger_refused", status=response.status_code, reason=reason)
+            raise ProviderError(
+                "profiles.refused", f"Bright Data didn't accept the request: {reason or 'no reason given'}."
+            )
         try:
             snapshot = str(response.json()["snapshot_id"])
         except (ValueError, KeyError, TypeError):

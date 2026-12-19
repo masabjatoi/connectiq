@@ -95,3 +95,21 @@ def test_network_failure_waits(monkeypatch: pytest.MonkeyPatch) -> None:
     with pytest.raises(ProviderError) as raised:
         BrightData("key", "gd_x", 5).progress("s_1")
     assert raised.value.code == "profiles.unreachable" and raised.value.retry_after == 30
+
+
+@pytest.mark.parametrize("name", ["BRIGHTDATA_API_KEY", "BRIGHT_DATA_API_KEY"])
+def test_key_is_read_under_either_name(monkeypatch: pytest.MonkeyPatch, name: str) -> None:
+    from app.config import Settings
+
+    monkeypatch.delenv("BRIGHTDATA_API_KEY", raising=False)
+    monkeypatch.delenv("BRIGHT_DATA_API_KEY", raising=False)
+    monkeypatch.setenv(name, "k-123")
+    key = Settings(_env_file=None).brightdata_api_key  # type: ignore[call-arg]
+    assert key is not None and key.get_secret_value() == "k-123"
+
+
+def test_an_empty_price_means_no_price(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.config import Settings
+
+    monkeypatch.setenv("BRIGHTDATA_PRICE_PER_PROFILE", "")
+    assert Settings(_env_file=None).brightdata_price_per_profile is None  # type: ignore[call-arg]

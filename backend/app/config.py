@@ -3,7 +3,7 @@
 from functools import lru_cache
 from typing import Annotated, Literal
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import AliasChoices, Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
@@ -68,7 +68,9 @@ class Settings(BaseSettings):
     # Company research: seconds between model calls, to stay inside a free tier's rate limit.
     enrichment_pause_seconds: float = 2.0
     # Public LinkedIn profiles through Bright Data's Web Scraper API (off without a key).
-    brightdata_api_key: SecretStr | None = None
+    brightdata_api_key: SecretStr | None = Field(
+        None, validation_alias=AliasChoices("BRIGHTDATA_API_KEY", "BRIGHT_DATA_API_KEY")
+    )
     brightdata_profiles_dataset: str = "gd_l1viktl72bvl7bjuj0"  # "LinkedIn profiles, collect by URL"
     brightdata_timeout_seconds: float = 60.0
     brightdata_poll_seconds: float = 20.0
@@ -80,7 +82,11 @@ class Settings(BaseSettings):
     search_price_per_call: float | None = None
 
     @field_validator(
-        "llm_price_input_per_mtok", "llm_price_output_per_mtok", "search_price_per_call", mode="before"
+        "llm_price_input_per_mtok",
+        "llm_price_output_per_mtok",
+        "search_price_per_call",
+        "brightdata_price_per_profile",
+        mode="before",
     )
     @classmethod
     def _empty_price(cls, value: object) -> object:

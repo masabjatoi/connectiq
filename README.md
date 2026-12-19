@@ -187,7 +187,7 @@ Everything has a working default; copy `.env.example` to `.env` to change values
 | `LLM_PRICE_INPUT_PER_MTOK` / `LLM_PRICE_OUTPUT_PER_MTOK` | none | Your model's price per million tokens, for the cost estimate on Analytics |
 | `SEARCH_PRICE_PER_CALL` | none | Your search provider's price per search, for the same estimate |
 | `ENRICHMENT_PAUSE_SECONDS` | `2.0` | Pause between company research calls, to stay inside a free tier's rate limit |
-| `BRIGHTDATA_API_KEY` | none | Turns on public-profile lookup (where people are) through Bright Data |
+| `BRIGHTDATA_API_KEY` (or `BRIGHT_DATA_API_KEY`) | none | Turns on public-profile lookup (where people are) through Bright Data |
 | `BRIGHTDATA_PRICE_PER_PROFILE` | none | Your Bright Data price per profile, for the cost shown before a lookup |
 
 ## Tests
