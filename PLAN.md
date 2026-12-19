@@ -466,7 +466,30 @@ profile URL can't have saved details (422 `people.no_profile_url`). Nothing here
 | 5.6 | Import as an update | `POST /people/import`: a CSV with a profile URL column (also `in/<slug>` keys) and any of the columns above under common names (Verified Location, Outreach Status, Priority Score, Follow-up On, Sent At...). Only adds: an empty or placeholder cell (n/a, unknown, not shown) never clears anything; notes are appended unless already there; tags are added; last contacted only moves forward; a "Not contacted" status never undoes a saved one; status words like Sent, Waiting, Active conversation or DNC map to the statuses, anything else is reported and left alone. People not in any file yet are saved and show up when a later export contains them; a row with nothing to save but the URL makes no record. Re-importing the same file changes nothing. The answer counts rows, added, updated, unchanged, skipped and problems by code; messages never quote cell values. |
 | 5.7 | Screens | Connections tab: a Status column with a details button, Country, Follow-up (due ones highlighted), Score and Tags columns; an Outreach bar (status counts that filter, follow-ups due, country, tag and notes filters, Import details). A details drawer edits the record and the contact history. |
 
-## 17. Next candidates (not scheduled)
+## 17. Phase 6: one record per person and per company, with provenance
+
+Requested on 19 December 2026 as the first milestone of the career CRM ([docs/career-crm-plan.md](docs/career-crm-plan.md), Part E).
+Built and verified on 19 December 2026 on `feature/career-crm`.
+
+**Product definition.** ConnectIQ is a LinkedIn-focused career intelligence and relationship management platform that helps users
+understand their LinkedIn network, discover opportunities, prioritize valuable connections, manage conversations, and build
+meaningful professional relationships.
+
+| # | Feature | Design |
+| --- | --- | --- |
+| 6.1 | Canonical contacts | `contacts`: one per (owner, `profile_key`). Upload rows (`connections`) stay the untouched original import and point at their contact (`contact_id`); `contacts.latest_connection_id` is the newest row by upload order. Rows without a profile URL stay unlinked and are never merged by name. Saved details (`people`) and contact history (`contact_events`) now carry `contact_id` (NOT NULL, cascade). Deleting an upload never deletes a contact: it moves to its newest remaining row, or keeps its last known values. |
+| 6.2 | Companies | `companies`: one per (owner, `company_key`), named by its most common spelling; contacts point at it. Headquarters, industry, website and size are separate fields, empty until researched, and never used as a person's location. |
+| 6.3 | Import batches | `import_batches`: one per processed file (kind, file name, rows, new / known / unlinked counts, how many positions, companies and emails changed). Kept when the upload is deleted, marked removed. |
+| 6.4 | Provenance | `contact_facts` per field (position, company, email, country, city): value, status (manually verified, verified, unverified, inferred, unknown), source (import, user file, manual, inference, research, llm, provider, archive), confidence, note, `evidence` link, superseded_at. The import is an implicit candidate (unverified). Ranking: yours > verified > unverified > inferred; newest wins within a rank. A newer unverified-or-better value that disagrees with the shown one makes the field **conflicting**; the shown value does not change. Guesses (inference, llm) must be "inferred" (database CHECK and code); a confidence never raises a guess. Resolved values and per-field states are stored on the contact for filtering. |
+| 6.5 | Audit | `audit_logs` (append-only): imports applied and removed, contacts created, values recorded and withdrawn, the migration, with actor and request id. |
+| 6.6 | API | `GET /contacts` (search, categories, seniority, company, country, has email, missing field, field state, in latest import; sort; paging), `GET /contacts/{id}` (fields with candidates and conflicts, every import row, saved details, audit), `POST /contacts/{id}/facts` (your value, or "checked, not known"), `DELETE /contacts/{id}/fields/{field}` (withdraw yours), `GET /companies`, `GET /companies/{id}`, `GET /import-batches`, `GET /dashboard` (counts from the database only). Result rows carry `contact_id`. Everything else is unchanged. |
+| 6.7 | Migration 0005 | Builds batches, companies and contacts from existing uploads, people and history; links rows; moves saved country and location into facts (source manual, unverified: they were never marked verified); makes `contact_id` required on people and history. Fully reversible. On the live database: 5,928 contacts, 3,910 companies, 190 emails, 0 unlinked rows. |
+| 6.8 | Screens | A sidebar with the 11 sections. Dashboard, Connections (filters kept in the URL), contact page (each value with its state, source, history and conflicts; Set, Confirm, Use this, Undo), Companies and a company page, Settings (the existing upload and analysis workspace unchanged, plus import history). The other seven sections say which phase builds them and show no numbers. |
+
+Not changed yet: category fixes are still keyed by `profile_key` (not `contact_id`); `people.country` and `people.location` are still
+written alongside the facts during the transition; the per-upload `/jobs/{id}/...` endpoints stay for the Settings workspace.
+
+## 18. Next candidates (not scheduled)
 
 ZIP upload of the LinkedIn archive (Connections.csv and messages.csv together: contact history from real messages);
 reminders for due follow-ups; country from a source the user chooses.

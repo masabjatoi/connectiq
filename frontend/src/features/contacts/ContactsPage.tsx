@@ -1,0 +1,188 @@
+import { useQuery } from "@tanstack/react-query";
+import { Alert, Card, Input, Select, Space, Table, Tag, Tooltip, Typography } from "antd";
+import type { ColumnsType } from "antd/es/table";
+import { useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+
+import { api } from "../../api/client";
+import type { ContactQuery, ContactRow, FieldName, FieldState } from "../../api/types";
+import { FIELD_LABEL, STATE_COLOR, STATE_HELP, STATE_LABEL, stateOf } from "../../lib/provenance";
+import { useDebounced } from "../../lib/useDebounced";
+
+const PAGE_SIZE = 50;
+
+/** The filters live in the URL, so a view can be bookmarked and the dashboard can link to it. */
+function queryFrom(params: URLSearchParams): ContactQuery {
+  const list = (key: string) => params.getAll(key).filter(Boolean);
+  const bool = (key: string) => (params.get(key) === null ? undefined : params.get(key) === "true");
+  return {
+    q: params.get("q") ?? undefined,
+    categories: list("categories"),
+    seniority: list("seniority"),
+    company_id: params.get("company_id") ?? undefined,
+    country: list("country"),
+    has_email: bool("has_email"),
+    missing: list("missing") as FieldName[],
+    field: (params.get("field") as FieldName | null) ?? undefined,
+    state: (params.get("state") as FieldState | null) ?? undefined,
+    in_latest_import: bool("in_latest_import"),
+    sort: params.get("sort") ?? undefined,
+    order: (params.get("order") as "asc" | "desc" | null) ?? undefined,
+    page: Number(params.get("page") ?? 1) || 1,
+  };
+}
+
+function Value({ row, field, value }: { row: ContactRow; field: FieldName; value: string | null }) {
+  const state = stateOf(row.field_status, field);
+  if (!value) return <Typography.Text type="secondary">{state === "conflicting" ? "Conflicting" : "Unknown"}</Typography.Text>;
+  return (
+    <Space size={4}>
+      <span>{value}</span>
+      {state !== "unverified" && (
+        <Tooltip title={STATE_HELP[state]}>
+          <Tag color={STATE_COLOR[state]} style={{ marginInlineEnd: 0 }}>
+            {STATE_LABEL[state]}
+          </Tag>
+        </Tooltip>
+      )}
+    </Space>
+  );
+}
+
+export function ContactsPage() {
+  const [params, setParams] = useSearchParams();
+  const query = queryFrom(params);
+  const [search, setSearch] = useState(query.q ?? "");
+  const debounced = useDebounced(search, 300);
+  const categories = useQuery({ queryKey: ["categories"], queryFn: api.categories, staleTime: Infinity });
+  const levels = useQuery({ queryKey: ["seniority-levels"], queryFn: api.seniorityLevels, staleTime: Infinity });
+  const contacts = useQuery({ queryKey: ["contacts", query], queryFn: () => api.contacts({ ...query, page_size: PAGE_SIZE }), placeholderData: (prev) => prev });
+
+  const update = (changes: Record<string, string | string[] | undefined>) => {
+    const next = new URLSearchParams(params);
+    for (const [key, value] of Object.entries(changes)) {
+      next.delete(key);
+      if (Array.isArray(value)) value.forEach((v) => next.append(key, v));
+      else if (value) next.set(key, value);
+    }
+    if (!("page" in changes)) next.delete("page");
+    setParams(next, { replace: true });
+  };
+
+  useEffect(() => {
+    if ((debounced || undefined) !== query.q) update({ q: debounced || undefined });
+  }, [debounced]); // only when the typed search settles
+
+  const label = (key: string) => categories.data?.find((c) => c.key === key)?.label ?? key;
+  const columns: ColumnsType<ContactRow> = [
+    {
+      title: "Name",
+      key: "name",
+      sorter: true,
+      sortOrder: query.sort === "name" ? (query.order === "desc" ? "descend" : "ascend") : null,
+      render: (_, r) => (
+        <Space direction="vertical" size={0}>
+          <Link to={`/connections/${r.id}`}>{r.full_name ?? "(no name yet)"}</Link>
+          {!r.in_latest_import && <Typography.Text type="secondary" style={{ fontSize: 12 }}>Not in your latest export</Typography.Text>}
+        </Space>
+      ),
+    },
+    { title: "Position", key: "position", sorter: true, render: (_, r) => <Value row={r} field="position" value={r.position} /> },
+    {
+      title: "Company",
+      key: "company",
+      sorter: true,
+      render: (_, r) => (r.company_id ? <Link to={`/companies/${r.company_id}`}><Value row={r} field="company" value={r.company_name} /></Link> : <Value row={r} field="company" value={r.company_name} />),
+    },
+    { title: "Country", key: "country", sorter: true, render: (_, r) => <Value row={r} field="country" value={r.country} /> },
+    { title: "Categories", key: "categories", render: (_, r) => r.categories.map((c) => <Tag key={c}>{label(c)}</Tag>) },
+    { title: "Connected", key: "connected_on", sorter: true, dataIndex: "connected_on" },
+  ];
+
+  return (
+    <Space direction="vertical" size="middle" style={{ width: "100%" }}>
+      <Typography.Title level={3} style={{ margin: 0 }}>
+        Connections
+      </Typography.Title>
+      <Card size="small">
+        <Space wrap>
+          <Input.Search allowClear placeholder="Name, company or position" value={search} onChange={(e) => setSearch(e.target.value)} style={{ width: 260 }} />
+          <Select
+            mode="multiple"
+            allowClear
+            placeholder="Categories"
+            style={{ minWidth: 200 }}
+            value={query.categories}
+            options={categories.data?.map((c) => ({ value: c.key, label: c.label }))}
+            optionFilterProp="label"
+            onChange={(v: string[]) => update({ categories: v })}
+          />
+          <Select
+            mode="multiple"
+            allowClear
+            placeholder="Seniority"
+            style={{ minWidth: 180 }}
+            value={query.seniority}
+            options={levels.data?.map((c) => ({ value: c.key, label: c.label }))}
+            onChange={(v: string[]) => update({ seniority: v })}
+          />
+          <Select
+            allowClear
+            placeholder="Missing information"
+            style={{ minWidth: 180 }}
+            value={query.missing?.[0]}
+            options={(Object.keys(FIELD_LABEL) as FieldName[]).map((f) => ({ value: f, label: `No ${FIELD_LABEL[f].toLowerCase()}` }))}
+            onChange={(v?: string) => update({ missing: v ? [v] : undefined })}
+          />
+          <Select
+            allowClear
+            placeholder="In latest export"
+            style={{ minWidth: 170 }}
+            value={query.in_latest_import === undefined ? undefined : String(query.in_latest_import)}
+            options={[
+              { value: "true", label: "In latest export" },
+              { value: "false", label: "Not in latest export" },
+            ]}
+            onChange={(v?: string) => update({ in_latest_import: v })}
+          />
+          {query.field && query.state && (
+            <Tag closable onClose={() => update({ field: undefined, state: undefined })} color={STATE_COLOR[query.state]}>
+              {FIELD_LABEL[query.field]}: {STATE_LABEL[query.state]}
+            </Tag>
+          )}
+          {query.company_id && (
+            <Tag closable onClose={() => update({ company_id: undefined })}>
+              One company
+            </Tag>
+          )}
+        </Space>
+      </Card>
+      {contacts.isError && <Alert type="error" showIcon message="The connections couldn't be loaded." description={contacts.error.message} />}
+      <Table
+        rowKey="id"
+        size="middle"
+        loading={contacts.isFetching}
+        dataSource={contacts.data?.items}
+        columns={columns}
+        scroll={{ x: 900 }}
+        locale={{ emptyText: "No connections match these filters." }}
+        pagination={{
+          current: query.page,
+          pageSize: PAGE_SIZE,
+          total: contacts.data?.total ?? 0,
+          showSizeChanger: false,
+          showTotal: (total) => `${total} people`,
+        }}
+        onChange={(pagination, _filters, sorter) => {
+          const s = Array.isArray(sorter) ? sorter[0] : sorter;
+          const key = s?.order ? String(s.columnKey) : undefined;
+          update({
+            page: String(pagination.current ?? 1),
+            sort: key,
+            order: key ? (s?.order === "descend" ? "desc" : "asc") : undefined,
+          });
+        }}
+      />
+    </Space>
+  );
+}
