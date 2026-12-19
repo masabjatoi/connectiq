@@ -4,6 +4,7 @@ from app.db.base import Base
 from app.modules.auth.models import User, UserSession
 from app.modules.connections.models import CategoryOverride, Connection, RowIssue
 from app.modules.jobs.models import ProcessingJob
+from app.modules.people.models import ContactEvent, Person
 from app.modules.rules.models import ClassificationRule, CustomCategory
 from app.modules.uploads.models import Upload, UploadContent
 
@@ -12,7 +13,9 @@ __all__ = [
     "CategoryOverride",
     "ClassificationRule",
     "Connection",
+    "ContactEvent",
     "CustomCategory",
+    "Person",
     "ProcessingJob",
     "RowIssue",
     "Upload",

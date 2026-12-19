@@ -33,6 +33,8 @@ from app.db.session import get_engine
 from app.main import app
 
 TABLES = [
+    "contact_events",
+    "people",
     "row_issues",
     "category_overrides",
     "classification_rules",

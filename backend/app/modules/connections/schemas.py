@@ -3,6 +3,8 @@ from datetime import date, datetime
 
 from pydantic import BaseModel
 
+from app.modules.people.schemas import PersonSummary
+
 
 class ConnectionOut(BaseModel):
     id: uuid.UUID
@@ -20,6 +22,8 @@ class ConnectionOut(BaseModel):
     categories_overridden: bool
     seniority: str
     company_key: str | None
+    # What the user saved about this person (Phase 5); None when nothing is saved or the row has no profile URL.
+    person: PersonSummary | None = None
 
     model_config = {"from_attributes": True}
 

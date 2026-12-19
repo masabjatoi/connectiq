@@ -78,6 +78,89 @@ export interface Connection {
   auto_categories: string[];
   categories_overridden: boolean;
   seniority: string;
+  /** What you saved about this person; null when nothing is saved or the row has no profile URL. */
+  person?: PersonSummary | null;
+}
+
+export type PersonStatus =
+  | "not_contacted"
+  | "to_contact"
+  | "contacted"
+  | "replied"
+  | "in_conversation"
+  | "not_interested"
+  | "do_not_contact";
+
+export interface PersonSummary {
+  country: string | null;
+  status: PersonStatus;
+  score: number | null;
+  tags: string[];
+  next_follow_up: string | null;
+  last_contacted_on: string | null;
+  has_notes: boolean;
+}
+
+export interface PersonInput {
+  country: string | null;
+  location: string | null;
+  status: PersonStatus;
+  score: number | null;
+  tags: string[];
+  notes: string | null;
+  next_follow_up: string | null;
+  last_contacted_on: string | null;
+}
+
+export interface ContactEvent {
+  id: string;
+  occurred_on: string;
+  channel: "linkedin" | "email" | "call" | "meeting" | "other";
+  direction: "outbound" | "inbound";
+  summary: string | null;
+  created_at: string;
+}
+
+export type ContactEventInput = Omit<ContactEvent, "id" | "created_at">;
+
+export interface Person extends PersonInput {
+  profile_key: string | null;
+  /** False: nothing saved yet (defaults shown). */
+  saved: boolean;
+  updated_at: string | null;
+  events: ContactEvent[];
+}
+
+export interface ValueCount {
+  value: string;
+  count: number;
+}
+
+export interface PeopleOptions {
+  statuses: Category[];
+  channels: Category[];
+  countries: ValueCount[];
+  tags: ValueCount[];
+}
+
+export interface PeopleSummary {
+  connections: number;
+  with_record: number;
+  by_status: CategoryCount[];
+  follow_ups_due: number;
+  tracked_not_in_file: number;
+}
+
+export interface ImportResult {
+  rows: number;
+  created: number;
+  updated: number;
+  unchanged: number;
+  skipped: number;
+  in_your_files: number;
+  problems: Record<string, number>;
+  columns: string[];
+  ignored_columns: string[];
 }
 
 export interface RowIssue {
@@ -116,10 +199,17 @@ export interface ResultFilters {
   connected_to?: string;
   has_email?: boolean;
   missing: MissingField[];
+  /** Saved details. "not_contacted" includes people with nothing saved. */
+  status: PersonStatus[];
+  country: string[];
+  tags: string[];
+  /** True: next follow-up today or earlier (open people only). */
+  follow_up_due?: boolean;
+  has_notes?: boolean;
 }
 
 export interface SortState {
-  sort?: "name" | "company" | "position" | "connected_on" | "row_number";
+  sort?: "name" | "company" | "position" | "connected_on" | "row_number" | "follow_up" | "last_contacted" | "score";
   order?: "asc" | "desc";
 }
 

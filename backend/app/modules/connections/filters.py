@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.modules.connections.rules import SENIORITY_KEYS
 from app.modules.connections.ruleset import is_category_key
+from app.modules.people.models import STATUS_KEYS
 
 MissingField = Literal["company", "position", "email", "profile_url"]
 
@@ -22,6 +23,22 @@ class ConnectionFilters(BaseModel):
     connected_to: date | None = None
     has_email: bool | None = None
     missing: list[MissingField] = Field(default_factory=list, max_length=4)
+    # What the user saved about people (Phase 5). "Not contacted" includes people with nothing saved.
+    status: list[str] = Field(default_factory=list, max_length=len(STATUS_KEYS))
+    country: list[str] = Field(default_factory=list, max_length=50)
+    tags: list[str] = Field(default_factory=list, max_length=20)
+    follow_up_due: bool | None = None  # True: next follow-up today or earlier
+    has_notes: bool | None = None
+
+    @property
+    def uses_people(self) -> bool:
+        return bool(
+            self.status
+            or self.country
+            or self.tags
+            or self.follow_up_due is not None
+            or self.has_notes is not None
+        )
 
     @field_validator("categories")
     @classmethod
@@ -37,6 +54,19 @@ class ConnectionFilters(BaseModel):
         if any(v not in SENIORITY_KEYS for v in value):
             raise ValueError("Unknown seniority level.")
         return list(dict.fromkeys(value))
+
+    @field_validator("status")
+    @classmethod
+    def _known_statuses(cls, value: list[str]) -> list[str]:
+        if any(v not in STATUS_KEYS for v in value):
+            raise ValueError("Unknown status.")
+        return list(dict.fromkeys(value))
+
+    @field_validator("country", "tags")
+    @classmethod
+    def _trimmed(cls, value: list[str]) -> list[str]:
+        cleaned = (" ".join(v.split())[:80] for v in value)
+        return list(dict.fromkeys(v for v in cleaned if v))
 
     @field_validator("q", "company", "company_is")
     @classmethod

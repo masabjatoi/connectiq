@@ -137,3 +137,35 @@ def test_0003_backfills_company_keys_and_downgrade_removes_own_categories(scratc
     # Only the own category goes; the built-in "c_level" (which also starts with "c_") stays.
     assert row.auto_categories == ["founder", "c_level"]
     assert row.categories == ["founder", "c_level"] and row.categories_overridden is False
+
+
+def test_0004_adds_people_without_touching_results_and_downgrades(scratch_url: str) -> None:
+    config = Config("alembic.ini")
+    command.upgrade(config, "0001")
+    ids = _insert_old_results(scratch_url)
+    command.upgrade(config, "0004")
+    engine = create_engine(scratch_url)
+    with engine.begin() as conn:
+        assert conn.scalar(text("SELECT count(*) FROM connections")) == 3
+        conn.execute(
+            text(
+                "INSERT INTO people (id, owner_id, profile_key, country) VALUES (:id, :owner, 'in/x', 'UK')"
+            ),
+            {"id": uuid.uuid4(), "owner": ids["user"]},
+        )
+        assert conn.scalar(text("SELECT status FROM people")) == "not_contacted"
+    with engine.begin() as conn, pytest.raises(Exception, match="ck_people_status"):
+        conn.execute(
+            text(
+                "INSERT INTO people (id, owner_id, profile_key, status) VALUES (:id, :owner, 'in/y', 'ghosted')"
+            ),
+            {"id": uuid.uuid4(), "owner": ids["user"]},
+        )
+    command.downgrade(config, "0003")
+    with engine.connect() as conn:
+        tables = {
+            r[0] for r in conn.execute(text("SELECT tablename FROM pg_tables WHERE schemaname = 'public'"))
+        }
+        assert conn.scalar(text("SELECT count(*) FROM connections")) == 3
+    engine.dispose()
+    assert "people" not in tables and "contact_events" not in tables

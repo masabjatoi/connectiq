@@ -9,8 +9,14 @@ import type {
   Changes,
   Company,
   Connection,
+  ContactEventInput,
+  ImportResult,
   Job,
   Page,
+  PeopleOptions,
+  PeopleSummary,
+  Person,
+  PersonInput,
   Preview,
   ResearchReply,
   ResultFilters,
@@ -132,6 +138,21 @@ export const api = {
   },
   stats: (jobId: string) => request<Stats>("GET", `/jobs/${jobId}/stats`),
   seniorityLevels: () => request<Category[]>("GET", "/meta/seniority"),
+  peopleOptions: () => request<PeopleOptions>("GET", "/people/options"),
+  peopleSummary: (jobId: string) => request<PeopleSummary>("GET", `/jobs/${jobId}/people/summary`),
+  person: (jobId: string, connectionId: string) => request<Person>("GET", `/jobs/${jobId}/connections/${connectionId}/person`),
+  savePerson: (jobId: string, connectionId: string, body: PersonInput) =>
+    request<Person>("PUT", `/jobs/${jobId}/connections/${connectionId}/person`, { json: body }),
+  forgetPerson: (jobId: string, connectionId: string) =>
+    request<void>("DELETE", `/jobs/${jobId}/connections/${connectionId}/person`),
+  addContact: (jobId: string, connectionId: string, body: ContactEventInput) =>
+    request<Person>("POST", `/jobs/${jobId}/connections/${connectionId}/person/events`, { json: body }),
+  deleteContact: (eventId: string) => request<void>("DELETE", `/people/events/${eventId}`),
+  importPeople: (file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return request<ImportResult>("POST", "/people/import", { form });
+  },
   exportUrl: (id: string, filters: ResultFilters, sort: SortState) => `${BASE}/jobs/${id}/export.csv?${resultParams(filters, sort).toString()}`,
 };
 

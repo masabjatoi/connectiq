@@ -24,6 +24,7 @@ from app.modules.jobs.models import ProcessingJob
 from app.modules.jobs.pipeline import is_stale
 from app.modules.jobs.repository import JobRepository
 from app.modules.jobs.schemas import JobOut, ProcessRequest
+from app.modules.people import service as people
 from app.modules.rules import service as rules_service
 from app.modules.uploads.repository import UploadRepository
 
@@ -53,6 +54,11 @@ def result_filters(
     connected_to: date | None = Query(None),
     has_email: bool | None = Query(None),
     missing: list[Literal["company", "position", "email", "profile_url"]] = Query([], max_length=4),
+    status: list[str] = Query([], max_length=10),
+    country: list[str] = Query([], max_length=50),
+    tags: list[str] = Query([], max_length=20),
+    follow_up_due: bool | None = Query(None),
+    has_notes: bool | None = Query(None),
 ) -> ConnectionFilters:
     try:
         return ConnectionFilters(
@@ -65,6 +71,11 @@ def result_filters(
             connected_to=connected_to,
             has_email=has_email,
             missing=missing,
+            status=status,
+            country=country,
+            tags=tags,
+            follow_up_due=follow_up_due,
+            has_notes=has_notes,
         )
     except ValidationError as exc:
         first = exc.errors()[0]
@@ -125,7 +136,7 @@ def list_connections(
     job = completed_job(db, user, job_id)
     rows, total = ConnectionRepository(db, user.id).page(job.id, filters, params, sort)
     return Page[ConnectionOut](
-        items=[ConnectionOut.model_validate(r) for r in rows],
+        items=people.with_people(db, user.id, rows),
         total=total,
         page=params.page,
         page_size=params.page_size,
@@ -160,7 +171,8 @@ def export_csv(
     connections = list(
         ConnectionRepository(db, user.id).stream(job.id, filters, sort, get_settings().export_max_rows)
     )
-    lines = list(export.rows(connections, rules_service.category_labels(db, user.id)))
+    saved = people.records(db, user.id, (c.profile_key for c in connections))
+    lines = list(export.rows(connections, rules_service.category_labels(db, user.id), saved))
     filename = f"connectiq-results-{job.id.hex[:8]}.csv"
     return StreamingResponse(
         iter(lines),

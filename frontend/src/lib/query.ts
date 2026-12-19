@@ -1,6 +1,6 @@
-import type { JobStatus, MissingField, ResultFilters, SortState } from "../api/types";
+import type { JobStatus, MissingField, PersonStatus, ResultFilters, SortState } from "../api/types";
 
-export const EMPTY_FILTERS: ResultFilters = { categories: [], seniority: [], missing: [] };
+export const EMPTY_FILTERS: ResultFilters = { categories: [], seniority: [], missing: [], status: [], country: [], tags: [] };
 
 /** Query parameters for the results list and the CSV export. Empty values are left out. */
 export function resultParams(f: ResultFilters, sort: SortState = {}, extra: Record<string, string | number | undefined> = {}): URLSearchParams {
@@ -14,6 +14,11 @@ export function resultParams(f: ResultFilters, sort: SortState = {}, extra: Reco
   if (f.connected_to) params.set("connected_to", f.connected_to);
   if (f.has_email !== undefined) params.set("has_email", String(f.has_email));
   for (const m of f.missing) params.append("missing", m);
+  for (const s of f.status ?? []) params.append("status", s);
+  for (const c of f.country ?? []) params.append("country", c);
+  for (const t of f.tags ?? []) params.append("tags", t);
+  if (f.follow_up_due !== undefined) params.set("follow_up_due", String(f.follow_up_due));
+  if (f.has_notes !== undefined) params.set("has_notes", String(f.has_notes));
   if (sort.sort) {
     params.set("sort", sort.sort);
     params.set("order", sort.order ?? "asc");
@@ -36,7 +41,17 @@ export function filtersFromJob(saved: Partial<ResultFilters> | undefined): Resul
     connected_to: saved?.connected_to,
     has_email: saved?.has_email,
     missing: Array.isArray(saved?.missing) ? ([...saved.missing] as MissingField[]) : [],
+    status: Array.isArray(saved?.status) ? ([...saved.status] as PersonStatus[]) : [],
+    country: Array.isArray(saved?.country) ? [...saved.country] : [],
+    tags: Array.isArray(saved?.tags) ? [...saved.tags] : [],
+    follow_up_due: saved?.follow_up_due,
+    has_notes: saved?.has_notes,
   };
+}
+
+/** True when any saved-details filter is set. */
+export function usesPeople(f: ResultFilters): boolean {
+  return Boolean(f.status?.length || f.country?.length || f.tags?.length || f.follow_up_due !== undefined || f.has_notes !== undefined);
 }
 
 export function isActive(status: JobStatus | null | undefined): boolean {

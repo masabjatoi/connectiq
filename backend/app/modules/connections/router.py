@@ -26,6 +26,7 @@ from app.modules.connections.schemas import (
     UnmatchedTitlesOut,
 )
 from app.modules.jobs.router import completed_job
+from app.modules.people import service as people
 from app.modules.rules import service as rules_service
 from app.modules.uploads.models import Upload
 
@@ -58,7 +59,7 @@ def fix_categories(
     order = {k: i for i, (k, _, _) in enumerate(rules_service.user_categories(db, user.id))}
     body.categories.sort(key=order.__getitem__)
     overrides.set_categories(db, user.id, connection, body)
-    return ConnectionOut.model_validate(connection)
+    return people.with_people(db, user.id, [connection])[0]
 
 
 @router.delete("/connections/{connection_id}/categories", response_model=ConnectionOut)
@@ -72,7 +73,7 @@ def reset_categories(
     job = completed_job(db, user, job_id)
     connection = _connection(db, user, job.id, connection_id)
     overrides.reset_categories(db, user.id, connection)
-    return ConnectionOut.model_validate(connection)
+    return people.with_people(db, user.id, [connection])[0]
 
 
 @router.get("/unmatched-titles", response_model=UnmatchedTitlesOut)
@@ -135,7 +136,7 @@ def change_list(
         return Page[ConnectionOut](items=[], total=0, page=params.page, page_size=params.page_size)
     rows, total = insights.change_page(db, user.id, job.id, base.id, kind, params)
     return Page[ConnectionOut](
-        items=[ConnectionOut.model_validate(r) for r in rows],
+        items=people.with_people(db, user.id, rows),
         total=total,
         page=params.page,
         page_size=params.page_size,

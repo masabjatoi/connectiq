@@ -4,6 +4,8 @@ Upload a connections CSV (for example your LinkedIn export), process it, and see
 founders, HR and recruitment people, engineers and more, with name, profile URL, position, company,
 seniority and connection date. Filter, search, sort, page through and export the results as CSV, fix categories
 the rules got wrong, see your network by company and in charts, and compare a new export with an older one.
+Keep your own notes, outreach status, country, tags, follow-up dates and contact history per person; they carry
+over to every newer export you upload.
 
 One workflow: **Upload CSV → Validate → Process → Filter → Display results.**
 No AI, no chat, no scraping. The complete plan and design are in [PLAN.md](PLAN.md).
@@ -51,6 +53,15 @@ file you upload is `Connections.csv` inside it. The note lines LinkedIn puts abo
      seniority), a sortable, paged table, the list of skipped rows with reasons, and **Export CSV** for exactly
      what is shown. The pencil next to a person's categories fixes them; the fix is kept for that person in
      every upload, including newer exports you upload later (fixed categories show in blue; "Undo my fix" reverts).
+     **Outreach**: the note icon next to a person's status opens their details: status (Not contacted, To contact,
+     Contacted, Replied, In conversation, Not interested, Do not contact), score, country, city, tags, next
+     follow-up, notes, and a contact history ("Log contact" also updates "Last contacted" and moves an early status
+     forward). The Outreach bar counts people per status (click to filter), shows how many follow-ups are due, and
+     filters by country, tag and notes; the table can be sorted by follow-up and score. **Import details** reads a
+     CSV with a Profile URL column plus any of Country, Location, Status, Score, Tags, Notes, Next Follow-up and
+     Last Contacted, and only adds: empty cells never clear anything, notes and tags are added to yours, and a
+     "Not contacted" never undoes a status you saved. Export CSV includes these columns, so you can edit an export
+     in a spreadsheet and import it back.
    - **Overview**: charts of connections by category, by seniority and per month. Click a bar to see those
      people; "Show as tables" gives the same numbers as tables.
    - **Companies**: your connections grouped by company, with what they do and how senior they are. Narrow it
@@ -68,6 +79,12 @@ file you upload is `Connections.csv` inside it. The note lines LinkedIn puts abo
      searches the web for that person and their company.
 
 "Open a previous file" reopens earlier results. Uploading the same file again returns the existing results.
+
+**A newer LinkedIn export is an update, not a replacement.** Upload it like any file. Everything you saved about a
+person (notes, status, country, tags, follow-up, contact history, category fixes) is keyed by their profile URL, so
+it shows for everyone the new file still contains. People who are no longer in it keep their details too (the
+Outreach bar says how many), and deleting an old upload never deletes them. The Changes tab shows who is new and who
+is gone.
 
 ### What gets skipped or flagged
 
@@ -184,6 +201,7 @@ backend/    FastAPI app, Celery worker, Alembic migrations, tests
   app/modules/connections  cleaning, built-in rules (rules.py), the rule engine (ruleset.py), filters,
                            results, export, person fixes (overrides.py), companies/changes/charts (insights.py)
   app/modules/rules        the user's own rules and categories, re-classification task
+  app/modules/people       saved details per person, contact history, the details import (importer.py)
   app/modules/assist       the optional chat: model client (provider.py), read-only tools (tools.py),
                            web search (search.py), the tool loop and research (service.py), check command
 frontend/   React + TypeScript + Ant Design, served by nginx (which also proxies /api)
@@ -196,7 +214,8 @@ PLAN.md     the single, current project plan
 
 - Your CSV is stored only until processing completes, then deleted; the processed rows stay in your
   local database until you delete the upload (or the whole volume).
-- Each account sees only its own uploads and results.
+- Each account sees only its own uploads, results and saved details.
+- Saved details (notes, status, contact history) are never sent to the assistant: its tools don't return them.
 - Logs never contain names, emails or file contents, and never the text of chat questions or answers.
 - The assistant is off unless you turn it on. When on, it sends the data described under "The assistant", never
   emails, and keeps no chat history on the server (the conversation lives in your browser tab).
@@ -204,7 +223,11 @@ PLAN.md     the single, current project plan
 
 ## Verification status
 
-Verified in the build environment: 289 backend tests (unit and integration, real PostgreSQL and Redis), lint and
+Phase 5 (saved details, contact history, the import) was verified on 19 December 2026: 308 backend tests, 19 frontend
+tests, lint, strict type checks and the build, and a browser run of the whole flow with synthetic files (save details,
+log a contact, import, filter, then a newer export that carries everything over). See PLAN.md, section 16.
+
+Verified earlier in the build environment: 289 backend tests (unit and integration, real PostgreSQL and Redis), lint and
 strict type checks on Python 3.12 and 3.13; 18 frontend unit tests and the strict build; the real LinkedIn export
 processed end to end in a browser through the API, a Celery worker, Redis, PostgreSQL and this repository's nginx
 configuration, including every Phase 2, 3 and 4 feature (details in [PLAN.md](PLAN.md), section 12).

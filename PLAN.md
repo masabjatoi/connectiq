@@ -3,7 +3,8 @@
 This is the only project plan. Anything else that describes ConnectIQ (the earlier
 ARCHITECTURE.md / ARCHITECTURE.pdf, the Notion task plan, the online review doc) is superseded by this file.
 
-Status: **v1 implemented, 3 December 2026** (section 12 says exactly what is verified and what is not).
+Status: **v1 implemented, 3 December 2026; Phase 5 (saved details per person) added 19 December 2026**
+(section 12 says exactly what is verified and what is not).
 
 ## 1. Purpose
 
@@ -22,7 +23,8 @@ The filtered table can be downloaded as CSV.
 - Natural-language search, LLM chat, AI agents, prompt-based querying: **not part of ConnectIQ**.
   The repository never contained NL/LLM code; earlier planning documents that discussed it were removed.
 - Dashboards, charts, enrichment providers, scraping, cloud sync, multiple workflows.
-- ZIP uploads (CSV only), editing contacts, re-import diffing. Possible later, not planned now.
+- ZIP uploads (CSV only), editing the export's own columns (name, company, position). Possible later, not planned now.
+  (Notes, status and other details per person are Phase 5, section 16; re-import diffing is the Changes tab.)
 
 ## 3. Evidence for the CSV schema
 
@@ -111,6 +113,8 @@ finishes, then deletes it), staff/partner roles, SSO, refresh-token rotation, Ce
 | `category_overrides` | id, owner_id, profile_key, categories (text[]) | A user's category fix for one person; unique `(owner_id, profile_key)` |
 | `classification_rules` | id, owner_id, kind, match, phrase, phrase_key, add_categories, remove_categories, level | The user's own rules; unique `(owner_id, kind, match, phrase_key)` |
 | `custom_categories` | id, owner_id, key (`c_` + 10 hex), label, label_key | The user's own categories; unique key and name per user |
+| `people` | id, owner_id, profile_key, country, location, status, score, tags (text[]), notes, next_follow_up, last_contacted_on | What the user saved about a person (Phase 5); unique `(owner_id, profile_key)`, not tied to any file |
+| `contact_events` | id, owner_id, profile_key, occurred_on, channel, direction, summary | The person's contact history (Phase 5) |
 
 `users.rules_revision` counts changes to a user's rules and categories; `processing_jobs.rules_version` records
 `<built-in version>/<revision>` for the results; `connections.company_key` is the company name for grouping.
@@ -200,11 +204,18 @@ in the rule preview.
 | `GET /jobs/{id}/changes`, `GET /jobs/{id}/changes/{added,removed}` | Compare with the previous upload (or `?against=<job>`) |
 | `GET /jobs/{id}/companies` | Connections grouped by company, per-category and per-level counts |
 | `GET /jobs/{id}/stats` | Connections per month and per seniority level, for the charts |
+| `GET/PUT/DELETE /jobs/{id}/connections/{cid}/person` | A person's saved details (PUT replaces them; DELETE forgets them and their history) |
+| `POST /jobs/{id}/connections/{cid}/person/events`, `DELETE /people/events/{eid}` | Log or delete a contact |
+| `GET /jobs/{id}/people/summary` | People per status, follow-ups due, saved people not in this file |
+| `GET /people/options` | Statuses, channels, and the countries and tags the user has saved |
+| `POST /people/import` | Add to saved details from a CSV with a Profile URL column (never clears anything) |
 | `GET /healthz`, `GET /readyz` | Liveness and readiness (not under `/api`) |
 
 Filters: `categories` (any of), `seniority` (any of), `q` (name, company or position contains), `company` (contains),
-`company_is` (the same company: case, punctuation and legal suffix ignored), `connected_from` / `connected_to`, `has_email`, `missing` (`company`, `position`).
-Sort keys: `name`, `company`, `position`, `connected_on`, `row_number`; order `asc`/`desc`.
+`company_is` (the same company: case, punctuation and legal suffix ignored), `connected_from` / `connected_to`, `has_email`, `missing` (`company`, `position`),
+and on saved details (Phase 5): `status` (any of; `not_contacted` includes people with nothing saved), `country` (any of, case-insensitive),
+`tags` (any of), `follow_up_due`, `has_notes`.
+Sort keys: `name`, `company`, `position`, `connected_on`, `row_number`, `follow_up`, `last_contacted`, `score`; order `asc`/`desc`.
 
 ## 9. Frontend
 
@@ -267,6 +278,17 @@ A "Recent files" selector reopens earlier results. Sign-in / create-account scre
 | 7 Phase 2 | Seniority, category fixes, unrecognised titles, changes, companies, charts, CI (section 13) | Done, see below |
 | 8 Phase 3 | Own rules and categories, automatic re-classification, preview, company names (section 14) | Done, see below |
 | 9 Phase 4 | Chat over the results with read-only tools, Research on a person (section 15) | Done except a live Groq/Tavily call, see below |
+| 10 Phase 5 | Saved details per person, contact history, details import, carried over to newer exports (section 16) | Done, see below |
+
+Verified (19 December 2026, Phase 5): 308 backend tests against real PostgreSQL 16 and Redis 7 (19 new: saving, validation,
+contact history, filters and sorting, export, summary, carry-over to a newer export, deleting an old upload, the import,
+ownership, migration 0004 up and down); the importer also read the owner's own research files correctly (6,112 and 20 rows); `ruff` and `mypy --strict` clean; 19 frontend tests and the strict production build.
+End to end in headless Chrome with synthetic files, through the API, a Celery worker, Redis and PostgreSQL: sign up, process a
+file, save a person's status, score, country, tags and notes, log a contact (status moved to Contacted), import a details CSV
+(one person not yet in any file), filter by follow-ups due and by status, then process a newer export: saved details and the
+contact history showed for the people it still contains, the imported person appeared with his saved status, and the bar
+reported the person no longer in the file. Not verified: Docker images and the real LinkedIn export with Phase 5 (run them
+on the owner's machine).
 
 Verified (3 December 2026):
 
@@ -423,6 +445,28 @@ on the server. Logs record tool names and counts, never message text.
 | 4.4 | A Chat tab: messages, the lookups behind each answer, person cards with Research, an explanation when the assistant is off |
 | 4.5 | `docker compose exec api python -m app.modules.assist.check` confirms the configured model can call a tool, and that research works when a Tavily key is set |
 
-## 16. Next candidates (not scheduled)
+## 16. Phase 5: what you know about each person, kept across exports
 
-ZIP upload of the LinkedIn archive; notes and contact status per person.
+Requested on 18 December 2026: keep per-person details (country and other outreach information) in ConnectIQ, and import a
+newer LinkedIn export as an update, not a replacement, keeping enrichment, notes, scores, contact history and outreach status.
+Built and verified on 19 December 2026 (section 12).
+
+**Identity.** Everything is keyed by the owner and the normalized profile URL (`profile_key`), the key that already matches people
+across uploads (category fixes, Changes). Records live in `people` and `contact_events`, not on a file's rows, so a newer export
+shows them for everyone it still contains, people who left keep theirs, and deleting an upload deletes none of them. A row without a
+profile URL can't have saved details (422 `people.no_profile_url`). Nothing here is sent to the assistant.
+
+| # | Feature | Design |
+| --- | --- | --- |
+| 5.1 | Saved details | Status (Not contacted, To contact, Contacted, Replied, In conversation, Not interested, Do not contact), score 0 to 100, country, city or region, up to 10 tags, notes (5,000 characters), next follow-up, last contacted. `PUT` replaces the record; `DELETE` forgets it and its history. |
+| 5.2 | Contact history | Date, channel (LinkedIn, email, call, meeting, other), direction (I contacted, they replied), optional summary; at most 500 per person. Logging one moves "last contacted" forward and moves Not contacted or To contact to Contacted (a reply: to Replied, also from Contacted); any other status is the user's choice and is kept. Deleting the latest contact recalculates the date from the rest. |
+| 5.3 | On the results | Each row carries a summary (status, country, score, tags, follow-up, last contacted, whether there are notes; not the notes). Filters `status`, `country`, `tags`, `follow_up_due` (today or earlier, excluding Not interested and Do not contact), `has_notes`; sort by `follow_up`, `last_contacted`, `score`. The person table is joined only when one of these is used. |
+| 5.4 | Outreach summary | `GET /jobs/{id}/people/summary`: people per status in this file (nothing saved counts as Not contacted), with a saved record, follow-ups due, and saved people not in this file. |
+| 5.5 | Export | Eight more columns (Country, Location, Status, Score, Tags, Next Follow-up, Last Contacted, Notes), formula-safe, named so the import reads them back. |
+| 5.6 | Import as an update | `POST /people/import`: a CSV with a profile URL column (also `in/<slug>` keys) and any of the columns above under common names (Verified Location, Outreach Status, Priority Score, Follow-up On, Sent At...). Only adds: an empty or placeholder cell (n/a, unknown, not shown) never clears anything; notes are appended unless already there; tags are added; last contacted only moves forward; a "Not contacted" status never undoes a saved one; status words like Sent, Waiting, Active conversation or DNC map to the statuses, anything else is reported and left alone. People not in any file yet are saved and show up when a later export contains them; a row with nothing to save but the URL makes no record. Re-importing the same file changes nothing. The answer counts rows, added, updated, unchanged, skipped and problems by code; messages never quote cell values. |
+| 5.7 | Screens | Connections tab: a Status column with a details button, Country, Follow-up (due ones highlighted), Score and Tags columns; an Outreach bar (status counts that filter, follow-ups due, country, tag and notes filters, Import details). A details drawer edits the record and the contact history. |
+
+## 17. Next candidates (not scheduled)
+
+ZIP upload of the LinkedIn archive (Connections.csv and messages.csv together: contact history from real messages);
+reminders for due follow-ups; country from a source the user chooses.

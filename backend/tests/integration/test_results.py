@@ -125,8 +125,12 @@ def test_seniority_filter_column_and_export(user_client: TestClient, sent: list[
     assert bad.status_code == 422
     assert bad.json()["error"]["code"] == "request.invalid_filters"
     csv_text = user_client.get(f"/api/v1/jobs/{job}/export.csv", params={"seniority": ["executive"]}).text
-    assert csv_text.splitlines()[0].endswith(",Seniority")
-    assert csv_text.splitlines()[1].endswith("VP / C-level / Founder")
+    header, first = (line.split(",") for line in csv_text.splitlines()[:2])
+    assert first[header.index("Seniority")] == "VP / C-level / Founder"
+    assert header[-8:] == [
+        "Country", "Location", "Status", "Score", "Tags", "Next Follow-up", "Last Contacted", "Notes"
+    ]  # fmt: skip
+    assert first[header.index("Status")] == "Not contacted"
 
 
 def test_company_is_matches_exactly(user_client: TestClient, sent: list[Any]) -> None:
