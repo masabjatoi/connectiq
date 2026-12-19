@@ -102,12 +102,12 @@ def test_a_newer_export_reuses_contacts_and_records_what_changed(
     user_client: TestClient, sent: list[Any]
 ) -> None:
     completed_job(user_client)
-    before = _by_name(user_client)
+    before = _contacts(user_client)  # a list: SAMPLE_ROWS has two people called Ada Lovelace
     completed_job(user_client, NEWER)
     after = _contacts(user_client)
     assert len(after) == 7  # one new person; nobody duplicated
     ada = next(c for c in after if c["profile_url"].endswith("/ada-lovelace"))
-    assert ada["id"] == next(c["id"] for c in before.values() if c["profile_url"].endswith("/ada-lovelace"))
+    assert ada["id"] == next(c["id"] for c in before if c["profile_url"].endswith("/ada-lovelace"))
     assert ada["position"] == "Chief Executive Officer" and ada["in_latest_import"] is True
     assert ada["field_status"]["position"] == "unverified"  # imported is not verified
     assert ada["field_status"]["country"] == "unknown"

@@ -108,8 +108,13 @@ jobs:
           docker compose ps -a
           migrate_exit=$(docker inspect -f '{{.State.ExitCode}}' "$(docker compose ps -aq migrate)")
           test "$migrate_exit" = "0"
+          # Health checks run on an interval, so a service that just started reports "starting" for a while.
           for service in db redis api worker web; do
-            status=$(docker inspect -f '{{.State.Health.Status}}' "$(docker compose ps -q "$service")")
+            for i in $(seq 1 60); do
+              status=$(docker inspect -f '{{.State.Health.Status}}' "$(docker compose ps -q "$service")")
+              [ "$status" = "healthy" ] && break
+              sleep 2
+            done
             echo "$service: $status"
             test "$status" = "healthy"
           done
