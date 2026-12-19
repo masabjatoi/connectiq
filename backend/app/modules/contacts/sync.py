@@ -236,6 +236,10 @@ def after_import(db: Session, owner_id: uuid.UUID, job_id: uuid.UUID) -> ImportB
         existing=batch.contacts_existing,
         unlinked=batch.rows_unlinked,
     )
+    # People from an imported LinkedIn archive who weren't contacts yet may be now (Phase 7).
+    from app.modules.archive import service as archive  # imported here: archive depends on contacts
+
+    archive.rematch(db, owner_id)
     return batch
 
 

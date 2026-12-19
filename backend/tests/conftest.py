@@ -33,6 +33,13 @@ from app.db.session import get_engine
 from app.main import app
 
 TABLES = [
+    "match_reviews",
+    "messages",
+    "invitations",
+    "conversation_participants",
+    "conversations",
+    "archive_files",
+    "archive_imports",
     "audit_logs",
     "contact_facts",
     "evidence",

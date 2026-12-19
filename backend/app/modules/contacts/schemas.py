@@ -27,6 +27,10 @@ class ContactRow(BaseModel):
     seniority: str
     field_status: dict[str, str]
     in_latest_import: bool
+    # From imported LinkedIn messages (Phase 7).
+    messages_sent: int = 0
+    messages_received: int = 0
+    last_message_at: datetime | None = None
 
 
 class CandidateOut(BaseModel):

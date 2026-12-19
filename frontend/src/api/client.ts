@@ -2,6 +2,7 @@
 // on every call, and errors turned into ApiError with the server's code and plain message.
 
 import type {
+  ArchiveImport,
   AssistStatus,
   Category,
   ChatReply,
@@ -12,6 +13,7 @@ import type {
   CompanyRow,
   Connection,
   ContactDetail,
+  ContactHistory,
   ContactQuery,
   ContactRow,
   Dashboard,
@@ -21,6 +23,7 @@ import type {
   ContactEventInput,
   ImportResult,
   Job,
+  MatchReview,
   Page,
   PeopleOptions,
   PeopleSummary,
@@ -177,6 +180,21 @@ export const api = {
   },
   company: (id: string) => request<CompanyDetail>("GET", `/companies/${id}`),
   importBatches: () => request<ImportBatch[]>("GET", "/import-batches"),
+  // Phase 7: LinkedIn archive.
+  archiveImports: () => request<ArchiveImport[]>("GET", "/archive-imports"),
+  uploadArchive: (file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return request<ArchiveImport>("POST", "/archive-imports", { form });
+  },
+  applyArchive: (id: string, importConnections: boolean) =>
+    request<ArchiveImport>("POST", `/archive-imports/${id}/apply`, { json: { import_connections: importConnections } }),
+  discardArchive: (id: string) => request<void>("DELETE", `/archive-imports/${id}`),
+  matchReviews: (status: MatchReview["status"], page: number) =>
+    request<Page<MatchReview>>("GET", "/match-reviews", { params: new URLSearchParams({ status, page: String(page), page_size: "25" }) }),
+  resolveReview: (id: string, action: "link" | "create" | "dismiss", contactId?: string) =>
+    request<MatchReview>("POST", `/match-reviews/${id}/resolve`, { json: { action, contact_id: contactId ?? null } }),
+  contactHistory: (id: string) => request<ContactHistory>("GET", `/contacts/${id}/history`),
   exportUrl: (id: string, filters: ResultFilters, sort: SortState) => `${BASE}/jobs/${id}/export.csv?${resultParams(filters, sort).toString()}`,
 };
 

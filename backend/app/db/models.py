@@ -1,6 +1,15 @@
 """Import every model so Alembic and the tests see the whole schema."""
 
 from app.db.base import Base
+from app.modules.archive.models import (
+    ArchiveFile,
+    ArchiveImport,
+    Conversation,
+    ConversationParticipant,
+    Invitation,
+    MatchReview,
+    Message,
+)
 from app.modules.audit.models import AuditLog
 from app.modules.auth.models import User, UserSession
 from app.modules.connections.models import CategoryOverride, Connection, RowIssue
@@ -11,6 +20,8 @@ from app.modules.rules.models import ClassificationRule, CustomCategory
 from app.modules.uploads.models import Upload, UploadContent
 
 __all__ = [
+    "ArchiveFile",
+    "ArchiveImport",
     "AuditLog",
     "Base",
     "CategoryOverride",
@@ -20,9 +31,14 @@ __all__ = [
     "Contact",
     "ContactEvent",
     "ContactFact",
+    "Conversation",
+    "ConversationParticipant",
     "CustomCategory",
     "Evidence",
     "ImportBatch",
+    "Invitation",
+    "MatchReview",
+    "Message",
     "Person",
     "ProcessingJob",
     "RowIssue",

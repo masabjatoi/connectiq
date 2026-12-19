@@ -489,7 +489,35 @@ meaningful professional relationships.
 Not changed yet: category fixes are still keyed by `profile_key` (not `contact_id`); `people.country` and `people.location` are still
 written alongside the facts during the transition; the per-upload `/jobs/{id}/...` endpoints stay for the Settings workspace.
 
-## 18. Next candidates (not scheduled)
+## 18. Phase 7: LinkedIn archive import, matching by profile URL, review queue
 
-ZIP upload of the LinkedIn archive (Connections.csv and messages.csv together: contact history from real messages);
-reminders for due follow-ups; country from a source the user chooses.
+Built and verified on 19 December 2026 on `feature/archive-import` (branched from `feature/career-crm` once Phase 6
+passed CI). No LLM calls.
+
+| # | Feature | Design |
+| --- | --- | --- |
+| 7.1 | Safe reading | `archive/reader.py`: the ZIP is read in memory, never extracted; member names are only compared. Encrypted members, more than 2,000 files, any member over 50 MB or 120 MB in all are refused, whatever the ZIP headers claim. Only `Connections.csv`, `messages.csv`, `Invitations.csv` are read; `Saved_Items.csv`, `Jobs/Job Applications.csv`, `Jobs/Saved Jobs.csv`, `Company Follows.csv` are counted for later phases. Upload limit 60 MB (`MAX_ARCHIVE_MB`, also in nginx and the body-size middleware). |
+| 7.2 | Preview, then apply | `POST /archive-imports` stores a preview (counts only) and the three files, nothing else. `POST /archive-imports/{id}/apply` imports; `DELETE` discards a preview. The raw files are deleted once applied or discarded. The same archive uploaded twice is one import. An archive whose owner can't be told is refused (sent vs. received would be guesses). |
+| 7.3 | Owner and direction | The owner is the profile in at least 90% of conversations (else the inviter of every outgoing invitation). A message is outbound when its sender is the owner's URL, or has no URL but the owner's name. |
+| 7.4 | Matching | A participant is linked to a contact only by exact normalized profile URL. Everyone else goes to `match_reviews`: "not a connection" (URL, no contact) or "no profile URL". A contact with exactly the same name is offered as a suggestion, never linked automatically. |
+| 7.5 | Review queue | Link to a contact (a URL-keyed person is linked in every conversation), add as a contact (only with a profile URL; `origin = archive`), or dismiss. A newer connections import re-matches waiting people and invitations by URL and closes their reviews (`resolved_by = auto`). |
+| 7.6 | Idempotency | Conversations are unique per (owner, LinkedIn conversation id); messages and invitations per (owner, fingerprint of their source row). Re-applying or importing a newer archive adds only what is new. |
+| 7.7 | Relationship summary | `contacts.messages_sent`, `messages_received` (only messages the person sent), `first_message_at`, `last_message_at`, `last_reply_at`, refreshed by SQL after every apply, link and re-match. |
+| 7.8 | Connections.csv | Same file as an earlier upload (sha256): recognized, not imported again. Otherwise previewed (new / known people, changed positions, companies, emails) and imported through the normal job, unless you untick it. |
+| 7.9 | API | `/archive-imports` (POST, GET list, GET one, POST apply, DELETE), `GET /match-reviews?status=`, `POST /match-reviews/{id}/resolve`, `GET /contacts/{id}/history`; contacts list gains `has_messages`, `replied`, sort `last_message` and `messages`; the dashboard gains a `messages` block. |
+| 7.10 | Migration 0006 | New tables `archive_imports`, `archive_files`, `conversations`, `conversation_participants`, `messages`, `invitations`, `match_reviews`; `import_batches.archive_import_id`; the contact summary columns. Changes no existing row; fully reversible (tested). |
+| 7.11 | Screens | Settings > LinkedIn archive (upload, preview, apply / discard, past imports), Settings > Review matches, a "LinkedIn messages" card on the contact page, a messages filter and "Last message" column on Connections, and a messages card on the dashboard. |
+
+**The real archive (1 December 2026), checked on a throwaway copy of the database, not applied to the live account:**
+1,466 messages in 501 conversations (947 sent, 519 received), 2,894 invitations; 417 people linked by exact profile URL
+(one more than the first inspection, which didn't decode a percent-encoded URL), 90 to review (16 not connections, 74
+with no profile URL, 1 with a same-name suggestion), 2,230 invitations linked; Connections.csv recognized as already
+imported. Applying again and re-uploading changed nothing.
+
+Not done yet: applying runs inside the request (about 1.5k messages and 2.9k invitations take a few seconds; a much
+larger archive would need the worker); attachments are only flagged, not stored; the four later-phase files are counted,
+not imported; category fixes are still keyed by `profile_key`.
+
+## 19. Next candidates (not scheduled)
+
+Reminders for due follow-ups; country from a source the user chooses; Phase 8 (enrichment and objective scoring).

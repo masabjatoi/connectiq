@@ -7,6 +7,7 @@ from pydantic import BaseModel
 from sqlalchemy import distinct, func, select, text
 from sqlalchemy.orm import Session
 
+from app.modules.archive.models import Conversation, Invitation, MatchReview, Message
 from app.modules.contacts.models import FIELD_STATES, FIELDS, Company, Contact, ContactFact, ImportBatch
 from app.modules.contacts.service import latest_batch_id
 from app.modules.people.models import ContactEvent, Person
@@ -47,10 +48,24 @@ class Outreach(BaseModel):
     follow_ups_due: int
 
 
+class Messages(BaseModel):
+    """From the imported LinkedIn archive (Phase 7)."""
+
+    messages_sent: int
+    messages_received: int
+    conversations: int
+    people_messaged: int  # contacts in at least one conversation
+    people_who_replied: int  # contacts who sent at least one message
+    invitations_sent: int
+    invitations_received: int
+    to_review: int  # people in conversations not yet linked to a contact
+
+
 class DashboardOut(BaseModel):
     network: Network
     field_states: dict[str, dict[str, int]]  # field -> state -> contacts
     outreach: Outreach
+    messages: Messages
     latest_import: LatestImport | None
     imports: int
 
@@ -126,11 +141,27 @@ def dashboard(db: Session, owner_id: uuid.UUID, today: date) -> DashboardOut:
         ),
     )
 
+    msgs = Message.owner_id == owner_id
+    inv = Invitation.owner_id == owner_id
+    messages = Messages(
+        messages_sent=_count(db, select(func.count()).where(msgs, Message.direction == "outbound")),
+        messages_received=_count(db, select(func.count()).where(msgs, Message.direction == "inbound")),
+        conversations=_count(db, select(func.count()).where(Conversation.owner_id == owner_id)),
+        people_messaged=_count(db, select(func.count()).where(mine, Contact.last_message_at.is_not(None))),
+        people_who_replied=_count(db, select(func.count()).where(mine, Contact.messages_received > 0)),
+        invitations_sent=_count(db, select(func.count()).where(inv, Invitation.direction == "outgoing")),
+        invitations_received=_count(db, select(func.count()).where(inv, Invitation.direction == "incoming")),
+        to_review=_count(
+            db, select(func.count()).where(MatchReview.owner_id == owner_id, MatchReview.status == "open")
+        ),
+    )
+
     batch = db.get(ImportBatch, latest) if latest else None
     return DashboardOut(
         network=network,
         field_states=states,
         outreach=outreach,
+        messages=messages,
         latest_import=(
             LatestImport(
                 id=batch.id,

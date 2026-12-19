@@ -37,6 +37,8 @@ CONTACT_SORTS: dict[str, Any] = {
     "country": func.lower(Contact.country),
     "connected_on": Contact.connected_on,
     "updated": Contact.updated_at,
+    "last_message": Contact.last_message_at,
+    "messages": Contact.messages_sent + Contact.messages_received,
 }
 COMPANY_SORTS = ("name", "contacts")
 
@@ -53,6 +55,8 @@ class ContactFilters:
     field: str | None = None  # with state: contacts whose field is in that state
     state: str | None = None
     in_latest_import: bool | None = None
+    has_messages: bool | None = None  # any imported conversation with them
+    replied: bool | None = None  # they sent at least one message
 
 
 def latest_batch_id(db: Session, owner_id: uuid.UUID) -> uuid.UUID | None:
@@ -98,6 +102,12 @@ def _contacts_query(db: Session, owner_id: uuid.UUID, f: ContactFilters) -> Sele
         latest = latest_batch_id(db, owner_id)
         seen = Contact.last_seen_batch_id == latest if latest else Contact.id.is_(None)
         stmt = stmt.where(seen if f.in_latest_import else or_(~seen, Contact.last_seen_batch_id.is_(None)))
+    if f.has_messages is not None:
+        stmt = stmt.where(
+            Contact.last_message_at.is_not(None) if f.has_messages else Contact.last_message_at.is_(None)
+        )
+    if f.replied is not None:
+        stmt = stmt.where(Contact.messages_received > 0 if f.replied else Contact.messages_received == 0)
     return stmt
 
 
@@ -132,6 +142,9 @@ def _row(
         seniority=seniority or "unknown",
         field_status=dict(c.field_status or {}),
         in_latest_import=latest is not None and c.last_seen_batch_id == latest,
+        messages_sent=c.messages_sent,
+        messages_received=c.messages_received,
+        last_message_at=c.last_message_at,
     )
 
 

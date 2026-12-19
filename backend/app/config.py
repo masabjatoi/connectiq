@@ -21,6 +21,8 @@ class Settings(BaseSettings):
 
     # Uploads and CSV limits.
     max_upload_mb: int = 20
+    # A LinkedIn data archive (ZIP) can be larger than a CSV; it has its own limit and route.
+    max_archive_mb: int = 60
     max_rows: int = 100_000
     max_columns: int = 60
     max_request_body_kb: int = 64
@@ -74,6 +76,10 @@ class Settings(BaseSettings):
     @property
     def max_upload_bytes(self) -> int:
         return self.max_upload_mb * 1024 * 1024
+
+    @property
+    def max_archive_bytes(self) -> int:
+        return self.max_archive_mb * 1024 * 1024
 
 
 @lru_cache

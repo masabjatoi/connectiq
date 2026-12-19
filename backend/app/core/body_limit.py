@@ -12,6 +12,8 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from app.config import get_settings
 
 FORM_OVERHEAD_BYTES = 64 * 1024
+# The one upload route with a larger limit (MAX_ARCHIVE_MB): LinkedIn data archives.
+ARCHIVE_PATH = "/api/v1/archive-imports"
 
 
 class BodyLimitMiddleware:
@@ -24,15 +26,18 @@ class BodyLimitMiddleware:
             return
         headers = {k.lower(): v for k, v in scope["headers"]}
         s = get_settings()
+        max_mb = s.max_upload_mb
         if headers.get(b"content-type", b"").lower().startswith(b"multipart/"):
-            limit = s.max_upload_bytes + FORM_OVERHEAD_BYTES
+            if scope.get("path") == ARCHIVE_PATH:
+                max_mb = s.max_archive_mb
+            limit = max_mb * 1024 * 1024 + FORM_OVERHEAD_BYTES
         else:
             limit = s.max_request_body_kb * 1024
 
         declared = headers.get(b"content-length")
         if declared is not None:
             if not declared.isdigit() or int(declared) > limit:
-                await _refuse(scope, send, s.max_upload_mb)
+                await _refuse(scope, send, max_mb)
                 return
             await self.app(scope, receive, send)
             return
@@ -46,7 +51,7 @@ class BodyLimitMiddleware:
                 break
             size += len(message.get("body", b""))
             if size > limit:
-                await _refuse(scope, send, s.max_upload_mb)
+                await _refuse(scope, send, max_mb)
                 return
             if not message.get("more_body", False):
                 break

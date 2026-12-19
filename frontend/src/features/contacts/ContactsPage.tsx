@@ -26,6 +26,8 @@ function queryFrom(params: URLSearchParams): ContactQuery {
     field: (params.get("field") as FieldName | null) ?? undefined,
     state: (params.get("state") as FieldState | null) ?? undefined,
     in_latest_import: bool("in_latest_import"),
+    has_messages: bool("has_messages"),
+    replied: bool("replied"),
     sort: params.get("sort") ?? undefined,
     order: (params.get("order") as "asc" | "desc" | null) ?? undefined,
     page: Number(params.get("page") ?? 1) || 1,
@@ -97,6 +99,22 @@ export function ContactsPage() {
     { title: "Country", key: "country", sorter: true, render: (_, r) => <Value row={r} field="country" value={r.country} /> },
     { title: "Categories", key: "categories", render: (_, r) => r.categories.map((c) => <Tag key={c}>{label(c)}</Tag>) },
     { title: "Connected", key: "connected_on", sorter: true, dataIndex: "connected_on" },
+    {
+      title: "Last message",
+      key: "last_message",
+      sorter: true,
+      render: (_, r) =>
+        r.last_message_at ? (
+          <Space direction="vertical" size={0}>
+            <span>{new Date(r.last_message_at).toLocaleDateString()}</span>
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              {r.messages_sent} sent · {r.messages_received} received
+            </Typography.Text>
+          </Space>
+        ) : (
+          <Typography.Text type="secondary">None</Typography.Text>
+        ),
+    },
   ];
 
   return (
@@ -144,6 +162,23 @@ export function ContactsPage() {
               { value: "false", label: "Not in latest export" },
             ]}
             onChange={(v?: string) => update({ in_latest_import: v })}
+          />
+          <Select
+            allowClear
+            placeholder="Messages"
+            style={{ minWidth: 170 }}
+            value={query.replied ? "replied" : query.has_messages === undefined ? undefined : query.has_messages ? "messaged" : "never"}
+            options={[
+              { value: "messaged", label: "Messaged" },
+              { value: "replied", label: "Replied to you" },
+              { value: "never", label: "Never messaged" },
+            ]}
+            onChange={(v?: string) =>
+              update({
+                has_messages: v === "messaged" ? "true" : v === "never" ? "false" : undefined,
+                replied: v === "replied" ? "true" : undefined,
+              })
+            }
           />
           {query.field && query.state && (
             <Tag closable onClose={() => update({ field: undefined, state: undefined })} color={STATE_COLOR[query.state]}>

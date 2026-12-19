@@ -370,6 +370,9 @@ export interface ContactRow {
   seniority: string;
   field_status: Partial<Record<FieldName, FieldState>>;
   in_latest_import: boolean;
+  messages_sent: number;
+  messages_received: number;
+  last_message_at: string | null;
 }
 
 export interface Candidate {
@@ -457,6 +460,8 @@ export interface ContactQuery {
   field?: FieldName;
   state?: FieldState;
   in_latest_import?: boolean;
+  has_messages?: boolean;
+  replied?: boolean;
   sort?: string;
   order?: "asc" | "desc";
   page?: number;
@@ -518,6 +523,16 @@ export interface Dashboard {
     people_replied: number;
     follow_ups_due: number;
   };
+  messages: {
+    messages_sent: number;
+    messages_received: number;
+    conversations: number;
+    people_messaged: number;
+    people_who_replied: number;
+    invitations_sent: number;
+    invitations_received: number;
+    to_review: number;
+  };
   latest_import: {
     id: string;
     source_filename: string | null;
@@ -529,4 +544,113 @@ export interface Dashboard {
     rows_unlinked: number;
   } | null;
   imports: number;
+}
+
+// Phase 7: LinkedIn archive import, review queue, message history.
+export interface ArchivePreview {
+  owner_detected: boolean;
+  connections?: {
+    rows: number;
+    people: number;
+    already_imported: boolean;
+    new_contacts: number;
+    existing_contacts: number;
+    changed: Record<string, number>;
+    rows_without_url: number;
+    duplicate_rows: number;
+    missing: Record<string, number>;
+  };
+  messages?: {
+    messages: number;
+    new_messages: number;
+    already_imported: number;
+    conversations: number;
+    new_conversations: number;
+    sent_by_you: number;
+    received: number;
+    first_at: string | null;
+    last_at: string | null;
+    group_conversations: number;
+    people_with_url: number;
+    matched_contacts: number;
+    not_connections: number;
+    conversations_without_url: number;
+    to_review: number;
+    name_suggestions: number;
+    ambiguous_names: number;
+  };
+  invitations?: {
+    invitations: number;
+    new_invitations: number;
+    already_imported: number;
+    sent_by_you: number;
+    received: number;
+    matched_contacts: number;
+    not_connections: number;
+    with_note: number;
+  };
+  later: { file: string; rows: number; what: string }[];
+  ignored_files: number;
+}
+
+export interface ArchiveResult {
+  messages?: { messages_added: number; conversations: number; people_linked: number; sent_to_review: number };
+  invitations?: { invitations_added: number; linked: number; not_connections: number };
+  connections?: { status: "already_imported" | "processing" | "skipped"; job_id?: string };
+}
+
+export interface ArchiveImport {
+  id: string;
+  filename: string;
+  size_bytes: number;
+  status: "previewed" | "applied" | "discarded";
+  owner_detected: boolean;
+  preview: ArchivePreview;
+  result: ArchiveResult;
+  connections_upload_id: string | null;
+  created_at: string;
+  applied_at: string | null;
+  duplicate: boolean;
+}
+
+export interface MatchReview {
+  id: string;
+  reason: "not_a_connection" | "no_profile_url";
+  status: "open" | "linked" | "created" | "dismissed";
+  display_name: string | null;
+  profile_url: string | null;
+  candidates: { contact_id: string; full_name: string | null; why: string }[];
+  conversation_title: string | null;
+  conversation_messages: number;
+  last_message_at: string | null;
+  resolved_contact_id: string | null;
+  resolved_by: string | null;
+}
+
+export interface HistoryMessage {
+  id: string;
+  direction: "outbound" | "inbound";
+  sender_name: string | null;
+  sent_at: string | null;
+  subject: string | null;
+  body: string | null;
+  has_attachments: boolean;
+}
+
+export interface ContactHistory {
+  messages_sent: number;
+  messages_received: number;
+  first_message_at: string | null;
+  last_message_at: string | null;
+  last_reply_at: string | null;
+  conversations: {
+    id: string;
+    title: string | null;
+    folder: string | null;
+    message_count: number;
+    first_message_at: string | null;
+    last_message_at: string | null;
+    messages: HistoryMessage[];
+  }[];
+  invitations: { id: string; direction: "outgoing" | "incoming"; sent_at: string | null; message: string | null }[];
 }

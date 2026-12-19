@@ -3,6 +3,10 @@ import { Card, Space, Table, Tabs, Tag, Typography } from "antd";
 
 import { api } from "../../api/client";
 import type { ImportBatch } from "../../api/types";
+import { useSearchParams } from "react-router-dom";
+
+import { ArchiveImportPanel } from "../archive/ArchiveImportPanel";
+import { ReviewQueue } from "../archive/ReviewQueue";
 import { WorkspacePage } from "../workspace/WorkspacePage";
 
 function ImportHistory() {
@@ -43,6 +47,8 @@ function ImportHistory() {
 
 /** Imports and analysis (the Phase 1-5 workspace, unchanged), import history, and later the app's settings. */
 export function SettingsPage() {
+  const [params, setParams] = useSearchParams();
+  const tab = params.get("tab") ?? "imports";
   return (
     <Space direction="vertical" size="middle" style={{ width: "100%" }}>
       <Typography.Title level={3} style={{ margin: 0 }}>
@@ -50,8 +56,12 @@ export function SettingsPage() {
       </Typography.Title>
       <Tabs
         destroyInactiveTabPane={false}
+        activeKey={tab}
+        onChange={(key) => setParams(key === "imports" ? {} : { tab: key }, { replace: true })}
         items={[
           { key: "imports", label: "Imports & analysis", children: <WorkspacePage /> },
+          { key: "archive", label: "LinkedIn archive", children: <ArchiveImportPanel /> },
+          { key: "review", label: "Review matches", children: <ReviewQueue /> },
           { key: "history", label: "Import history", children: <ImportHistory /> },
         ]}
       />
