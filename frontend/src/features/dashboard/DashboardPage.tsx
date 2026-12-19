@@ -84,12 +84,36 @@ export function DashboardPage() {
 
       <Row gutter={[16, 16]}>
         <Col xs={24} lg={12}>
-          <Card title="Outreach (from the details and contacts you logged)">
+          <Card title="Outreach" extra={<Link to="/outreach">Outreach CRM</Link>}>
             <Row gutter={[16, 16]}>
-              <Col span={12}><Statistic title="People contacted" value={d.outreach.people_contacted} /></Col>
-              <Col span={12}><Statistic title="People who replied" value={d.outreach.people_replied} /></Col>
-              <Col span={12}><Statistic title="Contacts logged" value={d.outreach.contacts_logged} /></Col>
-              <Col span={12}><Statistic title="Follow-ups due" value={d.outreach.follow_ups_due} /></Col>
+              <Col span={12}><Statistic title="Open outreach" value={d.outreach.outreach_open} /></Col>
+              <Col span={12}><Statistic title="Messages you sent" value={d.outreach.outreach_messages_sent} /></Col>
+              <Col span={12}><Statistic title="Replies received" value={d.outreach.outreach_replies} /></Col>
+              <Col span={12}>
+                <Statistic
+                  title="Response rate"
+                  value={d.outreach.response_rate === null ? "–" : `${Math.round(d.outreach.response_rate * 100)}%`}
+                />
+                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                  {d.outreach.outreach_people_replied} of {d.outreach.outreach_people_contacted} people
+                </Typography.Text>
+              </Col>
+              <Col span={12}>
+                <Statistic
+                  title="Follow-ups due"
+                  value={d.outreach.outreach_follow_ups_due + d.outreach.follow_ups_due}
+                  valueStyle={d.outreach.follow_ups_overdue ? { color: "#cf1322" } : undefined}
+                />
+                <Link to="/follow-ups">{d.outreach.follow_ups_overdue ? `${d.outreach.follow_ups_overdue} overdue` : "Follow-ups"}</Link>
+              </Col>
+              <Col span={12}><Statistic title="Drafts to approve" value={d.outreach.drafts_awaiting_approval} /></Col>
+              <Col span={12}><Statistic title="Meetings scheduled" value={d.outreach.meetings_scheduled} /></Col>
+              <Col span={12}><Statistic title="Opportunities found" value={d.outreach.opportunities_identified} /></Col>
+              <Col span={24}>
+                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                  Contact history (outreach and entries you add): {d.outreach.contacts_logged} entries, {d.outreach.people_contacted} people contacted, {d.outreach.people_replied} replied.
+                </Typography.Text>
+              </Col>
             </Row>
           </Card>
         </Col>

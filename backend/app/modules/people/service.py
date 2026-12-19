@@ -89,6 +89,11 @@ def _new_person(db: Session, owner_id: uuid.UUID, key: str) -> Person:
     return person
 
 
+def new_person(db: Session, owner_id: uuid.UUID, key: str) -> Person:
+    """A saved-details record for this person, created now (used by outreach for do-not-contact)."""
+    return _new_person(db, owner_id, key)
+
+
 def _location_facts(
     db: Session, owner_id: uuid.UUID, person: Person, country: str | None, city: str | None
 ) -> None:

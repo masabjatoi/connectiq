@@ -338,3 +338,29 @@ def test_0007_adds_priorities_tables_without_touching_contacts_and_downgrades(sc
         )
     engine.dispose()
     assert not tables & {"daily_objectives", "scoring_models", "score_runs", "contact_scores"}
+
+
+def test_0008_adds_outreach_tables_and_downgrades(scratch_url: str) -> None:
+    config = Config("alembic.ini")
+    command.upgrade(config, "0001")
+    _insert_old_results(scratch_url)
+    command.upgrade(config, "0007")
+    engine = create_engine(scratch_url)
+    with engine.connect() as conn:
+        before = conn.execute(text("SELECT id, full_name, field_status FROM contacts ORDER BY id")).all()
+    command.upgrade(config, "0008")
+    with engine.connect() as conn:
+        assert (
+            conn.execute(text("SELECT id, full_name, field_status FROM contacts ORDER BY id")).all() == before
+        )
+        tables = {
+            r[0] for r in conn.execute(text("SELECT tablename FROM pg_tables WHERE schemaname = 'public'"))
+        }
+        assert {"outreach_records", "outreach_messages"} <= tables
+    command.downgrade(config, "0007")
+    with engine.connect() as conn:
+        tables = {
+            r[0] for r in conn.execute(text("SELECT tablename FROM pg_tables WHERE schemaname = 'public'"))
+        }
+    engine.dispose()
+    assert not tables & {"outreach_records", "outreach_messages"}

@@ -4,6 +4,12 @@ ConnectIQ is a LinkedIn-focused career intelligence and relationship management 
 LinkedIn network, discover opportunities, prioritize valuable connections, manage conversations, and build meaningful
 professional relationships. It is being built in phases; the plan is in [docs/career-crm-plan.md](docs/career-crm-plan.md).
 
+Since Phase 9, the Outreach CRM keeps every conversation you start with a person: drafts you edit and approve, the
+messages you sent (you send them yourself; ConnectIQ never does), their replies, and when to follow up (5, then 7, then
+14 days). The Follow-ups page gathers what is overdue, due today and coming up, replies your LinkedIn archive shows that
+you haven't logged, and conversations where they wrote last. Starting a second open outreach with the same person for
+the same purpose opens the existing one instead.
+
 Since Phase 8, Daily Priorities asks what you want to achieve today (for example remote jobs in Pakistan, founders, or
 recruiters) and ranks your contacts for it, with the reasons for each score, what is missing, how sure it is and a
 suggested next step. The same person can score differently for different objectives. Scores are deterministic and
@@ -238,6 +244,8 @@ PLAN.md     the single, current project plan
 - Keep real exports in `data/` (git-ignored). Never commit them.
 
 ## Verification status
+
+Phase 9 (outreach CRM, approval-bound drafts, follow-ups) was verified on 19 December 2026: 393 backend tests (the 382 earlier ones unchanged, plus 11 new), ruff and mypy clean, 24 frontend tests and the build; migration 0008 on the live database (5,932 contacts unchanged, no schema drift); a browser run with the throwaway account (start outreach from Daily Priorities, edit and approve the draft, mark it sent, follow-up scheduled 5 days out, shown on Follow-ups, the dashboard and the contact page). Two bugs found in that run were fixed: an edited template draft reopened in edit mode so it could not be approved, and the contact page showed "no outreach" while loading. See PLAN.md, section 20.
 
 Phase 8 (daily objectives, explainable objective-specific scoring) was verified on 19 December 2026: 382 backend tests
 (the 348 earlier ones unchanged, plus 34 new), ruff and mypy clean, 24 frontend tests and the build; migration 0007 on
