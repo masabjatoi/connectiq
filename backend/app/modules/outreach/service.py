@@ -129,6 +129,7 @@ class ListFilters:
     contact_id: uuid.UUID | None = None
     q: str | None = None
     open_only: bool = False
+    opportunity_id: uuid.UUID | None = None
 
 
 def list_outreach(
@@ -148,6 +149,8 @@ def list_outreach(
         conditions.append(Outreach.purpose == f.purpose)
     if f.contact_id:
         conditions.append(Outreach.contact_id == f.contact_id)
+    if f.opportunity_id:
+        conditions.append(Outreach.opportunity_id == f.opportunity_id)
     if f.open_only:
         conditions.append(Outreach.status.not_in(FINISHED))
     if f.q:
@@ -231,8 +234,10 @@ def create(
     notes: str | None,
     with_draft: bool,
     today: date,
+    opportunity_id: uuid.UUID | None = None,
 ) -> Outreach:
     c = _contact(db, owner_id, contact_id)
+    _check_opportunity(db, owner_id, opportunity_id)
     if _blocked(db, owner_id, c):
         raise ConflictError("outreach.do_not_contact", "You marked this person as not to be contacted.")
     existing = db.scalar(
@@ -257,6 +262,7 @@ def create(
         objective_key=objective_key,
         notes=notes,
         status="researching",
+        opportunity_id=opportunity_id,
     )
     db.add(o)
     db.flush()
@@ -466,8 +472,23 @@ def log_reply(
     return m
 
 
+def _check_opportunity(db: Session, owner_id: uuid.UUID, opportunity_id: uuid.UUID | None) -> None:
+    from app.modules.career.models import Opportunity
+
+    if (
+        opportunity_id is not None
+        and db.scalar(
+            select(Opportunity.id).where(Opportunity.id == opportunity_id, Opportunity.owner_id == owner_id)
+        )
+        is None
+    ):
+        raise not_found()
+
+
 def update(db: Session, owner_id: uuid.UUID, outreach_id: uuid.UUID, values: dict[str, Any]) -> Outreach:
     o = get(db, owner_id, outreach_id)
+    if "opportunity_id" in values:
+        _check_opportunity(db, owner_id, values["opportunity_id"])
     status = values.pop("status", None)
     if status is not None and status != o.status:
         if status not in MANUAL_STATUSES:

@@ -76,11 +76,40 @@ class Messages(BaseModel):
     to_review: int  # people in conversations not yet linked to a contact
 
 
+class Career(BaseModel):
+    """Opportunities and applications (Phase 10)."""
+
+    opportunities: int
+    open: int
+    in_progress: int  # preparing, applied or interviewing
+    applications: int  # applied or later
+    interviewing: int
+    offers: int
+    referrals: int
+    freelance_leads: int  # freelance, contract or consulting, still open
+    collaborations: int  # startup collaborations, still open
+    next_actions_due: int  # next action today or earlier, still open
+
+
+class Research(BaseModel):
+    saved_items: int
+    saved_posts: int
+    saved_unread: int  # nothing noted yet
+    research_notes: int
+    companies_researched: int  # companies with a website, industry or verified date
+    ai_calls_30d: int
+    searches_30d: int
+    tokens_30d: int
+    estimated_cost_30d: float | None  # None when no prices are set
+
+
 class DashboardOut(BaseModel):
     network: Network
     field_states: dict[str, dict[str, int]]  # field -> state -> contacts
     outreach: Outreach
     messages: Messages
+    career: Career
+    research: Research
     latest_import: LatestImport | None
     imports: int
 
@@ -213,8 +242,12 @@ def dashboard(db: Session, owner_id: uuid.UUID, today: date) -> DashboardOut:
         ),
     )
 
+    career = _career(db, owner_id, today)
+    research = _research(db, owner_id, today)
     batch = db.get(ImportBatch, latest) if latest else None
     return DashboardOut(
+        career=career,
+        research=research,
         network=network,
         field_states=states,
         outreach=outreach,
@@ -237,4 +270,58 @@ def dashboard(db: Session, owner_id: uuid.UUID, today: date) -> DashboardOut:
             db,
             select(func.count()).where(ImportBatch.owner_id == owner_id, ImportBatch.status == "applied"),
         ),
+    )
+
+
+def _career(db: Session, owner_id: uuid.UUID, today: date) -> Career:
+    from app.modules.career.models import APPLIED_OR_LATER, CLOSED, Opportunity
+
+    mine = Opportunity.owner_id == owner_id
+    open_ = Opportunity.status.not_in(CLOSED)
+
+    def n(*conds: object) -> int:
+        return _count(db, select(func.count()).where(mine, *conds))  # type: ignore[arg-type]
+
+    return Career(
+        opportunities=n(),
+        open=n(open_),
+        in_progress=n(Opportunity.status.in_(("preparing", "applied", "interviewing"))),
+        applications=n(Opportunity.status.in_(APPLIED_OR_LATER)),
+        interviewing=n(Opportunity.status == "interviewing"),
+        offers=n(Opportunity.status.in_(("offer", "accepted"))),
+        referrals=n(Opportunity.kind == "referral"),
+        freelance_leads=n(open_, Opportunity.kind.in_(("freelance", "contract", "consulting"))),
+        collaborations=n(open_, Opportunity.kind == "collaboration"),
+        next_actions_due=n(open_, Opportunity.next_action_on <= today),
+    )
+
+
+def _research(db: Session, owner_id: uuid.UUID, today: date) -> Research:
+    from app.modules.career.models import SavedItem
+    from app.modules.usage import service as usage
+
+    mine = SavedItem.owner_id == owner_id
+
+    def n(*conds: object) -> int:
+        return _count(db, select(func.count()).where(mine, *conds))  # type: ignore[arg-type]
+
+    totals, _features, _days = usage.summary(db, owner_id, usage.default_since(today))
+    return Research(
+        saved_items=n(),
+        saved_posts=n(SavedItem.kind == "post"),
+        saved_unread=n(SavedItem.summary.is_(None), SavedItem.notes.is_(None)),
+        research_notes=n(SavedItem.kind == "research"),
+        companies_researched=_count(
+            db,
+            select(func.count()).where(
+                Company.owner_id == owner_id,
+                (Company.website.is_not(None))
+                | (Company.industry.is_not(None))
+                | (Company.last_verified_at.is_not(None)),
+            ),
+        ),
+        ai_calls_30d=totals.calls,
+        searches_30d=totals.searches,
+        tokens_30d=totals.input_tokens + totals.output_tokens,
+        estimated_cost_30d=totals.estimated_cost,
     )

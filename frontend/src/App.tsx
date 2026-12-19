@@ -5,6 +5,10 @@ import { BrowserRouter, Link, Route, Routes } from "react-router-dom";
 import { ApiError, api } from "./api/client";
 import { AppShell } from "./app/AppShell";
 import { AuthPage } from "./features/auth/AuthPage";
+import { AnalyticsPage } from "./features/career/AnalyticsPage";
+import { CareerPage } from "./features/career/CareerPage";
+import { OpportunitiesPage } from "./features/career/OpportunitiesPage";
+import { SavedPostsPage } from "./features/career/SavedPostsPage";
 import { CompaniesPage, CompanyDetailPage } from "./features/companies/CompaniesPage";
 import { ContactDetailPage } from "./features/contacts/ContactDetailPage";
 import { ContactsPage } from "./features/contacts/ContactsPage";
@@ -12,15 +16,7 @@ import { DashboardPage } from "./features/dashboard/DashboardPage";
 import { FollowUpsPage } from "./features/outreach/FollowUpsPage";
 import { OutreachPage } from "./features/outreach/OutreachPage";
 import { PrioritiesPage } from "./features/priorities/PrioritiesPage";
-import { ComingLater } from "./features/placeholder/ComingLater";
 import { SettingsPage } from "./features/settings/SettingsPage";
-
-const LATER: { path: string; title: string; phase: string; what: string }[] = [
-  { path: "opportunities", title: "Opportunities", phase: "Phase 10", what: "Jobs, contracts, referrals and collaborations, linked to people and companies." },
-  { path: "saved-posts", title: "Saved Posts", phase: "Phase 10", what: "Your saved LinkedIn posts and research notes, linked to people and companies." },
-  { path: "career", title: "Career & Resume", phase: "Phase 10", what: "Your resume versions and the opportunities each was used for." },
-  { path: "analytics", title: "Analytics", phase: "Phase 10", what: "Response rates, outcomes and recommendation quality over time." },
-];
 
 export function App() {
   const queryClient = useQueryClient();
@@ -72,9 +68,10 @@ export function App() {
           <Route path="outreach" element={<OutreachPage />} />
           <Route path="follow-ups" element={<FollowUpsPage />} />
           <Route path="settings" element={<SettingsPage />} />
-          {LATER.map((p) => (
-            <Route key={p.path} path={p.path} element={<ComingLater title={p.title} phase={p.phase} what={p.what} />} />
-          ))}
+          <Route path="opportunities" element={<OpportunitiesPage />} />
+          <Route path="saved-posts" element={<SavedPostsPage />} />
+          <Route path="career" element={<CareerPage />} />
+          <Route path="analytics" element={<AnalyticsPage />} />
           <Route path="*" element={<Result status="404" title="Page not found" extra={<Link to="/">Go to the dashboard</Link>} />} />
         </Route>
       </Routes>

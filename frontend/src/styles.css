@@ -65,3 +65,10 @@
   white-space: nowrap;
 }
 .ciq-chart-tip strong { color: var(--viz-text); font-size: 15px; }
+
+/* Analytics weekly chart: what you sent leads (series colour), what you received is a quiet neutral. */
+.ciq-column.is-quiet { fill: #c5ccd4; }
+.ciq-column.is-quiet.is-hover { fill: #a9b2bc; }
+.ciq-legend { display: flex; gap: 16px; font-size: 12px; color: rgba(0, 0, 0, 0.55); }
+.ciq-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+.ciq-stat-change { font-size: 12px; color: rgba(0, 0, 0, 0.55); font-variant-numeric: tabular-nums; }

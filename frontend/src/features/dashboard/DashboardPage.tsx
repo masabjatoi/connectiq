@@ -151,6 +151,53 @@ export function DashboardPage() {
           </Card>
         </Col>
         <Col xs={24} lg={12}>
+          <Card title="Applications" extra={<Link to="/opportunities">Opportunities</Link>}>
+            {d.career.opportunities ? (
+              <Row gutter={[16, 16]}>
+                <Col span={12}><Statistic title="Open" value={d.career.open} /></Col>
+                <Col span={12}>
+                  <Statistic title="Applications" value={d.career.applications} />
+                  <Link to="/opportunities?applied=1">Show them</Link>
+                </Col>
+                <Col span={12}><Statistic title="Interviewing" value={d.career.interviewing} /></Col>
+                <Col span={12}><Statistic title="Offers" value={d.career.offers} /></Col>
+                <Col span={12}>
+                  <Statistic
+                    title="Next actions due"
+                    value={d.career.next_actions_due}
+                    valueStyle={d.career.next_actions_due ? { color: "#cf1322" } : undefined}
+                  />
+                </Col>
+                <Col span={12}><Statistic title="Referrals" value={d.career.referrals} /></Col>
+                <Col span={24}>
+                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                    Open freelance, contract and consulting leads: {d.career.freelance_leads}. Open collaborations: {d.career.collaborations}.
+                  </Typography.Text>
+                </Col>
+              </Row>
+            ) : (
+              <Empty description="No opportunities yet. Add one, or import your LinkedIn archive to bring in your job applications." />
+            )}
+          </Card>
+        </Col>
+        <Col xs={24} lg={12}>
+          <Card title="Research and saved posts" extra={<Link to="/saved-posts">Saved posts</Link>}>
+            <Row gutter={[16, 16]}>
+              <Col span={12}><Statistic title="Saved posts" value={d.research.saved_posts} /></Col>
+              <Col span={12}><Statistic title="Saved, no notes yet" value={d.research.saved_unread} /></Col>
+              <Col span={12}><Statistic title="Research notes" value={d.research.research_notes} /></Col>
+              <Col span={12}><Statistic title="Companies with research" value={d.research.companies_researched} /></Col>
+              <Col span={24}>
+                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                  Last 30 days: {d.research.ai_calls_30d} AI calls, {d.research.searches_30d} web searches, {d.research.tokens_30d.toLocaleString()} tokens
+                  {d.research.estimated_cost_30d === null ? "" : `, about $${d.research.estimated_cost_30d.toFixed(2)}`}.{" "}
+                  <Link to="/analytics">Analytics</Link>
+                </Typography.Text>
+              </Col>
+            </Row>
+          </Card>
+        </Col>
+        <Col xs={24} lg={12}>
           <Card title="Latest import" extra={<Link to="?import=history">All imports</Link>}>
             {d.latest_import ? (
               <Space direction="vertical">

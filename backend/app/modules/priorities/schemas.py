@@ -173,6 +173,33 @@ class RankedContact(BaseModel):
     messages_received: int
     last_message_at: datetime | None
     score: ScoreOut
+    feedback: str | None = None  # your judgment for this objective: relevant | not_relevant
+
+
+class FeedbackIn(BaseModel):
+    label: Literal["relevant", "not_relevant"] | None  # None removes your judgment
+
+
+class AtKOut(BaseModel):
+    k: int
+    judged: int
+    relevant: int
+    precision: float | None
+    recall: float | None
+    ndcg: float | None
+
+
+class EvaluationOut(BaseModel):
+    objective: str
+    model_version: int | None
+    ranked: int
+    judged: int
+    relevant: int
+    enough: bool
+    min_judged: int
+    at: list[AtKOut]
+    outcomes: dict[str, int]
+    by_version: list[dict[str, int | None]]
 
 
 class RankingOut(BaseModel):

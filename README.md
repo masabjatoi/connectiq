@@ -4,6 +4,13 @@ ConnectIQ is a LinkedIn-focused career intelligence and relationship management 
 LinkedIn network, discover opportunities, prioritize valuable connections, manage conversations, and build meaningful
 professional relationships. It is being built in phases; the plan is in [docs/career-crm-plan.md](docs/career-crm-plan.md).
 
+Since Phase 10, Opportunities tracks every job, contract, referral and collaboration, and every application: status,
+applied date, how you applied, which resume, interview stages and the next action, with overdue ones in red. Importing
+your LinkedIn archive brings in your job applications, saved jobs and saved posts. Saved posts and research keeps posts,
+articles and research notes linked to people, companies and opportunities; Career and resume shows how far applications
+with each resume got; Analytics shows what you did over any period, what AI use cost, and how good the Daily Priorities
+suggestions are against your own "worth contacting" judgments.
+
 Since Phase 9, the Outreach CRM keeps every conversation you start with a person: drafts you edit and approve, the
 messages you sent (you send them yourself; ConnectIQ never does), their replies, and when to follow up (5, then 7, then
 14 days). The Follow-ups page gathers what is overdue, due today and coming up, replies your LinkedIn archive shows that
@@ -177,6 +184,8 @@ Everything has a working default; copy `.env.example` to `.env` to change values
 | `GROQ_API_KEY` / `GROQ_MODEL` | none / `openai/gpt-oss-120b` | Groq key and model |
 | `OLLAMA_BASE_URL` / `OLLAMA_MODEL` | `http://host.docker.internal:11434/v1` / `qwen3:8b` | Local Ollama address and model |
 | `TAVILY_API_KEY` | none | Turns on Research |
+| `LLM_PRICE_INPUT_PER_MTOK` / `LLM_PRICE_OUTPUT_PER_MTOK` | none | Your model's price per million tokens, for the cost estimate on Analytics |
+| `SEARCH_PRICE_PER_CALL` | none | Your search provider's price per search, for the same estimate |
 
 ## Tests
 
@@ -244,6 +253,8 @@ PLAN.md     the single, current project plan
 - Keep real exports in `data/` (git-ignored). Never commit them.
 
 ## Verification status
+
+Phase 10 (opportunities and applications, saved posts and research, resumes, analytics, ranking evaluation) was verified on 20 December 2026: 408 backend tests (the 393 earlier ones unchanged, plus 15 new), ruff and mypy clean, 24 frontend tests and the build; migration 0009 on the live database after a backup (5,932 contacts unchanged, `alembic check` reports no drift); a browser run with the throwaway account (add an application, applied date moves it to Applied, overdue next action shown, interview stage moves it to Interviewing, a resume version linked and counted on Career, a saved post added, the dashboard cards and Analytics showing those records, a "worth contacting" judgment counted in suggestion quality). Fixed during that run: pressing Enter in a date field saved the form half filled, an applied date left the status at Saved, the weekly chart labelled its axis 0.25, and the AI cost note contradicted the figure next to it. The archive's career files were checked against your real archive by counts only (22 applications, 25 saved jobs, 588 saved posts); they have not been imported into your account. See PLAN.md, section 21.
 
 Phase 9 (outreach CRM, approval-bound drafts, follow-ups) was verified on 19 December 2026: 393 backend tests (the 382 earlier ones unchanged, plus 11 new), ruff and mypy clean, 24 frontend tests and the build; migration 0008 on the live database (5,932 contacts unchanged, no schema drift); a browser run with the throwaway account (start outreach from Daily Priorities, edit and approve the draft, mark it sent, follow-up scheduled 5 days out, shown on Follow-ups, the dashboard and the contact page). Two bugs found in that run were fixed: an edited template draft reopened in edit mode so it could not be approved, and the contact page showed "no outreach" while loading. See PLAN.md, section 20.
 

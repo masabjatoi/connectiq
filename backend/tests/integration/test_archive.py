@@ -63,9 +63,8 @@ def test_preview_counts_and_writes_nothing(user_client: TestClient) -> None:
     inv = body["preview"]["invitations"]
     assert inv["invitations"] == 3 and inv["sent_by_you"] == 2 and inv["received"] == 1
     assert inv["matched_contacts"] == 2 and inv["not_connections"] == 1 and inv["with_note"] == 1
-    assert body["preview"]["later"] == [
-        {"file": "Saved_Items.csv", "rows": 2, "what": "saved posts (Phase 10)"}
-    ]
+    assert body["preview"]["later"] == []
+    assert "career" not in body["preview"]  # the fixture's saved items aren't links
     assert body["preview"]["ignored_files"] == 1  # Profile.csv
     # Nothing imported yet.
     assert _count(Message) == 0 and _count(Conversation) == 0 and _count(Invitation) == 0

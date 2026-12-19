@@ -101,7 +101,8 @@ def archive(
         if connections is not None:
             z.writestr(f"{folder}/Connections.csv", make_csv(connections))
         z.writestr(f"{folder}/Profile.csv", b"First Name,Last Name\nSam,Owner\n")
-        z.writestr(f"{folder}/Saved_Items.csv", b"savedItem,Saved At\na,b\nc,d\n")
+        if "Saved_Items.csv" not in (extra or {}):
+            z.writestr(f"{folder}/Saved_Items.csv", b"savedItem,Saved At\na,b\nc,d\n")
         for name, content in (extra or {}).items():
             z.writestr(f"{folder}/{name}", content)
     return buf.getvalue()

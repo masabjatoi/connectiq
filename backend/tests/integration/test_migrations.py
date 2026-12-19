@@ -364,3 +364,53 @@ def test_0008_adds_outreach_tables_and_downgrades(scratch_url: str) -> None:
         }
     engine.dispose()
     assert not tables & {"outreach_records", "outreach_messages"}
+
+
+PHASE_10 = {
+    "opportunities",
+    "resume_versions",
+    "interview_stages",
+    "saved_items",
+    "usage_events",
+    "ranking_feedback",
+}
+
+
+def test_0009_adds_career_tables_and_downgrades(scratch_url: str) -> None:
+    config = Config("alembic.ini")
+    command.upgrade(config, "0001")
+    _insert_old_results(scratch_url)
+    command.upgrade(config, "0008")
+    engine = create_engine(scratch_url)
+    with engine.connect() as conn:
+        before = conn.execute(text("SELECT id, full_name, field_status FROM contacts ORDER BY id")).all()
+    command.upgrade(config, "0009")
+
+    def tables() -> set[str]:
+        with engine.connect() as conn:
+            return {
+                r[0]
+                for r in conn.execute(text("SELECT tablename FROM pg_tables WHERE schemaname = 'public'"))
+            }
+
+    def outreach_columns() -> set[str]:
+        with engine.connect() as conn:
+            return {
+                r[0]
+                for r in conn.execute(
+                    text(
+                        "SELECT column_name FROM information_schema.columns WHERE table_name = 'outreach_records'"
+                    )
+                )
+            }
+
+    with engine.connect() as conn:
+        assert (
+            conn.execute(text("SELECT id, full_name, field_status FROM contacts ORDER BY id")).all() == before
+        )
+    assert tables() >= PHASE_10 and "opportunity_id" in outreach_columns()
+    command.downgrade(config, "0008")
+    try:
+        assert not tables() & PHASE_10 and "opportunity_id" not in outreach_columns()
+    finally:
+        engine.dispose()

@@ -43,6 +43,7 @@ class OutreachIn(BaseModel):
     objective_key: str | None = Field(default=None, max_length=60)
     notes: str | None = Field(default=None, max_length=4000)
     with_draft: bool = True
+    opportunity_id: uuid.UUID | None = None
 
     _clean = field_validator("notes")(_text)
 
@@ -54,6 +55,7 @@ class OutreachUpdate(BaseModel):
     next_follow_up_on: date | None = None
     clear_follow_up: bool = False
     notes: str | None = Field(default=None, max_length=4000)
+    opportunity_id: uuid.UUID | None = None
 
     _clean = field_validator("notes")(_text)
 
@@ -151,6 +153,7 @@ class OutreachOut(BaseModel):
     response: str
     notes: str | None
     closed_at: datetime | None
+    opportunity_id: uuid.UUID | None = None
     created_at: datetime
     updated_at: datetime
     next_step: str
@@ -185,6 +188,7 @@ class OutreachOut(BaseModel):
             response=o.response,
             notes=o.notes,
             closed_at=o.closed_at,
+            opportunity_id=o.opportunity_id,
             created_at=o.created_at,
             updated_at=o.updated_at,
             next_step=next_step(o, today, drafts),

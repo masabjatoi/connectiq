@@ -34,6 +34,8 @@ class ToolCall:
 class Reply:
     content: str | None
     tool_calls: list[ToolCall] = field(default_factory=list)
+    input_tokens: int = 0
+    output_tokens: int = 0
 
 
 class Provider(Protocol):
@@ -80,8 +82,10 @@ class OpenAICompatible:
             log.warning("assist.provider_error", provider=self.name, status=response.status_code)
             raise AssistUnavailableError("assist.provider_error", "The assistant couldn't answer. Try again.")
         try:
-            message = response.json()["choices"][0]["message"]
-        except (ValueError, KeyError, IndexError, TypeError):
+            payload = response.json()
+            message = payload["choices"][0]["message"]
+            usage = payload.get("usage") or {}
+        except (ValueError, KeyError, IndexError, TypeError, AttributeError):
             raise AssistUnavailableError(
                 "assist.provider_error", "The assistant sent an answer ConnectIQ can't read."
             ) from None
@@ -93,7 +97,12 @@ class OpenAICompatible:
             )
             for i, c in enumerate(message.get("tool_calls") or [])
         ]
-        return Reply(content=message.get("content"), tool_calls=calls)
+        return Reply(
+            content=message.get("content"),
+            tool_calls=calls,
+            input_tokens=int(usage.get("prompt_tokens") or 0),
+            output_tokens=int(usage.get("completion_tokens") or 0),
+        )
 
 
 _override: Callable[[], Provider | None] | None = None

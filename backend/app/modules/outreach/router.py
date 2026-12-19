@@ -58,6 +58,7 @@ def list_outreach(
     status_: str | None = Query(None, alias="status", max_length=40),
     purpose: str | None = Query(None, max_length=40),
     contact_id: uuid.UUID | None = None,
+    opportunity_id: uuid.UUID | None = None,
     q: str | None = Query(None, max_length=200),
     open_only: bool = False,
     page: PageParams = Depends(page_params(25)),
@@ -67,7 +68,14 @@ def list_outreach(
     rows, total = service.list_outreach(
         db,
         user.id,
-        service.ListFilters(status=status_, purpose=purpose, contact_id=contact_id, q=q, open_only=open_only),
+        service.ListFilters(
+            status=status_,
+            purpose=purpose,
+            contact_id=contact_id,
+            q=q,
+            open_only=open_only,
+            opportunity_id=opportunity_id,
+        ),
         today,
         page.offset,
         page.page_size,
@@ -106,6 +114,7 @@ def create(
         notes=body.notes,
         with_draft=body.with_draft,
         today=today,
+        opportunity_id=body.opportunity_id,
     )
     return _full(db, user.id, o.id, today)
 

@@ -20,13 +20,14 @@ from app.modules.connections.normalize import clean_text, normalize_profile_url
 CONNECTIONS = "Connections.csv"
 MESSAGES = "messages.csv"
 INVITATIONS = "Invitations.csv"
+JOB_APPLICATIONS = "Jobs/Job Applications.csv"
+SAVED_JOBS = "Jobs/Saved Jobs.csv"
+SAVED_ITEMS = "Saved_Items.csv"
+CAREER = (JOB_APPLICATIONS, SAVED_JOBS, SAVED_ITEMS)
 LATER = {
-    "Saved_Items.csv": "saved posts (Phase 10)",
-    "Jobs/Job Applications.csv": "job applications (Phase 10)",
-    "Jobs/Saved Jobs.csv": "saved jobs (Phase 10)",
-    "Company Follows.csv": "company follows (Phase 8)",
+    "Company Follows.csv": "company follows (not imported yet)",
 }
-KNOWN = (CONNECTIONS, MESSAGES, INVITATIONS, *LATER)
+KNOWN = (CONNECTIONS, MESSAGES, INVITATIONS, *CAREER, *LATER)
 
 MAX_MEMBER_BYTES = 50 * 1024 * 1024
 MAX_TOTAL_BYTES = 120 * 1024 * 1024
@@ -262,6 +263,60 @@ def parse_invitations(data: bytes) -> list[InvitationRow]:
             inv.invitee.key or inv.invitee.name,
         )
         out.append(inv)
+    return out
+
+
+@dataclass(frozen=True)
+class JobRow:
+    """A job you applied to or saved on LinkedIn. Your own email and phone, and your screening answers, are in the
+    file but never read."""
+
+    title: str
+    company: str | None
+    url: str | None
+    when: datetime | None
+    resume: str | None = None
+
+
+def _jobs(data: bytes, date_col: str, with_resume: bool) -> list[JobRow]:
+    out: list[JobRow] = []
+    for r in _rows(data, ("Job Url", "Job Title")):
+        title = clean_text(r.get("Job Title"))
+        url = clean_text(r.get("Job Url"))
+        if not title and not url:
+            continue
+        out.append(
+            JobRow(
+                title=(title or "Job")[:300],
+                company=clean_text(r.get("Company Name")),
+                url=url if url and url.lower().startswith(("https://", "http://")) else None,
+                when=parse_when(r.get(date_col)),
+                resume=clean_text(r.get("Resume Name")) if with_resume else None,
+            )
+        )
+    return out
+
+
+def parse_job_applications(data: bytes) -> list[JobRow]:
+    return _jobs(data, "Application Date", True)
+
+
+def parse_saved_jobs(data: bytes) -> list[JobRow]:
+    return _jobs(data, "Saved Date", False)
+
+
+@dataclass(frozen=True)
+class SavedRow:
+    url: str
+    when: datetime | None
+
+
+def parse_saved_items(data: bytes) -> list[SavedRow]:
+    out: list[SavedRow] = []
+    for r in _rows(data, ("savedItem",)):
+        url = clean_text(r.get("savedItem"))
+        if url and url.lower().startswith(("https://", "http://")):
+            out.append(SavedRow(url, parse_when(r.get("CreatedTime") or r.get("Saved At"))))
     return out
 
 

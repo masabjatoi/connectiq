@@ -386,6 +386,14 @@ def test_research_summarizes_only_results_about_this_person(user_client: TestCli
         assert stranger not in sent_text
     assert "@private.example" not in _all_text(model.seen)
     assert model.tools_seen == [[]]  # no tools during research
+    # Kept as a research note on Eve's contact, so it can be read again without searching again.
+    saved = user_client.get("/api/v1/saved-items", params={"kind": "research"}).json()["items"]
+    assert [i["id"] for i in saved] == [body["saved_item_id"]]
+    assert saved[0]["contact"]["name"] == "Eve Day" and saved[0]["summary"] == body["summary"]
+    assert saved[0]["data"]["queries"] == search.queries and len(saved[0]["data"]["sources"]) == 3
+    # The research's two searches and one model call were counted (the chat that found Eve is counted apart).
+    usage = user_client.get("/api/v1/analytics", params={"today": "2026-12-19"}).json()["usage"]["features"]
+    assert usage["research"]["searches"] == 2 and usage["research"]["calls"] == 1
 
 
 def test_research_retries_once_then_says_plainly_when_nothing_matches(
