@@ -680,7 +680,26 @@ nothing to score.
 - Pages: a "Fill in countries and company details" panel on Companies (coverage, the free title check, research
   with its cost shown before starting, progress and Stop), and a details card on each company with every source.
 
-## 23. Next phases
+## 23. Public-profile lookup (Bright Data)
+
+Why: LinkedIn's export has no location, and only a few job titles name one, so a person's country stayed unknown
+for almost everyone. You decided on 2026-12-20 to read public profiles through Bright Data, replacing the earlier
+"no LinkedIn scraping" line; your own LinkedIn account, cookies and browser are never used.
+
+- **Client** (`enrichment/brightdata.py`): Web Scraper API, dataset "LinkedIn profiles, collect by URL"
+  (`gd_l1viktl72bvl7bjuj0`): trigger a batch of URLs, poll progress, download the snapshot. Only profile URLs are
+  sent. Rate limits and outages are waited out; a refused key or an empty balance stops the run.
+- **Runs** (`enrichment/profiles.py`, task `enrichment.lookup_profiles`, migration 0011): you choose the top N of a
+  Daily Priorities ranking, or one contact. People already looked up, or whose country you confirmed, are skipped
+  unless you ask to redo. One step per task (trigger, check, save); progress is saved after every step.
+- **What is kept**: the country (from the profile's country code, else its location text) and the city, as
+  `unverified` facts from source `provider`, with the profile URL as evidence and the location text as the note. A
+  later lookup replaces only an earlier lookup's facts; your values stay ahead. Nothing else from the profile is
+  stored. Each profile Bright Data reads is counted on Analytics (kind `profile`); failed pages are free.
+- Pages: a lookup box above each ranking on Daily Priorities (count and, with a price set, cost before you start;
+  progress and Stop), and "Look up location" on a contact's page.
+
+## 24. Next phases
 
 - Phase 11: tasks, an activity log and notes on any contact, company, outreach or opportunity, emails and LinkedIn DMs
   with statuses (planned, in progress, waiting for response, follow-up due, completed, rejected, archived), a global

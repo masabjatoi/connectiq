@@ -2,6 +2,8 @@
 // on every call, and errors turned into ApiError with the server's code and plain message.
 
 import type {
+  ProfileEstimate,
+  ProfileLookupInput,
   CompanyFacts,
   CompanyField,
   DetectCountriesResult,
@@ -230,6 +232,13 @@ export const api = {
   startResearch: (body: ResearchInput) => request<EnrichmentRun>("POST", "/enrichment/runs", { json: body }),
   researchRun: (id: string) => request<EnrichmentRun>("GET", `/enrichment/runs/${id}`),
   stopResearch: (id: string) => request<EnrichmentRun>("POST", `/enrichment/runs/${id}/stop`),
+  profileEstimate: (q: { objective?: string; contactId?: string; limit: number; redo: boolean }) => {
+    const params = new URLSearchParams({ limit: String(q.limit), redo: String(q.redo) });
+    if (q.objective) params.set("objective", q.objective);
+    if (q.contactId) params.set("contact_id", q.contactId);
+    return request<ProfileEstimate>("GET", "/enrichment/profiles/estimate", { params });
+  },
+  startProfileLookup: (body: ProfileLookupInput) => request<EnrichmentRun>("POST", "/enrichment/profile-runs", { json: body }),
   companyFacts: (id: string) => request<CompanyFacts>("GET", `/companies/${id}/facts`),
   addCompanyFact: (id: string, body: { field: CompanyField; value: string | null; note?: string; source_url?: string }) =>
     request<CompanyFacts>("POST", `/companies/${id}/facts`, { json: body }),

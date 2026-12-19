@@ -14,7 +14,7 @@ from app.db.session import get_session
 from app.modules.auth.deps import current_user
 from app.modules.auth.models import User
 from app.modules.contacts.models import Company, Evidence
-from app.modules.enrichment import company_facts, geo, research, service
+from app.modules.enrichment import company_facts, geo, profiles, research, service
 from app.modules.enrichment.models import COMPANY_FIELDS, CompanyFact, EnrichmentRun
 
 router = APIRouter(prefix="/api/v1", tags=["enrichment"])
@@ -41,6 +41,8 @@ class Coverage(BaseModel):
     industry_by_status: dict[str, int]
     ai_ready: bool
     web_ready: bool
+    contacts_looked_up: int
+    profiles_ready: bool
 
 
 class DetectOut(BaseModel):
@@ -70,6 +72,7 @@ class RunIn(BaseModel):
 
 class RunOut(BaseModel):
     id: uuid.UUID
+    kind: str
     status: str
     use_web: bool
     total: int
@@ -93,6 +96,20 @@ class RunOut(BaseModel):
 class StatusOut(BaseModel):
     coverage: Coverage
     latest_run: RunOut | None
+    latest_profile_run: RunOut | None
+
+
+class ProfileRunIn(BaseModel):
+    objective: str | None = Field(None, max_length=60)
+    contact_ids: list[uuid.UUID] | None = Field(None, max_length=profiles.MAX_PROFILES)
+    limit: int = Field(25, ge=1, le=profiles.MAX_PROFILES)
+    redo: bool = False
+
+
+class ProfileEstimate(BaseModel):
+    profiles: int
+    cost: float | None
+    ready: bool
 
 
 @router.get("/enrichment/options", response_model=Options)
@@ -105,9 +122,49 @@ def options(_: User = Depends(current_user)) -> Options:
 @router.get("/enrichment/status", response_model=StatusOut)
 def enrichment_status(user: User = Depends(current_user), db: Session = Depends(get_session)) -> StatusOut:
     run = service.latest_run(db, user.id)
+    lookup = service.latest_run(db, user.id, profiles.KIND)
     return StatusOut(
-        coverage=Coverage(**service.coverage(db, user.id)), latest_run=RunOut.build(run) if run else None
+        coverage=Coverage(**service.coverage(db, user.id), **profiles.coverage(db, user.id)),
+        latest_run=RunOut.build(run) if run else None,
+        latest_profile_run=RunOut.build(lookup) if lookup else None,
     )
+
+
+@router.get("/enrichment/profiles/estimate", response_model=ProfileEstimate)
+def profile_estimate(
+    objective: str | None = Query(None, max_length=60),
+    contact_id: uuid.UUID | None = None,
+    limit: int = Query(25, ge=1, le=profiles.MAX_PROFILES),
+    redo: bool = False,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_session),
+) -> ProfileEstimate:
+    return ProfileEstimate(
+        **profiles.estimate(
+            db,
+            user.id,
+            objective_key=objective,
+            contact_ids=[contact_id] if contact_id else None,
+            limit=limit,
+            redo=redo,
+        )
+    )
+
+
+@router.post("/enrichment/profile-runs", response_model=RunOut, status_code=status.HTTP_201_CREATED)
+def start_profile_run(
+    body: ProfileRunIn, user: User = Depends(current_user), db: Session = Depends(get_session)
+) -> RunOut:
+    """Look up where people are from their public LinkedIn profiles. Only profile URLs are sent to Bright Data."""
+    run = profiles.start(
+        db,
+        user.id,
+        objective_key=body.objective,
+        contact_ids=body.contact_ids,
+        limit=body.limit,
+        redo=body.redo,
+    )
+    return RunOut.build(run)
 
 
 @router.post("/enrichment/detect-countries", response_model=DetectOut)

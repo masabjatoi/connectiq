@@ -8,6 +8,7 @@ import { ApiError, api } from "../../api/client";
 import { ConversationsCard } from "../archive/ConversationsCard";
 import { ContactCareerCard } from "../career/ContactCareerCard";
 import { ContactOutreachCard } from "../outreach/ContactOutreachCard";
+import { ContactProfileLookup } from "../priorities/ProfileLookup";
 import { ScoresCard } from "../priorities/ScoresCard";
 import type { Candidate, ContactDetail, ContactField, FieldName } from "../../api/types";
 import { FIELD_LABEL, STATE_COLOR, STATE_HELP, STATE_LABEL, sourceLabel } from "../../lib/provenance";
@@ -214,6 +215,7 @@ export function ContactDetailPage() {
                 <LinkOutlined /> LinkedIn profile
               </a>
             )}
+            <ContactProfileLookup contactId={c.id} hasProfile={!!c.profile_url} />
           </Space>
           <Typography.Text type="secondary">
             Connected {c.connected_on ?? "date unknown"} · {c.in_latest_import ? "in your latest export" : "not in your latest export"}

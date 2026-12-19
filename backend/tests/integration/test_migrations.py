@@ -444,3 +444,30 @@ def test_0010_adds_company_research_and_downgrades(scratch_url: str) -> None:
         assert not exists("company_facts") and not exists("enrichment_runs")
     finally:
         engine.dispose()
+
+
+def test_0011_renames_run_items_and_downgrades(scratch_url: str) -> None:
+    config = Config("alembic.ini")
+    command.upgrade(config, "0010")
+    engine = create_engine(scratch_url)
+    try:
+        with engine.begin() as conn:
+            user = conn.execute(
+                text(
+                    "INSERT INTO users (id, email, password_hash) VALUES (gen_random_uuid(), 'm@example.com', 'x') RETURNING id"
+                )
+            ).scalar()
+            conn.execute(
+                text(
+                    "INSERT INTO enrichment_runs (id, owner_id, company_ids, total) VALUES (gen_random_uuid(), :u, '[\"a\"]', 1)"
+                ),
+                {"u": user},
+            )
+        command.upgrade(config, "0011")
+        with engine.connect() as conn:
+            assert conn.execute(text("SELECT item_ids FROM enrichment_runs")).scalar() == ["a"]
+        command.downgrade(config, "0010")
+        with engine.connect() as conn:
+            assert conn.execute(text("SELECT company_ids FROM enrichment_runs")).scalar() == ["a"]
+    finally:
+        engine.dispose()

@@ -8,7 +8,7 @@ from sqlalchemy.exc import OperationalError
 
 from app.core.logging import get_logger
 from app.core.tasks import send_task
-from app.modules.enrichment import service
+from app.modules.enrichment import profiles, service
 from app.worker import celery_app
 
 log = get_logger(__name__)
@@ -33,3 +33,26 @@ def research_companies(self: Any, run_id: str) -> str:
     if more:
         send_task(service.TASK, (run_id,))
     return "more" if more else "done"
+
+
+@celery_app.task(bind=True, name=profiles.TASK, max_retries=8)
+def lookup_profiles(self: Any, run_id: str) -> str:
+    """One step of a profile lookup; queues the next step after the wait the step asks for."""
+    try:
+        wait = profiles.step(uuid.UUID(run_id))
+    except (OperationalError, RedisConnectionError, ConnectionError, TimeoutError) as exc:
+        log.warning("profiles.transient", error_type=type(exc).__name__)
+        raise self.retry(countdown=min(2 ** (self.request.retries + 1), 60)) from None
+    except Exception as exc:  # noqa: BLE001 - fail the run with a fixed message, never provider output
+        log.error("profiles.unexpected", error_type=type(exc).__name__)
+        profiles._finish(
+            uuid.UUID(run_id), "failed", "profiles.error", "The lookup stopped on an unexpected error."
+        )
+        return "failed"
+    if wait is None:
+        return "done"
+    if wait <= 0:
+        send_task(profiles.TASK, (run_id,))
+    else:
+        lookup_profiles.apply_async((run_id,), countdown=wait)
+    return "more"
