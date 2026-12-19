@@ -296,3 +296,45 @@ def test_0006_adds_archive_tables_without_touching_contacts_and_downgrades(scrat
     engine.dispose()
     assert not tables & {"archive_imports", "archive_files", "conversations", "messages", "invitations"}
     assert "messages_sent" not in columns
+
+
+def test_0007_adds_priorities_tables_without_touching_contacts_and_downgrades(scratch_url: str) -> None:
+    config = Config("alembic.ini")
+    command.upgrade(config, "0001")
+    _insert_old_results(scratch_url)
+    command.upgrade(config, "0006")
+    engine = create_engine(scratch_url)
+    with engine.connect() as conn:
+        before = conn.execute(
+            text("SELECT id, full_name, field_status, messages_sent FROM contacts ORDER BY id")
+        ).all()
+
+    command.upgrade(config, "0007")
+    with engine.connect() as conn:
+        after = conn.execute(
+            text("SELECT id, full_name, field_status, messages_sent FROM contacts ORDER BY id")
+        ).all()
+        assert after == before
+        tables = {
+            r[0] for r in conn.execute(text("SELECT tablename FROM pg_tables WHERE schemaname = 'public'"))
+        }
+        assert {"daily_objectives", "scoring_models", "score_runs", "contact_scores"} <= tables
+        indexes = {
+            r[0]
+            for r in conn.execute(text("SELECT indexname FROM pg_indexes WHERE tablename = 'contact_scores'"))
+        }
+        assert {"uq_contact_scores_current", "ix_contact_scores_ranking"} <= indexes
+
+    command.downgrade(config, "0006")
+    with engine.connect() as conn:
+        tables = {
+            r[0] for r in conn.execute(text("SELECT tablename FROM pg_tables WHERE schemaname = 'public'"))
+        }
+        assert (
+            conn.execute(
+                text("SELECT id, full_name, field_status, messages_sent FROM contacts ORDER BY id")
+            ).all()
+            == before
+        )
+    engine.dispose()
+    assert not tables & {"daily_objectives", "scoring_models", "score_runs", "contact_scores"}

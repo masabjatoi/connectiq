@@ -4,8 +4,13 @@ ConnectIQ is a LinkedIn-focused career intelligence and relationship management 
 LinkedIn network, discover opportunities, prioritize valuable connections, manage conversations, and build meaningful
 professional relationships. It is being built in phases; the plan is in [docs/career-crm-plan.md](docs/career-crm-plan.md).
 
-Since Phase 7 you can import the ZIP LinkedIn sends you (Settings > LinkedIn archive): your messages and invitations
-are linked to your contacts by profile URL, and anyone who can't be linked that way waits in Settings > Review matches.
+Since Phase 8, Daily Priorities asks what you want to achieve today (for example remote jobs in Pakistan, founders, or
+recruiters) and ranks your contacts for it, with the reasons for each score, what is missing, how sure it is and a
+suggested next step. The same person can score differently for different objectives. Scores are deterministic and
+explainable; no AI is used, and ConnectIQ never contacts anyone.
+
+Since Phase 7 you can import the ZIP LinkedIn sends you (Dashboard > Import data): your messages and invitations are
+linked to your contacts by profile URL, and anyone who can't be linked that way waits in Review matches.
 
 Since Phase 6 there is one record per person and per company, with a sidebar (Dashboard, Connections, Companies, Settings
 and the sections still to come). Every value on a person shows where it came from and how sure it is (verified by you,
@@ -233,6 +238,12 @@ PLAN.md     the single, current project plan
 - Keep real exports in `data/` (git-ignored). Never commit them.
 
 ## Verification status
+
+Phase 8 (daily objectives, explainable objective-specific scoring) was verified on 19 December 2026: 382 backend tests
+(the 348 earlier ones unchanged, plus 34 new), ruff and mypy clean, 24 frontend tests and the build; migration 0007 on
+the live database (no existing row changed, no schema drift); every objective scored on a throwaway copy of the real
+contacts (0.3 to 4 s per first run, unchanged contacts skipped on reruns), and a browser run with the throwaway account
+(set an objective, rank, explanation, contact page scores). See PLAN.md, section 19.
 
 Phase 7 (LinkedIn archive import, review queue, message history) was verified on 19 December 2026: 348 backend tests
 (the 323 earlier ones unchanged, plus 25 new), ruff and mypy clean, 23 frontend tests and the build; migration 0006 on

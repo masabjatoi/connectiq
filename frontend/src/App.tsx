@@ -9,11 +9,11 @@ import { CompaniesPage, CompanyDetailPage } from "./features/companies/Companies
 import { ContactDetailPage } from "./features/contacts/ContactDetailPage";
 import { ContactsPage } from "./features/contacts/ContactsPage";
 import { DashboardPage } from "./features/dashboard/DashboardPage";
+import { PrioritiesPage } from "./features/priorities/PrioritiesPage";
 import { ComingLater } from "./features/placeholder/ComingLater";
 import { SettingsPage } from "./features/settings/SettingsPage";
 
 const LATER: { path: string; title: string; phase: string; what: string }[] = [
-  { path: "priorities", title: "Daily Priorities", phase: "Phase 8", what: "Choose today's goal and get a ranked, explained list of people for it." },
   { path: "opportunities", title: "Opportunities", phase: "Phase 10", what: "Jobs, contracts, referrals and collaborations, linked to people and companies." },
   { path: "outreach", title: "Outreach CRM", phase: "Phase 9", what: "Every conversation per person, with drafts you approve. ConnectIQ never sends anything itself." },
   { path: "follow-ups", title: "Follow-ups", phase: "Phase 9", what: "Due, upcoming and overdue follow-ups. Until then, follow-up dates you save show on the dashboard." },
@@ -68,6 +68,7 @@ export function App() {
           <Route path="connections/:id" element={<ContactDetailPage />} />
           <Route path="companies" element={<CompaniesPage />} />
           <Route path="companies/:id" element={<CompanyDetailPage />} />
+          <Route path="priorities" element={<PrioritiesPage />} />
           <Route path="settings" element={<SettingsPage />} />
           {LATER.map((p) => (
             <Route key={p.path} path={p.path} element={<ComingLater title={p.title} phase={p.phase} what={p.what} />} />

@@ -654,3 +654,111 @@ export interface ContactHistory {
   }[];
   invitations: { id: string; direction: "outgoing" | "incoming"; sent_at: string | null; message: string | null }[];
 }
+
+// --- Phase 8: daily priorities -------------------------------------------------------------------------------
+
+export type Dimension = "fit" | "opportunity" | "relationship" | "evidence";
+export type Confidence = "low" | "medium" | "high";
+
+export interface PriorityObjective {
+  key: string;
+  label: string;
+  description: string;
+  default_countries: string[];
+  current_version: number | null;
+  last_run_at: string | null;
+}
+
+export interface DayObjectiveInput {
+  primary_objective: string;
+  secondary_objective: string | null;
+  countries: string[];
+  industries: string[];
+  company_types: string[];
+  work_arrangement: string | null;
+  notes: string | null;
+}
+
+export interface DayObjective extends DayObjectiveInput {
+  id: string;
+  for_date: string;
+  updated_at: string;
+}
+
+export interface PriorityDay {
+  date: string;
+  objective: DayObjective | null;
+  previous: DayObjective | null;
+}
+
+export interface ScoreRun {
+  id: string;
+  objective_key: string;
+  model_version: number;
+  engine_version: number;
+  preferences: Record<string, unknown>;
+  candidates: number;
+  rescored: number;
+  unchanged: number;
+  dropped: number;
+  started_at: string;
+  finished_at: string;
+}
+
+export interface ScoreFactor {
+  dimension: Dimension;
+  label: string;
+  points: number;
+  evidence: string;
+}
+
+export interface ContactScore {
+  objective_key: string;
+  model_version: number;
+  score: number;
+  dimensions: Record<Dimension, number>;
+  positives: ScoreFactor[];
+  negatives: ScoreFactor[];
+  missing: string[];
+  confidence: Confidence;
+  recommended_action: string;
+  computed_at: string;
+}
+
+export interface RankedContact {
+  contact_id: string;
+  full_name: string | null;
+  position: string | null;
+  company_name: string | null;
+  country: string | null;
+  profile_url: string | null;
+  email: string | null;
+  status: string | null;
+  messages_sent: number;
+  messages_received: number;
+  last_message_at: string | null;
+  score: ContactScore;
+}
+
+export interface Ranking extends Page<RankedContact> {
+  objective_key: string;
+  model_version: number | null;
+  last_run: ScoreRun | null;
+  missing_counts: Record<string, number>;
+}
+
+export interface RankingQuery {
+  objective: string;
+  confidence?: Confidence;
+  missing?: string;
+  q?: string;
+  sort?: string;
+  order?: "asc" | "desc";
+  page: number;
+  page_size: number;
+}
+
+export interface ContactScores {
+  current: ContactScore[];
+  history: ContactScore[];
+}

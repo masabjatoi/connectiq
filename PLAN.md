@@ -518,6 +518,38 @@ Not done yet: applying runs inside the request (about 1.5k messages and 2.9k inv
 larger archive would need the worker); attachments are only flagged, not stored; the four later-phase files are counted,
 not imported; category fixes are still keyed by `profile_key`.
 
-## 19. Next candidates (not scheduled)
+## 19. Phase 8: daily objectives and explainable, objective-specific scoring
 
-Reminders for due follow-ups; country from a source the user chooses; Phase 8 (enrichment and objective scoring).
+Built and verified on 19 December 2026 on `feature/priorities-scoring` (branched from `feature/archive-import` once
+Phase 7 passed CI). Deterministic Python only: no LLM, no paid lookups. Company research and person research (the
+other half of the directive's Phase 8) wait for a decision on which sources to use.
+
+| # | Feature | Design |
+| --- | --- | --- |
+| 8.1 | Objectives | 12 built-in objectives in `priorities/objectives.py` (remote jobs in Pakistan, international remote, full-time, part-time, freelance/contract, founders, recruiters and hiring managers, referrals, consulting clients, startup collaborators, follow up with existing contacts, expand your network). Each is data: dimension weights, points per role category and seniority, title words, and how to find candidates. |
+| 8.2 | Daily objective | One per owner and day (`daily_objectives`): main and optional second objective, target countries, industries, company types, work arrangement, notes. The day is the browser's local date. A new day is pre-filled from the last one. |
+| 8.3 | Two stages | Stage 1: one SQL query finds candidates (role category, seniority, title pattern, conversation or not) and leaves out anyone marked do-not-contact or not interested. Country never removes anyone. Stage 2: `priorities/engine.py` scores each candidate. |
+| 8.4 | Four dimensions | Objective fit (role, title words, target country, industry, company size), opportunity (seniority, a current company), relationship (replies, messages, recency, how long connected), evidence (how much of what the score uses is known). Each signal belongs to one dimension, so nothing counts twice. The role counts for at most 85 points of fit, so preferences can still change the order. |
+| 8.5 | Explanations | Every score stores the factors that raised and lowered it (with points and the field they came from), what was missing, confidence, a suggested next step, the model version and the time. Unknown country is listed as missing and never counted against anyone; a company's headquarters is its own, smaller signal and never stands in for where the person lives. |
+| 8.6 | Confidence | Low with conflicting information or little evidence; high only with plenty of evidence and a verified position or company. Data that only comes from the LinkedIn export tops out at medium. |
+| 8.7 | Versions and history | `scoring_models` are versioned per owner and objective; a stored version is never edited (`POST /priorities/models/{objective}` adds the next one). Each contact has at most one current score per objective (partial unique index); a new version or new data replaces it and the old one stays as history. |
+| 8.8 | Change detection | Each score stores a hash of its inputs (contact data, weights, preferences, engine version, month). A run rescores only contacts whose hash changed. Runs for one owner are serialized with an advisory lock. |
+| 8.9 | Missing information | The ranking reports how many candidates lack each field and can be filtered to one, best-ranked first, so filling in the top of that list helps most. |
+| 8.10 | API | `GET /priorities/objectives`, `GET/PUT /priorities/day?date=`, `POST /priorities/runs`, `GET /priorities/ranking?objective=` (confidence, missing, search, sort by score or dimension), `GET /contacts/{id}/scores`, `GET/POST /priorities/models/{objective}`. |
+| 8.11 | Migration 0007 | New tables `daily_objectives`, `scoring_models`, `score_runs`, `contact_scores`. Changes no existing row; fully reversible (tested). |
+| 8.12 | Screens | Daily Priorities (objective form, ranking with filters and an explanation per person, a switch between main and second objective) and a "Priority scores" card on the contact page. Imports moved from Settings to the Dashboard (Import data: archive, connections CSV, review matches, history); Settings keeps rules, categories and the assistant. |
+
+**On the real contacts (a throwaway copy of the database):** a first run takes 0.3 to 4 seconds per objective (505
+founder candidates to all 5,928 for "expand your network"), a rerun with nothing changed 0.07 to 0.7 seconds, a ranking
+page 10 to 50 ms. No contact has a country, so "Remote jobs in Pakistan" and "International remote jobs" rank the same
+people until countries are filled in; the missing-information filter lists them best-ranked first. With the archive
+applied on that copy, "Follow up with existing contacts" finds the 417 people you've messaged and new messages rescored
+only the contacts they touched (379 of 4,856 for referrals).
+
+Not done yet: company intelligence and person research; editing weights in the app (the API exists); scores are a
+prioritization, not a measured probability, and the evaluation set (precision@K and so on) needs people you've reviewed.
+
+## 20. Next candidates (not scheduled)
+
+Reminders for due follow-ups; country from a source the user chooses; company and person research for Phase 8; an
+evaluation set for the rankings.

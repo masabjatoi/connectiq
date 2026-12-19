@@ -33,6 +33,10 @@ from app.db.session import get_engine
 from app.main import app
 
 TABLES = [
+    "contact_scores",
+    "score_runs",
+    "scoring_models",
+    "daily_objectives",
     "match_reviews",
     "messages",
     "invitations",
