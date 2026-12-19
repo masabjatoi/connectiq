@@ -1,10 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
+import { UploadOutlined } from "@ant-design/icons";
 import { Alert, Button, Card, Col, Empty, Row, Skeleton, Space, Statistic, Table, Tag, Typography } from "antd";
 import { Link, useNavigate } from "react-router-dom";
 
 import { api } from "../../api/client";
 import type { FieldName, FieldState } from "../../api/types";
 import { FIELD_LABEL, STATE_COLOR, STATE_LABEL } from "../../lib/provenance";
+import { ImportsSection } from "../imports/ImportsSection";
 
 const STATES: FieldState[] = ["manually_verified", "verified", "unverified", "inferred", "conflicting", "unknown"];
 
@@ -17,13 +19,18 @@ export function DashboardPage() {
   const d = board.data;
   if (d.network.contacts === 0) {
     return (
-      <Card>
-        <Empty description="No connections yet. Import your LinkedIn connections export to start.">
-          <Button type="primary" onClick={() => navigate("/settings")}>
-            Import connections
-          </Button>
-        </Empty>
-      </Card>
+      <Space direction="vertical" size="large" style={{ width: "100%" }}>
+        <Typography.Title level={3} style={{ margin: 0 }}>
+          Dashboard
+        </Typography.Title>
+        <Alert
+          type="info"
+          showIcon
+          message="No connections yet"
+          description="Import the archive LinkedIn sends you (it includes your connections and messages), or just your connections CSV."
+        />
+        <ImportsSection />
+      </Space>
     );
   }
   const n = d.network;
@@ -31,9 +38,14 @@ export function DashboardPage() {
 
   return (
     <Space direction="vertical" size="large" style={{ width: "100%" }}>
-      <Typography.Title level={3} style={{ margin: 0 }}>
-        Dashboard
-      </Typography.Title>
+      <Space style={{ width: "100%", justifyContent: "space-between" }} wrap>
+        <Typography.Title level={3} style={{ margin: 0 }}>
+          Dashboard
+        </Typography.Title>
+        <Link to="?import=archive">
+          <Button icon={<UploadOutlined />}>Import data</Button>
+        </Link>
+      </Space>
 
       <Card title="Network">
         <Row gutter={[16, 16]}>
@@ -84,7 +96,7 @@ export function DashboardPage() {
         <Col xs={24} lg={12}>
           <Card
             title="LinkedIn messages"
-            extra={<Link to="/settings?tab=archive">{d.messages.conversations ? "Archive imports" : "Import your archive"}</Link>}
+            extra={<Link to="?import=archive">{d.messages.conversations ? "Archive imports" : "Import your archive"}</Link>}
           >
             {d.messages.conversations ? (
               <Row gutter={[16, 16]}>
@@ -109,13 +121,13 @@ export function DashboardPage() {
                 style={{ marginTop: 12 }}
                 type="info"
                 showIcon
-                message={<Link to="/settings?tab=review">{d.messages.to_review} people from your conversations are waiting for review</Link>}
+                message={<Link to="?import=review">{d.messages.to_review} people from your conversations are waiting for review</Link>}
               />
             )}
           </Card>
         </Col>
         <Col xs={24} lg={12}>
-          <Card title="Latest import" extra={<Link to="/settings">All imports</Link>}>
+          <Card title="Latest import" extra={<Link to="?import=history">All imports</Link>}>
             {d.latest_import ? (
               <Space direction="vertical">
                 <Typography.Text strong>{d.latest_import.source_filename ?? "Connections file"}</Typography.Text>
@@ -138,6 +150,8 @@ export function DashboardPage() {
           </Card>
         </Col>
       </Row>
+
+      <ImportsSection />
     </Space>
   );
 }
