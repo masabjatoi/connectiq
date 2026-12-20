@@ -11,7 +11,7 @@ from app.core.errors import UnprocessableError
 from app.core.redis import get_redis
 from app.db.session import get_session
 from app.modules.assist import service
-from app.modules.assist.provider import get_provider
+from app.modules.assist.provider import Chain, get_provider
 from app.modules.assist.search import get_search
 from app.modules.auth.deps import current_user
 from app.modules.auth.models import User
@@ -22,11 +22,18 @@ from app.modules.rules import service as rules_service
 router = APIRouter(prefix="/api/v1", tags=["assist"])
 
 
+class ModelOut(BaseModel):
+    provider: str
+    model: str
+    resting_seconds: int  # 0 when ready; otherwise it failed lately and others are tried first
+
+
 class StatusOut(BaseModel):
     chat: bool
     research: bool
-    provider: str | None
+    provider: str | None  # the main model's
     model: str | None
+    models: list[ModelOut] = []  # the main model, then its fallbacks, in the order they're tried
 
 
 class MessageIn(BaseModel):
@@ -91,11 +98,17 @@ class ResearchOut(BaseModel):
 @router.get("/assist/status", response_model=StatusOut)
 def status(user: User = Depends(current_user)) -> StatusOut:
     provider = get_provider()
+    models = (
+        [ModelOut(provider=p, model=m, resting_seconds=round(r)) for p, m, r in provider.status()]
+        if isinstance(provider, Chain)
+        else ([ModelOut(provider=provider.name, model=provider.model, resting_seconds=0)] if provider else [])
+    )
     return StatusOut(
         chat=provider is not None,
         research=provider is not None and get_search() is not None,
-        provider=provider.name if provider else None,
-        model=provider.model if provider else None,
+        provider=models[0].provider if models else None,
+        model=models[0].model if models else None,
+        models=models,
     )
 
 

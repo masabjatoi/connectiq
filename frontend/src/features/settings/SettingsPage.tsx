@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Alert, Card, Descriptions, Empty, Skeleton, Space, Tabs, Tag, Typography } from "antd";
+import { Alert, Card, Descriptions, Empty, Skeleton, Space, Tabs, Tag, Tooltip, Typography } from "antd";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 import { api } from "../../api/client";
@@ -7,6 +7,13 @@ import { RulesTab } from "../workspace/RulesTab";
 import { PageHeader } from "../../components/PageHeader";
 
 /** Your classification rules and categories. Previews use your latest connections import. */
+/** "45 s", "3 min", "2 h". */
+function formatWait(seconds: number): string {
+  if (seconds < 60) return `${seconds} s`;
+  if (seconds < 3600) return `${Math.ceil(seconds / 60)} min`;
+  return `${Math.round(seconds / 3600)} h`;
+}
+
 function RulesSettings() {
   const navigate = useNavigate();
   const categories = useQuery({ queryKey: ["categories"], queryFn: api.categories, staleTime: Infinity });
@@ -47,10 +54,37 @@ function AssistantSettings() {
       <Descriptions size="small" bordered column={1}>
         <Descriptions.Item label="Chat">{s.chat ? <Tag color="green">On</Tag> : <Tag>Off</Tag>}</Descriptions.Item>
         <Descriptions.Item label="Research">{s.research ? <Tag color="green">On</Tag> : <Tag>Off</Tag>}</Descriptions.Item>
-        <Descriptions.Item label="Provider and model">{s.provider ? `${s.provider} · ${s.model ?? ""}` : "None"}</Descriptions.Item>
+        <Descriptions.Item label="Models">
+          {s.models.length === 0 ? (
+            "None"
+          ) : (
+            <Space direction="vertical" size={4}>
+              {s.models.map((m, i) => (
+                <Space key={`${m.provider}:${m.model}`} size={8} wrap>
+                  <Typography.Text type="secondary" style={{ fontVariantNumeric: "tabular-nums" }}>
+                    {i === 0 ? "Main" : `Fallback ${i}`}
+                  </Typography.Text>
+                  <span>
+                    {m.provider} · {m.model}
+                  </span>
+                  {m.resting_seconds > 0 ? (
+                    <Tooltip title="It failed lately (for example its free quota ran out), so the others are tried first until then.">
+                      <Tag color="orange">Resting {formatWait(m.resting_seconds)}</Tag>
+                    </Tooltip>
+                  ) : (
+                    <Tag color="green">Ready</Tag>
+                  )}
+                </Space>
+              ))}
+            </Space>
+          )}
+        </Descriptions.Item>
       </Descriptions>
       <Typography.Text type="secondary">
-        Keys are set in the server's <code>.env</code> file (GROQ_API_KEY, TAVILY_API_KEY), never in the browser. Everything else in ConnectIQ works without them.
+        When a model fails (its free quota is used up, it's down or too slow), the next one answers the same request, so
+        you don't have to wait. Set the order with ASSIST_FALLBACKS in the server's <code>.env</code> file; keys
+        (GROQ_API_KEY, TAVILY_API_KEY and any other provider's) are set there too, never in the browser. Everything else
+        in ConnectIQ works without them.
       </Typography.Text>
     </Space>
   );

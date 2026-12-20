@@ -20,6 +20,12 @@ x-backend-env: &backend-env
   GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-120b}
   OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434/v1}
   OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:8b}
+  # Fallback models, tried in order when the main one fails ("provider:model", comma separated).
+  ASSIST_FALLBACKS: ${ASSIST_FALLBACKS:-groq:openai/gpt-oss-20b,groq:qwen/qwen3.8-27b}
+  OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+  CEREBRAS_API_KEY: ${CEREBRAS_API_KEY:-}
+  GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+  MISTRAL_API_KEY: ${MISTRAL_API_KEY:-}
   TAVILY_API_KEY: ${TAVILY_API_KEY:-}
   # Public-profile lookup (Bright Data); either spelling works.
   BRIGHTDATA_API_KEY: ${BRIGHTDATA_API_KEY:-${BRIGHT_DATA_API_KEY:-}}

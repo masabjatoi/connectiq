@@ -8,7 +8,7 @@ import json
 import sys
 
 from app.config import get_settings
-from app.modules.assist.provider import AssistUnavailableError, get_provider
+from app.modules.assist.provider import AssistUnavailableError, Chain, Provider, get_provider
 from app.modules.assist.search import get_search
 
 ADD_TOOL = {
@@ -31,7 +31,13 @@ def check_model() -> bool:
     if provider is None:
         print(f"Model: OFF (ASSIST_PROVIDER={s.assist_provider}; Groq also needs GROQ_API_KEY)")
         return False
-    print(f"Model: {provider.name}, {provider.model}")
+    models = provider.models if isinstance(provider, Chain) else [provider]
+    results = [_check_one(m, fallback=i > 0) for i, m in enumerate(models)]
+    return results[0] or any(results)
+
+
+def _check_one(provider: Provider, *, fallback: bool) -> bool:
+    print(f"{'Fallback' if fallback else 'Model'}: {provider.name}, {provider.model}")
     messages: list[dict[str, object]] = [
         {"role": "system", "content": "Use the add tool for arithmetic, then answer with just the number."},
         {"role": "user", "content": "What is 2 plus 3?"},

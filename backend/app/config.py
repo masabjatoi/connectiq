@@ -58,6 +58,13 @@ class Settings(BaseSettings):
     groq_base_url: str = "https://api.groq.com/openai/v1"
     ollama_base_url: str = "http://host.docker.internal:11434/v1"
     ollama_model: str = "qwen3:8b"
+    # Models tried in order when the main one fails (quota used up, down, too slow, retired): "provider:model", comma
+    # separated. Providers: groq, ollama, openrouter, cerebras, gemini, mistral. One whose key isn't set is skipped.
+    assist_fallbacks: str = "groq:openai/gpt-oss-20b,groq:qwen/qwen3.8-27b"
+    openrouter_api_key: SecretStr | None = None
+    cerebras_api_key: SecretStr | None = None
+    gemini_api_key: SecretStr | None = None
+    mistral_api_key: SecretStr | None = None
     tavily_api_key: SecretStr | None = None
     tavily_base_url: str = "https://api.tavily.com"
     assist_timeout_seconds: int = 60

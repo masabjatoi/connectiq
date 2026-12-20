@@ -307,11 +307,20 @@ export interface BuiltinRules {
   abbreviations: Record<string, string>;
 }
 
+export interface AssistModel {
+  provider: string;
+  model: string;
+  /** 0 when ready; otherwise it failed lately (e.g. its quota ran out) and the others are tried first. */
+  resting_seconds: number;
+}
+
 export interface AssistStatus {
   chat: boolean;
   research: boolean;
   provider: string | null;
   model: string | null;
+  /** The main model, then its fallbacks, in the order they're tried. */
+  models: AssistModel[];
 }
 
 export interface ChatStep {
