@@ -32,6 +32,7 @@ from app.modules.contacts.models import (
     ContactFact,
     ImportBatch,
 )
+from app.modules.enrichment import geo
 from app.modules.jobs.models import ProcessingJob
 
 _TIER = {"manually_verified": 4, "verified": 3, "unverified": 2, "inferred": 1}
@@ -70,6 +71,8 @@ def same_value(field_name: str, a: str | None, b: str | None) -> bool:
         return a is b
     if field_name == "company":
         return company_key(a) == company_key(b)
+    if field_name == "city":
+        return (geo.standard_city(a) or a).casefold() == (geo.standard_city(b) or b).casefold()
     return " ".join(a.split()).casefold() == " ".join(b.split()).casefold()
 
 
@@ -208,14 +211,16 @@ def _refresh_chunk(db: Session, owner_id: uuid.UUID, ids: list[uuid.UUID]) -> No
             row, observed = latest[contact.latest_connection_id]
         imported = import_candidates(row, observed) if row is not None else {}
         resolved = resolve_all(facts[contact.id], imported)
+        city = geo.standard_city(resolved["city"].value)  # None for a province such as "Punjab"
         values: dict[str, Any] = {
             "id": contact.id,
             "position": resolved["position"].value,
             "company_name": resolved["company"].value,
             "email": resolved["email"].value,
             "country": resolved["country"].value,
-            "city": resolved["city"].value,
-            "field_status": {name: r.state for name, r in resolved.items()},
+            "city": city,
+            "field_status": {name: r.state for name, r in resolved.items()}
+            | ({"city": "unknown"} if city is None and resolved["city"].value else {}),
         }
         if row is not None:
             values.update(

@@ -8,6 +8,7 @@ nothing about where someone is, so it gives no answer.
 """
 
 import re
+import unicodedata
 from dataclasses import dataclass
 from functools import lru_cache
 
@@ -391,3 +392,80 @@ def find(text: str | None) -> Place | None:
     if len(found) != 1:
         return None
     return next(iter(found.values()))
+
+
+# Other names people and providers use for a city: the key is folded (lower case, no macrons).
+CITY_ALIASES: dict[str, str] = {
+    "lyallpur": "Faisalabad",
+    "pindi": "Rawalpindi",
+    "karachi city": "Karachi",
+    "lahore city": "Lahore",
+    "lahore cantt": "Lahore",
+    "lahore cantonment": "Lahore",
+    "islamabad capital territory": "Islamabad",
+    "federal capital": "Islamabad",
+    "karachi central": "Karachi",
+    "karachi east": "Karachi",
+    "karachi west": "Karachi",
+    "karachi south": "Karachi",
+    "korangi": "Karachi",
+    "malir": "Karachi",
+    "bangalore": "Bengaluru",
+    "bombay": "Mumbai",
+}
+# Provinces and states a profile may give instead of a city: not a city, so no city is recorded.
+REGIONS: frozenset[str] = frozenset(
+    {
+        "punjab",
+        "sindh",
+        "khyber pakhtunkhwa",
+        "balochistan",
+        "gilgit-baltistan",
+        "azad kashmir",
+        "azad jammu and kashmir",
+        "federally administered tribal areas",
+    }
+)
+# Administrative words around a city name ("Lahore District", "Greater London", "Dallas-Fort Worth Metroplex").
+_CITY_AFFIXES = re.compile(
+    r"^(greater)\s+|\s+(district|division|tehsil|capital territory|metropolitan area|metro area|metroplex|bay area|region|area)$",
+    re.IGNORECASE,
+)
+
+
+def _fold(text: str) -> str:
+    """Lower case without macrons and other accents, for comparing spellings: "Islāmābād" -> "islamabad"."""
+    decomposed = unicodedata.normalize("NFKD", text)
+    return "".join(ch for ch in decomposed if not unicodedata.combining(ch)).casefold()
+
+
+@lru_cache(maxsize=1)
+def _city_keys() -> dict[str, str]:
+    keys = {_fold(c): c for c in CITIES}
+    keys.update({k: v for k, v in CITY_ALIASES.items()})
+    return keys
+
+
+def standard_city(value: str | None) -> str | None:
+    """One spelling per city: "Lahore District" and "Lahore" -> "Lahore", "Islāmābād" -> "Islamabad".
+
+    A city ConnectIQ knows gets its standard name; any other keeps its own words, with only administrative words
+    ("District", "Division", "Greater") and macrons taken off. None when nothing is left, or it is a country.
+    """
+    if not value or not value.strip():
+        return None
+    text = " ".join(value.split(",")[0].split())
+    while True:
+        trimmed = _CITY_AFFIXES.sub("", text).strip()
+        if trimmed == text:
+            break
+        text = trimmed
+    if not text or is_country(text) or _fold(text) in REGIONS:
+        return None
+    known = _city_keys().get(_fold(text))
+    if known:
+        return known
+    # Macrons (U+0304) are a transliteration habit, not part of how the name is written in English.
+    return unicodedata.normalize(
+        "NFC", "".join(ch for ch in unicodedata.normalize("NFD", text) if ch != "\u0304")
+    )

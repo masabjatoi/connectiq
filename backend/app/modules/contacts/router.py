@@ -24,6 +24,7 @@ from app.modules.contacts.schemas import (
     FieldName,
     ImportBatchOut,
 )
+from app.modules.enrichment import geo
 
 router = APIRouter(prefix="/api/v1", tags=["contacts"])
 
@@ -54,6 +55,7 @@ def list_contacts(
     seniority: list[str] = Query([], max_length=10),
     company_id: uuid.UUID | None = Query(None),
     country: list[str] = Query([], max_length=50),
+    city: list[str] = Query([], max_length=50, description="Exact standard city names, e.g. Lahore"),
     has_email: bool | None = Query(None),
     missing: list[FieldName] = Query([], max_length=5),
     field: FieldName | None = Query(None),
@@ -77,6 +79,7 @@ def list_contacts(
         seniority=tuple(seniority),
         company_id=company_id,
         country=service.country_names(country),
+        city=tuple(dict.fromkeys(c for c in (geo.standard_city(v) for v in city) if c)),
         has_email=has_email,
         missing=tuple(missing),
         field=field,

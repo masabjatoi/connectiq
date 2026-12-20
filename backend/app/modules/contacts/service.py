@@ -19,6 +19,7 @@ from app.modules.contacts.models import FIELDS, Company, Contact, ContactFact, E
 from app.modules.contacts.schemas import (
     AuditOut,
     CandidateOut,
+    CityOut,
     CompanyDetail,
     CompanyRef,
     CompanyRow,
@@ -32,6 +33,7 @@ from app.modules.contacts.schemas import (
     ImportBatchOut,
     ImportRowOut,
 )
+from app.modules.enrichment import geo
 from app.modules.jobs.models import ProcessingJob
 from app.modules.outreach.models import STATUSES as OUTREACH_STATUSES
 from app.modules.outreach.models import Outreach
@@ -42,6 +44,7 @@ CONTACT_SORTS: dict[str, Any] = {
     "company": func.lower(Contact.company_name),
     "position": func.lower(Contact.position),
     "country": func.lower(Contact.country),
+    "city": func.lower(Contact.city),
     "connected_on": Contact.connected_on,
     "updated": Contact.updated_at,
     "last_message": Contact.last_message_at,
@@ -57,6 +60,7 @@ class ContactFilters:
     seniority: tuple[str, ...] = ()
     company_id: uuid.UUID | None = None
     country: tuple[str, ...] = ()
+    city: tuple[str, ...] = ()  # exact standard city names
     has_email: bool | None = None
     missing: tuple[str, ...] = ()  # fields with no value
     field: str | None = None  # with state: contacts whose field is in that state
@@ -114,6 +118,8 @@ def _contacts_query(db: Session, owner_id: uuid.UUID, f: ContactFilters) -> Sele
         stmt = stmt.where(Contact.company_id == f.company_id)
     if f.country:  # exact: the person's resolved country, never a word in their title or company
         stmt = stmt.where(Contact.country.in_(f.country))
+    if f.city:
+        stmt = stmt.where(Contact.city.in_(f.city))
     if f.industries:
         in_industry = select(Company.id).where(
             Company.owner_id == owner_id, func.lower(Company.industry).in_([i.lower() for i in f.industries])
@@ -173,6 +179,12 @@ def facets(db: Session, owner_id: uuid.UUID) -> ContactFacets:
             .group_by(Contact.country)
         ).all()
     )
+    cities = db.execute(
+        select(Contact.city, Contact.country, func.count())
+        .where(Contact.owner_id == owner_id, Contact.city.is_not(None))
+        .group_by(Contact.city, Contact.country)
+        .order_by(func.count().desc(), Contact.city)
+    ).all()
     industries = db.execute(
         select(Company.industry, func.count(Contact.id))
         .join(Contact, Contact.company_id == Company.id)
@@ -196,6 +208,7 @@ def facets(db: Session, owner_id: uuid.UUID) -> ContactFacets:
             CountryOut(name=c.name, code=c.code, count=by_country.get(c.name, 0))
             for c in countries.all_countries()
         ],
+        cities=[CityOut(name=c, country=k, count=n) for c, k, n in cities],
         industries=[FacetOut(key=i, label=i, count=n) for i, n in industries],
         outreach_statuses=[FacetOut(key="none", label="Never contacted", count=int(total) - int(reached))]
         + [FacetOut(key=k, label=label, count=in_outreach.get(k, 0)) for k, label in OUTREACH_STATUSES],
@@ -300,7 +313,7 @@ def contact_detail(db: Session, owner_id: uuid.UUID, contact_id: uuid.UUID) -> C
         fields.append(
             FieldOut(
                 field=name,
-                value=r.value,
+                value=geo.standard_city(r.value) if name == "city" else r.value,  # as the list shows it
                 state=r.state,
                 source=r.winner.source if r.winner else None,
                 observed_at=(

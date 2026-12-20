@@ -457,6 +457,7 @@ export interface ContactQuery {
   seniority?: string[];
   company_id?: string;
   country?: string[];
+  city?: string[];
   has_email?: boolean;
   missing?: FieldName[];
   field?: FieldName;
@@ -486,8 +487,15 @@ export interface Facet {
   count: number;
 }
 
+export interface CityFacet {
+  name: string;
+  country: string | null;
+  count: number;
+}
+
 export interface ContactFacets {
   countries: Country[];
+  cities: CityFacet[];
   industries: Facet[];
   outreach_statuses: Facet[];
 }

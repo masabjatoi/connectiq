@@ -16,6 +16,12 @@ class CountryOut(BaseModel):
     count: int = 0  # your people with this country
 
 
+class CityOut(BaseModel):
+    name: str  # the standard city name, as stored
+    country: str | None
+    count: int  # your people in this city
+
+
 class FacetOut(BaseModel):
     key: str
     label: str
@@ -26,6 +32,7 @@ class ContactFacets(BaseModel):
     """The values the people filters offer, from the same data the filters match against."""
 
     countries: list[CountryOut]  # every country, with how many of your people are there
+    cities: list[CityOut]  # the cities your people are in, most people first
     industries: list[FacetOut]
     outreach_statuses: list[FacetOut]
 

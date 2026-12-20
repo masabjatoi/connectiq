@@ -483,3 +483,52 @@ def test_country_is_standard_exact_and_never_text(user_client: TestClient, sent:
     r = user_client.get(f"{API}/search", params={**today, "q": "people in Narnia"}).json()
     assert r["interpreted_as"] is None  # not a country: an ordinary text search, which finds nothing
     assert all(g["total"] == 0 for g in r["groups"])
+
+
+def test_cities_have_one_spelling_and_filter_exactly(user_client: TestClient, sent: list[Any]) -> None:
+    completed_job(user_client)
+    people = _by_name(user_client)
+    grace, alan, ada = people["Grace Hopper"], people["Alan Turing"], people["Ada Lovelace"]
+    owner = uuid.UUID(user_client.get(f"{API}/auth/me").json()["id"])
+
+    def found(contact: dict[str, Any], city: str, source: str = "provider") -> NewFact:
+        return NewFact(uuid.UUID(contact["id"]), "city", city, "unverified", source)
+
+    with unit_of_work() as db:
+        facts.add(
+            db,
+            owner,
+            [
+                NewFact(uuid.UUID(grace["id"]), "country", "Pakistan", "unverified", "provider"),
+                found(grace, "Lahore District"),
+                found(grace, "Lahore", "research"),  # another spelling of the same city: no conflict
+                NewFact(uuid.UUID(alan["id"]), "country", "Pakistan", "unverified", "provider"),
+                found(alan, "Islāmābād"),
+                NewFact(uuid.UUID(ada["id"]), "country", "Pakistan", "unverified", "provider"),
+                found(ada, "Punjab"),  # a province, not a city
+            ],
+        )
+
+    detail = _detail(user_client, grace["id"])
+    assert _field(detail, "city")["value"] == "Lahore"
+    assert _field(detail, "city")["state"] == "unverified"  # not "conflicting"
+    assert _field(_detail(user_client, alan["id"]), "city")["value"] == "Islamabad"
+    assert _field(_detail(user_client, ada["id"]), "city")["value"] is None
+    assert [
+        c["field_status"]["city"] for c in _contacts(user_client, missing="city") if c["id"] == ada["id"]
+    ] == ["unknown"]
+
+    assert [c["full_name"] for c in _contacts(user_client, city="Lahore")] == ["Grace Hopper"]
+    assert [c["full_name"] for c in _contacts(user_client, city="Lahore District")] == ["Grace Hopper"]
+    assert [c["full_name"] for c in _contacts(user_client, city=["Lahore", "Islamabad"], sort="city")] == [
+        "Alan Turing",
+        "Grace Hopper",
+    ]
+    assert _contacts(user_client, city="Karachi") == []
+    assert len(_contacts(user_client, country="Pakistan")) == 3
+
+    cities = user_client.get(f"{API}/contacts/facets").json()["cities"]
+    assert {(c["name"], c["country"], c["count"]) for c in cities} == {
+        ("Lahore", "Pakistan", 1),
+        ("Islamabad", "Pakistan", 1),
+    }

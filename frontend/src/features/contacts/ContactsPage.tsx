@@ -50,6 +50,7 @@ function queryFrom(params: URLSearchParams): ContactQuery {
     seniority: list("seniority"),
     company_id: params.get("company_id") ?? undefined,
     country: list("country"),
+    city: list("city"),
     has_email: bool("has_email"),
     missing: list("missing") as FieldName[],
     field: (params.get("field") as FieldName | null) ?? undefined,
@@ -84,7 +85,7 @@ function Value({
       </Typography.Text>
     );
   return (
-    <Space size={4}>
+    <Space size={[4, 2]} wrap>
       <span>{value}</span>
       {state !== "unverified" && (
         <Tooltip title={STATE_HELP[state]}>
@@ -152,9 +153,20 @@ export function ContactsPage() {
       count: c.count,
       search: `${c.name} ${c.code}`,
     }));
+  // Cities of the chosen countries (all cities when no country is chosen), most people first.
+  const cityOptions = (facets.data?.cities ?? [])
+    .filter((c) => !query.country?.length || (c.country !== null && query.country.includes(c.country)))
+    .map((c) => ({
+      value: c.name,
+      label: c.name,
+      count: c.count,
+      country: c.country,
+      search: `${c.name} ${c.country ?? ""}`,
+    }));
   const narrow = !Grid.useBreakpoint().md;
   const extra = [
     "country",
+    "city",
     "industry",
     "outreach",
     "connected_from",
@@ -215,8 +227,16 @@ export function ContactsPage() {
     {
       title: "Country",
       key: "country",
+      width: 150,
       sorter: true,
       render: (_, r) => <Value row={r} field="country" value={r.country} />,
+    },
+    {
+      title: "City",
+      key: "city",
+      width: 140,
+      sorter: true,
+      render: (_, r) => <Value row={r} field="city" value={r.city} />,
     },
     {
       title: "Categories",
@@ -296,7 +316,38 @@ export function ContactsPage() {
                   </Space>
                 )}
                 maxTagCount="responsive"
-                onChange={(v: string[]) => update({ country: v })}
+                onChange={(v: string[]) => {
+                  // Keep only the chosen cities that are in the chosen countries.
+                  const where = new Map((facets.data?.cities ?? []).map((c) => [c.name, c.country]));
+                  const city = v.length ? (query.city ?? []).filter((c) => v.includes(where.get(c) ?? "")) : query.city;
+                  update({ country: v, city });
+                }}
+              />
+              <Select
+                mode="multiple"
+                allowClear
+                showSearch
+                placeholder="City"
+                aria-label="City"
+                style={{ minWidth: 180 }}
+                value={query.city}
+                loading={facets.isLoading}
+                options={cityOptions}
+                optionFilterProp="search"
+                notFoundContent={query.country?.length ? "No cities known for these countries yet" : "No cities known yet"}
+                optionRender={(o) => (
+                  <Space style={{ width: "100%", justifyContent: "space-between" }}>
+                    <span>
+                      {o.label}
+                      {!query.country?.length && o.data.country && (
+                        <Typography.Text type="secondary"> · {o.data.country}</Typography.Text>
+                      )}
+                    </span>
+                    <Typography.Text type="secondary">{o.data.count}</Typography.Text>
+                  </Space>
+                )}
+                maxTagCount="responsive"
+                onChange={(v: string[]) => update({ city: v })}
               />
               <Select
                 mode="multiple"
@@ -490,7 +541,7 @@ export function ContactsPage() {
         loading={contacts.isFetching}
         dataSource={contacts.data?.items}
         columns={columns}
-        scroll={{ x: 1000 }}
+        scroll={{ x: 1180 }}
         sticky={{ getContainer: mainScroller }}
         locale={{ emptyText: "No connections match these filters." }}
         pagination={{
