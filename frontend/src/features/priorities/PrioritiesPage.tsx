@@ -10,6 +10,7 @@ import { localDate } from "../../lib/dates";
 import { useDebounced } from "../../lib/useDebounced";
 import { StartOutreachButton } from "../outreach/StartOutreachButton";
 import { CountryCell } from "./CountryCell";
+import { RankingProfileLookup } from "./ProfileLookup";
 import { CONFIDENCE_COLOR, ScoreExplanation, scoreColor } from "./ScoreExplanation";
 
 const COMPANY_TYPES = [
@@ -101,6 +102,7 @@ function RankingTable({ objective, label }: { objective: string; label: string }
         <Select allowClear placeholder="Missing information" style={{ width: 230 }} value={missing} onChange={setMissing} options={missingOptions} />
         <Select style={{ width: 170 }} value={sort} onChange={setSort} options={SORTS.map((s) => ({ ...s, label: `Sort: ${s.label}` }))} />
       </Space>
+      <RankingProfileLookup objective={objective} />
       {missing && (
         <Alert
           type="info"

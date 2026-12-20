@@ -89,6 +89,7 @@ def add(db: Session, owner_id: uuid.UUID, items: Sequence[NewFact]) -> list[Cont
         if f.evidence_url:
             evidence = Evidence(id=uuid7(), owner_id=owner_id, kind="url", url=f.evidence_url[:2000])
             db.add(evidence)
+            db.flush()  # the evidence row must exist before the fact that points at it
             evidence_id = evidence.id
         if f.source in MANUAL_SOURCES:
             supersede_manual(db, owner_id, f.contact_id, f.field)

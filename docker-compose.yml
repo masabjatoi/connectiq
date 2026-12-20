@@ -21,6 +21,9 @@ x-backend-env: &backend-env
   OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434/v1}
   OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:8b}
   TAVILY_API_KEY: ${TAVILY_API_KEY:-}
+  # Public-profile lookup (Bright Data); either spelling works.
+  BRIGHTDATA_API_KEY: ${BRIGHTDATA_API_KEY:-${BRIGHT_DATA_API_KEY:-}}
+  BRIGHTDATA_PRICE_PER_PROFILE: ${BRIGHTDATA_PRICE_PER_PROFILE:-}
   # Optional prices for the AI usage cost estimate (empty: counts only).
   LLM_PRICE_INPUT_PER_MTOK: ${LLM_PRICE_INPUT_PER_MTOK:-}
   LLM_PRICE_OUTPUT_PER_MTOK: ${LLM_PRICE_OUTPUT_PER_MTOK:-}

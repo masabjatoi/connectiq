@@ -171,6 +171,8 @@ class Contact(IdMixin, TimestampMixin, Base):
     first_message_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_message_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_reply_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # When the public LinkedIn profile was last looked up (profile lookup), found or not.
+    profile_looked_up_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 Index("ix_contacts_owner_country", Contact.owner_id, func.lower(Contact.country))

@@ -163,12 +163,20 @@ def get_run(db: Session, owner_id: uuid.UUID, run_id: uuid.UUID) -> EnrichmentRu
     return run
 
 
-def latest_run(db: Session, owner_id: uuid.UUID) -> EnrichmentRun | None:
+def latest_run(db: Session, owner_id: uuid.UUID, kind: str = "company_research") -> EnrichmentRun | None:
     return db.scalars(
         select(EnrichmentRun)
-        .where(EnrichmentRun.owner_id == owner_id)
+        .where(EnrichmentRun.owner_id == owner_id, EnrichmentRun.kind == kind)
         .order_by(EnrichmentRun.created_at.desc())
     ).first()
+
+
+def busy_run(db: Session, owner_id: uuid.UUID, kind: str) -> uuid.UUID | None:
+    return db.scalar(
+        select(EnrichmentRun.id).where(
+            EnrichmentRun.owner_id == owner_id, EnrichmentRun.kind == kind, EnrichmentRun.status.in_(ACTIVE)
+        )
+    )
 
 
 def start(
@@ -180,9 +188,7 @@ def start(
         )
     if use_web and get_search() is None:
         raise UnprocessableError("enrichment.no_web", "Checking on the web needs a Tavily key in .env.")
-    busy = db.scalar(
-        select(EnrichmentRun.id).where(EnrichmentRun.owner_id == owner_id, EnrichmentRun.status.in_(ACTIVE))
-    )
+    busy = busy_run(db, owner_id, "company_research")
     if busy is not None:
         raise ConflictError(
             "enrichment.busy", "A research run is already going.", details={"run_id": str(busy)}
@@ -194,7 +200,7 @@ def start(
         id=uuid7(),
         owner_id=owner_id,
         use_web=use_web,
-        company_ids=[str(c) for c in p.company_ids],
+        item_ids=[str(c) for c in p.company_ids],
         total=len(p.company_ids),
         summary={"people": p.people, "min_people": min_people, "redo": redo},
     )
@@ -268,7 +274,7 @@ def process_batch(run_id: uuid.UUID) -> bool:
         if run.status == "queued":
             run.status, run.started_at = "processing", _now()
         owner_id = run.owner_id
-        todo = [uuid.UUID(c) for c in run.company_ids[run.processed : run.processed + research.BATCH]]
+        todo = [uuid.UUID(c) for c in run.item_ids[run.processed : run.processed + research.BATCH]]
         use_web = run.use_web
         if not todo:
             run.status, run.finished_at = "completed", _now()

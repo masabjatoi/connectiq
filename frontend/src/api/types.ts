@@ -504,10 +504,13 @@ export interface EnrichmentCoverage {
   industry_by_status: Record<string, number>;
   ai_ready: boolean;
   web_ready: boolean;
+  contacts_looked_up: number;
+  profiles_ready: boolean;
 }
 
 export interface EnrichmentRun {
   id: string;
+  kind: "company_research" | "profile_lookup";
   status: "queued" | "processing" | "completed" | "failed" | "stopped";
   use_web: boolean;
   total: number;
@@ -527,6 +530,21 @@ export interface EnrichmentRun {
 export interface EnrichmentStatus {
   coverage: EnrichmentCoverage;
   latest_run: EnrichmentRun | null;
+  latest_profile_run: EnrichmentRun | null;
+}
+
+// Public-profile lookup (Bright Data): the top of a ranking, or chosen people.
+export interface ProfileLookupInput {
+  objective?: string;
+  contact_ids?: string[];
+  limit: number;
+  redo: boolean;
+}
+
+export interface ProfileEstimate {
+  profiles: number;
+  cost: number | null;
+  ready: boolean;
 }
 
 export interface DetectCountriesResult {
