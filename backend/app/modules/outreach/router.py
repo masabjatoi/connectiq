@@ -19,6 +19,7 @@ from app.modules.outreach.schemas import (
     DraftIn,
     FollowUpOut,
     FollowUpsOut,
+    LogMessageIn,
     MessageOut,
     OptionOut,
     OptionsOut,
@@ -113,6 +114,31 @@ def create(
         objective_key=body.objective_key,
         notes=body.notes,
         with_draft=body.with_draft,
+        today=today,
+        opportunity_id=body.opportunity_id,
+    )
+    return _full(db, user.id, o.id, today)
+
+
+@router.post("/outreach/log", response_model=OutreachOut, status_code=status.HTTP_201_CREATED)
+def log_message(
+    body: LogMessageIn,
+    today: date = Today,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_session),
+) -> OutreachOut:
+    """Log an email or message you already sent or received. ConnectIQ sends nothing."""
+    o, _ = service.log_message(
+        db,
+        user.id,
+        body.contact_id,
+        purpose=body.purpose,
+        channel=body.channel,
+        direction=body.direction,
+        body=body.body,
+        occurred_at=body.occurred_at,
+        response=body.response,
+        subject=body.subject,
         today=today,
         opportunity_id=body.opportunity_id,
     )

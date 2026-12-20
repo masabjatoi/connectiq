@@ -2,6 +2,15 @@
 // on every call, and errors turned into ApiError with the server's code and plain message.
 
 import type {
+  Activity,
+  ActivityInput,
+  ActivityOptions,
+  ActivityPage,
+  ActivityReport,
+  LogMessageInput,
+  LogPage,
+  SearchResult,
+  Work,
   ProfileEstimate,
   ProfileLookupInput,
   CompanyFacts,
@@ -291,6 +300,38 @@ export const api = {
     request<OutreachMessage>("POST", `/outreach/${id}/messages/${messageId}/sent`, { json: { sent_at: sentAt } }),
   logReply: (id: string, body: string, response: string, receivedAt: string | null) =>
     request<OutreachMessage>("POST", `/outreach/${id}/replies`, { json: { body, response, received_at: receivedAt } }),
+  activityOptions: () => request<ActivityOptions>("GET", "/activities/options"),
+  activities: (today: string, q: Record<string, string | number | boolean | undefined | null>) => {
+    const params = new URLSearchParams({ today });
+    for (const [k, v] of Object.entries(q)) if (v !== undefined && v !== null && v !== "") params.set(k, String(v));
+    return request<ActivityPage>("GET", "/activities", { params });
+  },
+  activity: (today: string, id: string) => request<Activity>("GET", `/activities/${id}`, { params: new URLSearchParams({ today }) }),
+  createActivity: (today: string, body: ActivityInput) =>
+    request<Activity>("POST", "/activities", { json: body, params: new URLSearchParams({ today }) }),
+  updateActivity: (today: string, id: string, body: ActivityInput) =>
+    request<Activity>("PATCH", `/activities/${id}`, { json: body, params: new URLSearchParams({ today }) }),
+  deleteActivity: (id: string) => request<void>("DELETE", `/activities/${id}`),
+  work: (today: string) => request<Work>("GET", "/work", { params: new URLSearchParams({ today }) }),
+  activityLog: (today: string, q: Record<string, string | number | undefined | null>) => {
+    const params = new URLSearchParams({ today });
+    for (const [k, v] of Object.entries(q)) if (v !== undefined && v !== null && v !== "") params.set(k, String(v));
+    return request<LogPage>("GET", "/activity-log", { params });
+  },
+  activityReport: (today: string, period: string) =>
+    request<ActivityReport>("GET", "/activity/report", { params: new URLSearchParams({ today, period }) }),
+  search: (today: string, q: string, limit = 5, types?: string) => {
+    const params = new URLSearchParams({ today, q, limit: String(limit) });
+    if (types) params.set("types", types);
+    return request<SearchResult>("GET", "/search", { params });
+  },
+  searchFull: (today: string, q: string, f: { types?: string; since?: string; until?: string }) => {
+    const params = new URLSearchParams({ today, q, limit: "20" });
+    for (const [k, v] of Object.entries(f)) if (v) params.set(k, v);
+    return request<SearchResult>("GET", "/search", { params });
+  },
+  logMessage: (today: string, body: LogMessageInput) =>
+    request<unknown>("POST", "/outreach/log", { json: body, params: new URLSearchParams({ today }) }),
   followUps: (today: string) => request<FollowUps>("GET", "/follow-ups", { params: new URLSearchParams({ today }) }),
   careerOptions: () => request<CareerOptions>("GET", "/career/options"),
   opportunities: (today: string, q: OpportunityQuery) =>

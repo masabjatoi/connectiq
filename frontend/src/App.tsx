@@ -16,6 +16,9 @@ import { DashboardPage } from "./features/dashboard/DashboardPage";
 import { FollowUpsPage } from "./features/outreach/FollowUpsPage";
 import { OutreachPage } from "./features/outreach/OutreachPage";
 import { PrioritiesPage } from "./features/priorities/PrioritiesPage";
+import { ActivityPage } from "./features/activity/ActivityPage";
+import { SearchPage } from "./features/activity/SearchPage";
+import { WorkPage } from "./features/activity/WorkPage";
 import { SettingsPage } from "./features/settings/SettingsPage";
 
 export function App() {
@@ -68,6 +71,9 @@ export function App() {
           <Route path="outreach" element={<OutreachPage />} />
           <Route path="follow-ups" element={<FollowUpsPage />} />
           <Route path="settings" element={<SettingsPage />} />
+          <Route path="work" element={<WorkPage />} />
+          <Route path="activity" element={<ActivityPage />} />
+          <Route path="search" element={<SearchPage />} />
           <Route path="opportunities" element={<OpportunitiesPage />} />
           <Route path="saved-posts" element={<SavedPostsPage />} />
           <Route path="career" element={<CareerPage />} />

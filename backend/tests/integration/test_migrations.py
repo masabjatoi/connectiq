@@ -471,3 +471,30 @@ def test_0011_renames_run_items_and_downgrades(scratch_url: str) -> None:
             assert conn.execute(text("SELECT company_ids FROM enrichment_runs")).scalar() == ["a"]
     finally:
         engine.dispose()
+
+
+def test_0012_adds_activities_and_downgrades(scratch_url: str) -> None:
+    config = Config("alembic.ini")
+    command.upgrade(config, "0001")
+    _insert_old_results(scratch_url)
+    command.upgrade(config, "0011")
+    engine = create_engine(scratch_url)
+    with engine.connect() as conn:
+        before = conn.execute(text("SELECT id, full_name, field_status FROM contacts ORDER BY id")).all()
+    command.upgrade(config, "0012")
+
+    def has_activities() -> bool:
+        with engine.connect() as conn:
+            return bool(conn.execute(text("SELECT to_regclass('public.activities') IS NOT NULL")).scalar())
+
+    try:
+        with engine.connect() as conn:
+            assert (
+                conn.execute(text("SELECT id, full_name, field_status FROM contacts ORDER BY id")).all()
+                == before
+            )
+        assert has_activities()
+        command.downgrade(config, "0011")
+        assert not has_activities()
+    finally:
+        engine.dispose()

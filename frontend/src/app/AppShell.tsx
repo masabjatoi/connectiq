@@ -2,6 +2,8 @@ import {
   ApartmentOutlined,
   BarChartOutlined,
   BookOutlined,
+  CheckSquareOutlined,
+  HistoryOutlined,
   CalendarOutlined,
   DashboardOutlined,
   FlagOutlined,
@@ -16,6 +18,8 @@ import type { ReactNode } from "react";
 import { useState } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 
+import { GlobalSearch } from "../features/activity/GlobalSearch";
+
 export interface NavItem {
   path: string;
   label: string;
@@ -26,11 +30,13 @@ export interface NavItem {
 export const NAV: NavItem[] = [
   { path: "/", label: "Dashboard", icon: <DashboardOutlined /> },
   { path: "/priorities", label: "Daily Priorities", icon: <FlagOutlined /> },
+  { path: "/work", label: "My Work", icon: <CheckSquareOutlined /> },
   { path: "/connections", label: "Connections", icon: <TeamOutlined /> },
   { path: "/companies", label: "Companies", icon: <ApartmentOutlined /> },
   { path: "/opportunities", label: "Opportunities", icon: <SolutionOutlined /> },
   { path: "/outreach", label: "Outreach CRM", icon: <MessageOutlined /> },
   { path: "/follow-ups", label: "Follow-ups", icon: <CalendarOutlined /> },
+  { path: "/activity", label: "Activity", icon: <HistoryOutlined /> },
   { path: "/saved-posts", label: "Saved Posts", icon: <BookOutlined /> },
   { path: "/career", label: "Career & Resume", icon: <ProfileOutlined /> },
   { path: "/analytics", label: "Analytics", icon: <BarChartOutlined /> },
@@ -73,8 +79,9 @@ export function AppShell({ email, onSignOut, signingOut }: { email: string; onSi
       </Layout.Sider>
       <Layout>
         <Layout.Header
-          style={{ background: "#fff", borderBottom: "1px solid #eee", display: "flex", alignItems: "center", justifyContent: "flex-end", padding: "0 24px" }}
+          style={{ background: "#fff", borderBottom: "1px solid #eee", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, padding: "0 24px" }}
         >
+          <GlobalSearch />
           <Space>
             <Typography.Text type="secondary">{email}</Typography.Text>
             <Button onClick={onSignOut} loading={signingOut}>

@@ -1,6 +1,7 @@
 """Import every model so Alembic and the tests see the whole schema."""
 
 from app.db.base import Base
+from app.modules.activity.models import Activity
 from app.modules.archive.models import (
     ArchiveFile,
     ArchiveImport,
@@ -33,6 +34,7 @@ from app.modules.usage.models import UsageEvent
 __all__ = [
     "CompanyFact",
     "EnrichmentRun",
+    "Activity",
     "InterviewStage",
     "Opportunity",
     "RankingFeedback",

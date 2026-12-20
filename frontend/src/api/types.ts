@@ -1212,3 +1212,200 @@ export interface Evaluation {
   outcomes: { top: number; reached: number; replied: number; positive: number };
   by_version: { version: number | null; judged: number; relevant: number }[];
 }
+
+// Phase 11: activities, work, the activity log and report, global search.
+export interface Ref {
+  id: string;
+  name: string;
+}
+
+export interface Activity {
+  id: string;
+  kind: string;
+  kind_label: string;
+  title: string;
+  details: string | null;
+  with_name: string | null;
+  direction: "outbound" | "inbound" | null;
+  status: string;
+  unified_status: string;
+  unified_label: string;
+  priority: "low" | "normal" | "high";
+  due_on: string | null;
+  follow_up_on: string | null;
+  occurred_at: string | null;
+  completed_at: string | null;
+  overdue: boolean;
+  contact: Ref | null;
+  company: Ref | null;
+  opportunity: Ref | null;
+  outreach_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ActivityInput {
+  kind?: string;
+  title?: string;
+  details?: string | null;
+  with_name?: string | null;
+  direction?: "outbound" | "inbound" | null;
+  status?: string | null;
+  priority?: "low" | "normal" | "high";
+  due_on?: string | null;
+  follow_up_on?: string | null;
+  occurred_at?: string | null;
+  contact_id?: string | null;
+  company_id?: string | null;
+  opportunity_id?: string | null;
+  outreach_id?: string | null;
+}
+
+export interface ActivityPage {
+  items: Activity[];
+  total: number;
+  page: number;
+  page_size: number;
+}
+
+export interface KeyLabel {
+  key: string;
+  label: string;
+}
+
+export interface ActivityOptions {
+  kinds: KeyLabel[];
+  statuses: KeyLabel[];
+  unified_statuses: KeyLabel[];
+  priorities: string[];
+  log_sources: KeyLabel[];
+  periods: KeyLabel[];
+}
+
+export interface WorkItem {
+  source: string;
+  id: string;
+  kind: string;
+  kind_label: string;
+  title: string;
+  status: string;
+  status_label: string;
+  detail_status: string;
+  date: string | null;
+  date_label: string | null;
+  priority: string;
+  contact_id: string | null;
+  contact_name: string | null;
+  company_id: string | null;
+  company_name: string | null;
+  opportunity_id: string | null;
+}
+
+export interface WorkSection {
+  key: string;
+  label: string;
+  total: number;
+  items: WorkItem[];
+}
+
+export interface Work {
+  today: string;
+  sections: WorkSection[];
+}
+
+export interface LogEntry {
+  at: string;
+  source: string;
+  record_id: string;
+  kind_label: string;
+  title: string;
+  detail: string | null;
+  direction: string | null;
+  status: string | null;
+  status_label: string | null;
+  contact_id: string | null;
+  contact_name: string | null;
+  company_id: string | null;
+  company_name: string | null;
+  opportunity_id: string | null;
+}
+
+export interface LogPage {
+  items: LogEntry[];
+  total: number;
+  page: number;
+  page_size: number;
+  since: string;
+  until: string;
+}
+
+export interface Contacted {
+  contact_id: string | null;
+  name: string;
+  company: string | null;
+  channel: string;
+  at: string;
+  purpose: string | null;
+  outreach_id: string | null;
+  replied: boolean;
+}
+
+export interface Applied {
+  opportunity_id: string;
+  title: string;
+  company: string | null;
+  applied_on: string | null;
+  status: string;
+  status_label: string;
+}
+
+export interface ActivityReport {
+  period: string;
+  period_label: string;
+  since: string;
+  until: string;
+  contacted: Contacted[];
+  replies: number;
+  applied_in_period: Applied[];
+  applied_all: Applied[];
+  waiting: WorkItem[];
+  overdue: WorkItem[];
+  completed: LogEntry[];
+  next_steps: WorkItem[];
+}
+
+export interface SearchHit {
+  type: string;
+  id: string;
+  title: string;
+  subtitle: string | null;
+  snippet: string | null;
+  date: string | null;
+  status: string | null;
+  status_label: string | null;
+  contact_id: string | null;
+}
+
+export interface SearchGroup {
+  type: string;
+  label: string;
+  total: number;
+  hits: SearchHit[];
+}
+
+export interface SearchResult {
+  q: string;
+  groups: SearchGroup[];
+}
+
+export interface LogMessageInput {
+  contact_id: string;
+  purpose?: string;
+  channel: "email" | "linkedin";
+  direction: "outbound" | "inbound";
+  subject?: string | null;
+  body: string;
+  occurred_at?: string | null;
+  response?: string;
+  opportunity_id?: string | null;
+}
