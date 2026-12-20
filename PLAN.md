@@ -771,7 +771,20 @@ posts anything.
 - Checked in the browser on every page at desktop, tablet and phone widths: no sideways overflow, the mobile menu
   drawer works.
 
-## 27. Next phases
+## 27. Cities, and countries from sources only
+
+- **One spelling per city.** `geo.standard_city` turns "Lahore District", "Islāmābād", "Karachi Division" and
+  "Greater London" into Lahore, Islamabad, Karachi and London. Known cities get their standard name; others keep
+  their own words without administrative suffixes or macrons. A province given instead of a city ("Punjab") is no
+  city. Applied when a person's values are resolved, so every source is spelled the same, and two spellings of one
+  city are not a conflict. The facts themselves (the evidence) keep the words the source used.
+- **Connections** has a City column, sort and filter (`city=`), with the cities of the chosen countries and their
+  counts in `GET /contacts/facets` (`cities`).
+- **No guessed countries.** The 25 country guesses from job titles on the live account were retired (kept in each
+  person's history, no longer shown or used). Every country shown now comes from the person's own public LinkedIn
+  profile, or from you.
+
+## 28. Next phases
 
 - Phase 11 is done (activity log, My Work, global search, activity report; PR #8).
 - Phase 12 is done (Content Studio) with the redesign above.

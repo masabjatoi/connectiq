@@ -73,12 +73,10 @@ def _city(raw: str | None, country: str | None) -> str | None:
     """The first part of "Lahore, Punjab, Pakistan", unless it's a country or a region rather than a place."""
     if not raw:
         return None
-    first = raw.split(",")[0].strip()
-    for word in ("Greater ", " Metropolitan Area", " Metro Area", " Area"):
-        first = first.replace(word, "").strip()
-    if not first or len(first) > 60 or geo.is_country(first):
+    city = geo.standard_city(raw)
+    if not city or len(city) > 60:
         return None
-    return first
+    return city
 
 
 def parse(record: dict[str, Any]) -> Found | None:

@@ -54,3 +54,28 @@ def test_city_and_its_country_are_one_answer() -> None:
 )
 def test_canonical(value: str | None, expected: str | None) -> None:
     assert geo.canonical(value) == expected
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("Lahore District", "Lahore"),
+        ("Lahore", "Lahore"),
+        ("Islāmābād", "Islamabad"),
+        ("Islamabad Capital Territory", "Islamabad"),
+        ("Karāchi", "Karachi"),
+        ("Karachi Division", "Karachi"),
+        ("Karachi Central District", "Karachi"),
+        ("Lahore, Punjab, Pakistan", "Lahore"),
+        ("Greater London", "London"),
+        ("Riyadh Region", "Riyadh"),
+        ("Miānwāli", "Mianwali"),
+        ("São Paulo", "São Paulo"),
+        ("Punjab", None),
+        ("Pakistan", None),
+        ("", None),
+        (None, None),
+    ],
+)
+def test_standard_city(raw: str | None, expected: str | None) -> None:
+    assert geo.standard_city(raw) == expected
