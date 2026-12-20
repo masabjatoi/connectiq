@@ -208,3 +208,37 @@ def test_scores_are_private(user_client: TestClient, sent: list[Any]) -> None:
     assert other.get(f"/api/v1/contacts/{fiona['id']}/scores").status_code == 404
     assert _ranking(other, "founders")["total"] == 0
     assert other.get(f"{API}/day", params={"date": DAY}).json()["objective"] is None
+
+
+def test_target_country_filter_is_exact(user_client: TestClient, sent: list[Any]) -> None:
+    """Choosing Australia shows only people who live in Australia, never anyone from elsewhere."""
+    founders = [
+        row("Paul", "Partner", "paul-partner", "", "Karachi Labs", "Founder", "01 Mar 2022"),
+        row("Uma", "Unknown", "uma-unknown", "", "Nowhere Co", "Co-founder", "01 Mar 2022"),
+    ]
+    completed_job(user_client, PEOPLE + founders)
+    people = _by_name(user_client)
+    for name, country in (("Fiona Founder", "Australia"), ("Paul Partner", "Pakistan")):
+        r = user_client.post(
+            f"/api/v1/contacts/{people[name]['id']}/facts", json={"field": "country", "value": country}
+        )
+        assert r.status_code in (200, 201), r.text
+    _set(user_client, {"primary_objective": "founders", "countries": ["Australia"]})
+    _run(user_client)
+
+    everyone = _ranking(user_client, "founders")
+    assert {"Fiona Founder", "Paul Partner", "Uma Unknown"} <= set(_names(everyone))
+
+    only = _ranking(user_client, "founders", country=["Australia"])
+    assert _names(only) == ["Fiona Founder"] and only["total"] == 1
+    assert all(i["country"] == "Australia" for i in only["items"])
+    assert _names(_ranking(user_client, "founders", country=["AU"])) == ["Fiona Founder"]  # ISO code
+
+    with_unknown = _ranking(user_client, "founders", country=["Australia"], unknown_country=True)
+    assert "Fiona Founder" in _names(with_unknown)
+    assert all(i["country"] in (None, "Australia") for i in with_unknown["items"])
+    assert "Uma Unknown" in _names(with_unknown)
+    assert "Paul Partner" not in _names(with_unknown)  # known to be elsewhere: never shown
+
+    bad = user_client.get(f"{API}/ranking", params={"objective": "founders", "country": "Narnia"})
+    assert bad.status_code == 422 and bad.json()["error"]["code"] == "country.unknown"

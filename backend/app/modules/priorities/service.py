@@ -354,11 +354,16 @@ def ranking(
     has_missing: bool | None = None,
     min_score: int | None = None,
     q: str | None = None,
+    countries: tuple[str, ...] = (),
+    unknown_country: bool = False,
     sort: str = "score",
     descending: bool = True,
     offset: int = 0,
     limit: int = 50,
 ) -> tuple[list[tuple[ContactScore, Contact, str | None]], int, ScoringModel | None]:
+    """The current ranking. With countries, only people who live in one of them (exact standard names); people
+    whose country isn't known are left out unless unknown_country asks for them too. Their company's headquarters
+    never counts as where they live."""
     objective(key)
     model_ids = select(ScoringModel.id).where(
         ScoringModel.owner_id == owner_id, ScoringModel.objective_key == key
@@ -380,6 +385,9 @@ def ranking(
         conditions.append(ContactScore.score >= min_score)
     if q:
         conditions.append(Contact.search_text.like(f"%{escape_like(q.strip().lower())}%", escape="\\"))
+    if countries:
+        in_place = Contact.country.in_(countries)
+        conditions.append(or_(in_place, Contact.country.is_(None)) if unknown_country else in_place)
     # A model's scores don't include anyone marked do-not-contact since; check the current status too.
     conditions.append(or_(Person.status.is_(None), Person.status.not_in(engine.EXCLUDED_STATUSES)))
     base = (
