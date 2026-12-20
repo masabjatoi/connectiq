@@ -166,6 +166,13 @@ separately as "may be someone else" or "may be a different company" and never su
 "Confidential"), nothing can be confirmed by name alone, and Research says so. Free Gemini and free Mistral are deliberately not supported: their free tiers use inputs to improve
 their models.
 
+## Claude connector (optional)
+
+A read-only MCP server lets Claude ask ConnectIQ about your network ("who in Dubai works in AI?") instead of
+browsing LinkedIn: people by country, city, company or industry, one person's details with how sure each field
+is, network breakdowns, Daily Priorities, your activity and your LinkedIn posts. It never writes and never
+returns emails. Set `MCP_OWNER_EMAIL` in `.env`, then see [docs/mcp-connector.md](docs/mcp-connector.md).
+
 ## Configuration
 
 Everything has a working default; copy `.env.example` to `.env` to change values.
