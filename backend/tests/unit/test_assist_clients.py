@@ -195,3 +195,51 @@ def test_plain_text_drops_markdown_markers() -> None:
         plain_text(text)
         == "Founders\nYou have 50 founders at Acme.\n- Northgate\n- Orbit Pay\nPress Research."
     )
+
+
+def _tool_reply(extra: dict[str, Any] | None) -> dict[str, Any]:
+    call: dict[str, Any] = {
+        "id": "c1",
+        "type": "function",
+        "function": {"name": "add", "arguments": '{"a":2}'},
+    }
+    if extra is not None:
+        call["extra_content"] = extra
+    return {"choices": [{"message": {"role": "assistant", "tool_calls": [call]}}]}
+
+
+def test_gemini_gets_its_thought_signature_back(monkeypatch: pytest.MonkeyPatch) -> None:
+    signature = {"google": {"thought_signature": "sig=="}}
+    sent = fake_post(monkeypatch, provider_module, ok(_tool_reply(signature)))
+    gemini = OpenAICompatible("Gemini", "https://g.example/v1", "gemini-2.5-flash", "k", 5, keeps_extra=True)
+    call = gemini.complete([{"role": "user", "content": "2+?"}], []).tool_calls[0]
+    assert call.extra == signature
+    assert call.as_message()["extra_content"] == signature
+
+    history = [{"role": "assistant", "content": "", "tool_calls": [call.as_message()]}]
+    gemini.complete(history, [])
+    assert sent[-1]["json"]["messages"][0]["tool_calls"][0]["extra_content"] == signature
+
+
+def test_other_providers_never_receive_extra_content(monkeypatch: pytest.MonkeyPatch) -> None:
+    sent = fake_post(monkeypatch, provider_module, ok(_tool_reply(None)))
+    groq = OpenAICompatible("Groq", "https://q.example/v1", "openai/gpt-oss-20b", "k", 5)
+    call = groq.complete([{"role": "user", "content": "2+?"}], []).tool_calls[0]
+    assert call.extra is None and "extra_content" not in call.as_message()
+
+    from_gemini = {
+        "id": "c1",
+        "type": "function",
+        "function": {"name": "add", "arguments": "{}"},
+        "extra_content": {"x": 1},
+    }
+    history = [
+        {"role": "user", "content": "q"},
+        {"role": "assistant", "content": "", "tool_calls": [from_gemini]},
+    ]
+    groq.complete(history, [])
+    sent_calls = sent[-1]["json"]["messages"][1]["tool_calls"]
+    assert sent_calls == [{"id": "c1", "type": "function", "function": {"name": "add", "arguments": "{}"}}]
+    assert history[1]["tool_calls"][0]["extra_content"] == {
+        "x": 1
+    }  # the conversation itself is left as it was

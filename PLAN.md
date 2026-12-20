@@ -797,6 +797,10 @@ posts anything.
 - Usage records name the model that actually answered. Settings > Assistant and research lists the models in order
   and shows which are resting (each process, the API and the worker, keeps its own rest times).
 - `python -m app.modules.assist.check` tests every model in the chain, not only the main one.
+- **Gemini** (`GEMINI_API_KEY`): tested models that call tools well are `gemini-2.5-flash` and
+  `gemini-flash-lite-latest`, e.g. `ASSIST_FALLBACKS=groq:openai/gpt-oss-20b,gemini:gemini-2.5-flash,
+  gemini:gemini-flash-lite-latest,groq:qwen/qwen3.8-27b`. Gemini returns a thought signature with each tool call and
+  refuses the next step without it, so tool calls keep it (`ToolCall.extra`) and send it back to Gemini only.
 
 ## 29. Next phases
 

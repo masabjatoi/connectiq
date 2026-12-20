@@ -55,13 +55,7 @@ def _check_one(provider: Provider, *, fallback: bool) -> bool:
             {
                 "role": "assistant",
                 "content": first.content or "",
-                "tool_calls": [
-                    {
-                        "id": call.id,
-                        "type": "function",
-                        "function": {"name": "add", "arguments": call.arguments},
-                    }
-                ],
+                "tool_calls": [call.as_message()],
             }
         )
         messages.append({"role": "tool", "tool_call_id": call.id, "content": json.dumps({"result": 5})})
