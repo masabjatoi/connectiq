@@ -9,10 +9,12 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
-from app.db.session import get_engine
+from app.db.session import get_engine, unit_of_work
 from app.modules.assist.provider import AssistUnavailableError, Reply, set_provider_for_tests
 from app.modules.assist.search import WebResult, set_search_for_tests
-from app.modules.enrichment import research, service
+from app.modules.contacts import facts
+from app.modules.contacts.models import ContactFact
+from app.modules.enrichment import countries, research, service
 from app.modules.usage.models import UsageEvent
 from tests.conftest import new_client, sign_up
 from tests.helpers import completed_job, row
@@ -93,45 +95,66 @@ def _run_all(run_id: str) -> None:
 # --- Country detection -------------------------------------------------------------------------------------------
 
 
-def test_import_finds_countries_in_titles_but_not_from_the_company(user_client: TestClient) -> None:
+def test_titles_never_set_a_persons_country_but_company_names_set_hq(user_client: TestClient) -> None:
     completed_job(user_client, ROWS)
     people = _by_name(user_client)
-    lena, dan = people["Lena Lahore"], people["Dan Dubai"]
-    assert (lena["country"], lena["city"], lena["field_status"]["country"]) == (
-        "Pakistan",
-        "Lahore",
-        "inferred",
-    )
-    assert (dan["country"], dan["city"]) == ("United Arab Emirates", "Dubai")
-    # A company named after a country says where the company is, not where Tara lives.
-    assert people["Tara Telenor"]["country"] is None
+    # "Backend Engineer, Lahore" is not proof of where Lena is: countries come from sources, never from titles.
+    for name in ("Lena Lahore", "Dan Dubai", "Tara Telenor", "Mia Mixed", "Ned None"):
+        assert (people[name]["country"], people[name]["city"]) == (None, None), name
+        assert people[name]["field_status"]["country"] == "unknown", name
+    # A company named after a country says where the company is (an inferred headquarters), not where Tara lives.
     assert _companies(user_client)["Telenor Pakistan"]["hq_country"] == "Pakistan"
-    # Two countries in one title, or none: unknown.
-    assert people["Mia Mixed"]["country"] is None and people["Ned None"]["country"] is None
 
-    detail = user_client.get(f"{API}/contacts/{lena['id']}").json()
-    country = next(f for f in detail["fields"] if f["field"] == "country")
-    assert "Lahore" in json.dumps(country)
-
-    # Your value wins, and running detection again leaves it alone.
-    mine = user_client.post(
-        f"{API}/contacts/{lena['id']}/facts", json={"field": "country", "value": "Germany"}
-    )
-    assert mine.status_code == 201, mine.text
     again = user_client.post(f"{API}/enrichment/detect-countries")
     assert again.status_code == 200, again.text
-    assert again.json()["people_added"] == 0 and again.json()["people_found"] == 2
-    assert _by_name(user_client)["Lena Lahore"]["country"] == "Germany"
+    assert again.json()["people_found"] == 0 and again.json()["people_added"] == 0
 
 
-def test_a_changed_title_replaces_the_old_guess(user_client: TestClient) -> None:
-    completed_job(user_client, [row("Lena", "Lahore", "lena-l", "", "Globex", "Backend Engineer, Lahore")])
-    completed_job(user_client, [row("Lena", "Lahore", "lena-l", "", "Globex", "Backend Engineer, Berlin")])
-    lena = _by_name(user_client)["Lena Lahore"]
-    assert (lena["country"], lena["city"]) == ("Germany", "Berlin")
-    completed_job(user_client, [row("Lena", "Lahore", "lena-l", "", "Globex", "Backend Engineer")])
-    lena = _by_name(user_client)["Lena Lahore"]
-    assert (lena["country"], lena["city"]) == (None, None)
+def test_old_title_guesses_are_retired_and_your_value_kept(user_client: TestClient) -> None:
+    completed_job(user_client, ROWS)
+    owner = uuid.UUID(user_client.get(f"{API}/auth/me").json()["id"])
+    people = _by_name(user_client)
+    lena, dan = people["Lena Lahore"], people["Dan Dubai"]
+    # As an earlier version of the rule left them: guessed countries and a city.
+    with unit_of_work() as db:
+        facts.add(
+            db,
+            owner,
+            [
+                facts.NewFact(
+                    contact_id=uuid.UUID(c["id"]),
+                    field=f,
+                    value=v,
+                    status="inferred",
+                    source="inference",
+                    note="Job title mentions it",
+                    actor=countries.ACTOR,
+                )
+                for c, f, v in [
+                    (lena, "country", "Pakistan"),
+                    (lena, "city", "Lahore"),
+                    (dan, "country", "United Arab Emirates"),
+                ]
+            ],
+        )
+    mine = user_client.post(f"{API}/contacts/{dan['id']}/facts", json={"field": "country", "value": "Oman"})
+    assert mine.status_code == 201, mine.text
+    assert _by_name(user_client)["Lena Lahore"]["field_status"]["country"] == "inferred"
+
+    r = user_client.post(f"{API}/enrichment/detect-countries").json()
+    assert r["people_removed"] == 2
+    people = _by_name(user_client)
+    assert (people["Lena Lahore"]["country"], people["Lena Lahore"]["city"]) == (None, None)
+    assert people["Lena Lahore"]["field_status"]["country"] == "unknown"
+    assert people["Dan Dubai"]["country"] == "Oman"  # your value is untouched
+    # The guess stays in history, retired, never deleted.
+    with unit_of_work() as db:
+        kept = db.scalar(
+            select(func.count())
+            .select_from(ContactFact)
+            .where(ContactFact.actor == countries.ACTOR, ContactFact.superseded_at.is_not(None))
+        )
+    assert kept == 3
 
 
 # --- Company research --------------------------------------------------------------------------------------------

@@ -53,7 +53,8 @@ export function ResearchPanel() {
       qc.invalidateQueries({ queryKey: ["company-list"] });
       qc.invalidateQueries({ queryKey: ["contacts"] });
       message.success(
-        `Found a country in ${r.people_found} job titles (${r.people_added} new or changed) and in ${r.companies_found} company names.`,
+        `Found a headquarters country in ${r.companies_found} company names` +
+          (r.people_removed ? `, and removed ${r.people_removed} old guesses of people's countries.` : "."),
       );
     },
     onError: (e) => message.error(e instanceof ApiError ? e.message : "That didn't work."),
@@ -91,13 +92,13 @@ export function ResearchPanel() {
           </Row>
 
           <Space direction="vertical" size={4}>
-            <Typography.Text strong>Countries in job titles</Typography.Text>
+            <Typography.Text strong>Countries in company names</Typography.Text>
             <Typography.Text type="secondary">
-              Reads titles like "Engineer, Lahore". Free, no AI. Saved as a guess you can correct; your own values are never
-              replaced. A company's headquarters is never used as a person's country.
+              Reads names like "Telenor Pakistan" as where that company is. Free, no AI. Saved as a guess you can correct.
+              It never sets a person's country: those come only from their public profile, research or you.
             </Typography.Text>
             <Button onClick={() => detect.mutate()} loading={detect.isPending} style={{ alignSelf: "start" }}>
-              Find countries in job titles
+              Find countries in company names
             </Button>
           </Space>
 

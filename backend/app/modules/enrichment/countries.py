@@ -1,11 +1,11 @@
-"""Find countries named in job titles (the person's) and company names (the company's). Deterministic and free.
+"""Find countries named in company names (the company's headquarters). Deterministic and free.
 
-A job title like "Backend Engineer, Lahore" says where the person works: an `inferred` country (and city) for the
-contact, with the words found as evidence. A company name like "Telenor Pakistan" says where that company (or that
-branch) is: an `inferred` headquarters country for the company, never the person's country.
+A company name like "Telenor Pakistan" says where that company (or that branch) is: an `inferred` headquarters
+country for the company, never the person's country.
 
-Each run replaces only what an earlier run of these rules recorded: when a title changes, its old guess goes with
-it. Your own values, imported values and research are never touched, and resolution keeps them ahead of a guess.
+People's countries are never guessed: a title like "Engineer, Lahore" isn't proof of where someone is. They come from
+the person's public profile, research or you. Earlier versions of this rule did guess them from titles; each run
+retires any such guess (kept in history). Your own values, imported values and research are never touched.
 """
 
 import uuid
@@ -16,12 +16,11 @@ from decimal import Decimal
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from app.modules.contacts import facts, resolve
-from app.modules.contacts.models import Company, Contact, ContactFact
+from app.modules.contacts import resolve
+from app.modules.contacts.models import Company, ContactFact
 from app.modules.enrichment import company_facts, geo
 
 ACTOR = "rules:geo-v1"
-PERSON_CONFIDENCE = Decimal("0.60")
 COMPANY_CONFIDENCE = Decimal("0.50")
 
 
@@ -41,66 +40,34 @@ def _now() -> datetime:
 
 def detect(db: Session, owner_id: uuid.UUID) -> DetectResult:
     out = DetectResult()
-    contacts = db.execute(select(Contact.id, Contact.position).where(Contact.owner_id == owner_id)).all()
-    held: dict[tuple[uuid.UUID, str], str | None] = {}
-    for f in db.scalars(
-        select(ContactFact).where(
-            ContactFact.owner_id == owner_id,
-            ContactFact.actor == ACTOR,
-            ContactFact.superseded_at.is_(None),
+    # People's countries come only from sources (their public profile, research, you), never from a title: retire
+    # whatever earlier versions of these rules guessed, keeping it in each person's history.
+    guessed = list(
+        db.scalars(
+            select(ContactFact.contact_id)
+            .where(
+                ContactFact.owner_id == owner_id,
+                ContactFact.actor == ACTOR,
+                ContactFact.superseded_at.is_(None),
+            )
+            .distinct()
         )
-    ):
-        held[(f.contact_id, f.field)] = f.value
-
-    new: list[facts.NewFact] = []
-    stale: list[uuid.UUID] = []
-    for cid, position in contacts:
-        place = geo.find(position)
-        want = {"country": place.country if place else None, "city": place.city if place else None}
-        if place:
-            out.people_found += 1
-            out.by_country[place.country] = out.by_country.get(place.country, 0) + 1
-        if all(held.get((cid, k)) == v for k, v in want.items()):
-            continue
-        if any((cid, k) in held for k in want):
-            stale.append(cid)
-            if not place:
-                out.people_removed += 1
-        if place:
-            out.people_added += 1
-            note = f'Job title mentions "{place.matched}"'
-            for name in ("country", "city"):
-                if want[name]:
-                    new.append(
-                        facts.NewFact(
-                            contact_id=cid,
-                            field=name,
-                            value=want[name],
-                            status="inferred",
-                            source="inference",
-                            note=note,
-                            confidence=PERSON_CONFIDENCE,
-                            actor=ACTOR,
-                        )
-                    )
-    for start in range(0, len(stale), 1000):
+    )
+    if guessed:
         db.execute(
             update(ContactFact)
             .where(
                 ContactFact.owner_id == owner_id,
                 ContactFact.actor == ACTOR,
-                ContactFact.contact_id.in_(stale[start : start + 1000]),
                 ContactFact.superseded_at.is_(None),
             )
             .values(superseded_at=_now())
             .execution_options(synchronize_session=False)
         )
-    if new:
-        facts.add(db, owner_id, new)  # also re-resolves those contacts
-    gone = [c for c in stale if c not in {f.contact_id for f in new}]
-    if gone:
         db.flush()
-        resolve.refresh(db, owner_id, gone)
+        for start in range(0, len(guessed), 1000):
+            resolve.refresh(db, owner_id, guessed[start : start + 1000])
+        out.people_removed = len(guessed)
 
     items: list[company_facts.NewCompanyFact] = []
     for company_id, name in db.execute(
