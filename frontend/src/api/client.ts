@@ -2,6 +2,14 @@
 // on every call, and errors turned into ApiError with the server's code and plain message.
 
 import type {
+  CompanyFacts,
+  CompanyField,
+  DetectCountriesResult,
+  EnrichmentOptions,
+  EnrichmentRun,
+  EnrichmentStatus,
+  ResearchEstimate,
+  ResearchInput,
   Analytics,
   CareerOptions,
   Evaluation,
@@ -206,6 +214,26 @@ export const api = {
     return request<Page<CompanyRow>>("GET", "/companies", { params });
   },
   company: (id: string) => request<CompanyDetail>("GET", `/companies/${id}`),
+  // Company research and country detection.
+  enrichmentOptions: () => request<EnrichmentOptions>("GET", "/enrichment/options"),
+  enrichmentStatus: () => request<EnrichmentStatus>("GET", "/enrichment/status"),
+  detectCountries: () => request<DetectCountriesResult>("POST", "/enrichment/detect-countries"),
+  researchEstimate: (body: ResearchInput) => {
+    const params = new URLSearchParams({
+      limit: String(body.limit),
+      min_people: String(body.min_people),
+      use_web: String(body.use_web),
+      redo: String(body.redo),
+    });
+    return request<ResearchEstimate>("GET", "/enrichment/estimate", { params });
+  },
+  startResearch: (body: ResearchInput) => request<EnrichmentRun>("POST", "/enrichment/runs", { json: body }),
+  researchRun: (id: string) => request<EnrichmentRun>("GET", `/enrichment/runs/${id}`),
+  stopResearch: (id: string) => request<EnrichmentRun>("POST", `/enrichment/runs/${id}/stop`),
+  companyFacts: (id: string) => request<CompanyFacts>("GET", `/companies/${id}/facts`),
+  addCompanyFact: (id: string, body: { field: CompanyField; value: string | null; note?: string; source_url?: string }) =>
+    request<CompanyFacts>("POST", `/companies/${id}/facts`, { json: body }),
+  withdrawCompanyFact: (id: string, field: CompanyField) => request<CompanyFacts>("DELETE", `/companies/${id}/facts/${field}`),
   importBatches: () => request<ImportBatch[]>("GET", "/import-batches"),
   // Phase 7: LinkedIn archive.
   archiveImports: () => request<ArchiveImport[]>("GET", "/archive-imports"),

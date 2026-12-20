@@ -19,5 +19,5 @@ celery_app.conf.update(
     task_time_limit=_settings.task_time_limit_seconds,
     task_soft_time_limit=_settings.task_soft_time_limit_seconds,
     broker_connection_retry_on_startup=True,
-    imports=("app.modules.jobs.tasks", "app.modules.rules.tasks"),
+    imports=("app.modules.jobs.tasks", "app.modules.rules.tasks", "app.modules.enrichment.tasks"),
 )

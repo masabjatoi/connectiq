@@ -4,6 +4,7 @@ from typing import Any
 
 from fastapi.testclient import TestClient
 
+from app.modules.priorities import engine
 from tests.conftest import new_client, sign_up
 from tests.helpers import completed_job, row
 from tests.integration.test_contacts import _by_name, _count
@@ -85,7 +86,7 @@ def test_ranking_is_explained_and_objective_specific(user_client: TestClient, se
     _set(user_client, {"primary_objective": "founders", "secondary_objective": "recruiters_hiring_managers"})
     runs = _run(user_client)
     assert [r["objective_key"] for r in runs] == ["founders", "recruiters_hiring_managers"]
-    assert all(r["model_version"] == 1 and r["engine_version"] == 1 for r in runs)
+    assert all(r["model_version"] == 1 and r["engine_version"] == engine.ENGINE_VERSION for r in runs)
 
     founders = _ranking(user_client, "founders")
     assert _names(founders)[0] == "Fiona Founder"

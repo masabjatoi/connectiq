@@ -478,6 +478,103 @@ export interface CompanyRow {
   website: string | null;
   hq_country: string | null;
   industry: string | null;
+  field_status: Partial<Record<CompanyField, FieldState>>;
+  researched_at: string | null;
+}
+
+// Company research and country detection.
+export type CompanyField = "industry" | "hq_country" | "website" | "size_band" | "description";
+
+export interface EnrichmentOptions {
+  industries: string[];
+  countries: string[];
+  size_bands: string[];
+}
+
+export interface EnrichmentCoverage {
+  contacts: number;
+  contacts_with_country: number;
+  country_by_status: Record<string, number>;
+  companies: number;
+  companies_researched: number;
+  companies_with_industry: number;
+  companies_with_hq_country: number;
+  people_with_company_industry: number;
+  people_with_company_hq: number;
+  industry_by_status: Record<string, number>;
+  ai_ready: boolean;
+  web_ready: boolean;
+}
+
+export interface EnrichmentRun {
+  id: string;
+  status: "queued" | "processing" | "completed" | "failed" | "stopped";
+  use_web: boolean;
+  total: number;
+  processed: number;
+  updated: number;
+  unknown: number;
+  model_calls: number;
+  searches: number;
+  error_code: string | null;
+  error_message: string | null;
+  summary: Record<string, unknown>;
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+}
+
+export interface EnrichmentStatus {
+  coverage: EnrichmentCoverage;
+  latest_run: EnrichmentRun | null;
+}
+
+export interface DetectCountriesResult {
+  people_found: number;
+  people_added: number;
+  people_removed: number;
+  companies_found: number;
+  companies_added: number;
+  by_country: Record<string, number>;
+}
+
+export interface ResearchEstimate {
+  companies: number;
+  people: number;
+  model_calls: number;
+  searches: number;
+  ai_ready: boolean;
+  web_ready: boolean;
+}
+
+export interface ResearchInput {
+  limit: number;
+  min_people: number;
+  use_web: boolean;
+  redo: boolean;
+}
+
+export interface CompanyFact {
+  id: string;
+  field: CompanyField;
+  value: string | null;
+  status: string;
+  source: string;
+  confidence: number | null;
+  note: string | null;
+  evidence_url: string | null;
+  evidence_excerpt: string | null;
+  actor: string;
+  observed_at: string;
+  current: boolean;
+}
+
+export interface CompanyFacts {
+  company_id: string;
+  values: Record<CompanyField, string | null>;
+  field_status: Partial<Record<CompanyField, FieldState>>;
+  researched_at: string | null;
+  facts: CompanyFact[];
 }
 
 export interface CompanyDetail extends CompanyRow {

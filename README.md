@@ -186,6 +186,7 @@ Everything has a working default; copy `.env.example` to `.env` to change values
 | `TAVILY_API_KEY` | none | Turns on Research |
 | `LLM_PRICE_INPUT_PER_MTOK` / `LLM_PRICE_OUTPUT_PER_MTOK` | none | Your model's price per million tokens, for the cost estimate on Analytics |
 | `SEARCH_PRICE_PER_CALL` | none | Your search provider's price per search, for the same estimate |
+| `ENRICHMENT_PAUSE_SECONDS` | `2.0` | Pause between company research calls, to stay inside a free tier's rate limit |
 
 ## Tests
 
@@ -250,6 +251,9 @@ PLAN.md     the single, current project plan
 - Logs never contain names, emails or file contents, and never the text of chat questions or answers.
 - The assistant is off unless you turn it on. When on, it sends the data described under "The assistant", never
   emails, and keeps no chat history on the server (the conversation lives in your browser tab).
+- Company research sends only company names to the AI provider (and, if you tick "check on the web", one search per
+  company name to Tavily). Never people, titles, emails or messages. Its answers stay "inferred" or "unverified"
+  until you confirm them; your values always win.
 - Keep real exports in `data/` (git-ignored). Never commit them.
 
 ## Verification status

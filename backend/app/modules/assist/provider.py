@@ -17,6 +17,15 @@ from app.core.logging import get_logger
 log = get_logger(__name__)
 
 
+def _retry_after(value: str | None) -> float | None:
+    """Seconds the provider asks us to wait, when it says so plainly."""
+    try:
+        seconds = float(value) if value is not None else None
+    except ValueError:
+        return None
+    return seconds if seconds is not None and 0 <= seconds < 86400 else None
+
+
 class AssistUnavailableError(AppError):
     """The model or the search service couldn't answer. 502: the problem is upstream, not the request."""
 
@@ -76,7 +85,9 @@ class OpenAICompatible:
             )
         if response.status_code == 429:
             raise AssistUnavailableError(
-                "assist.provider_quota", f"{self.name}'s free quota is used up for now. Try again later."
+                "assist.provider_quota",
+                f"{self.name}'s free quota is used up for now. Try again later.",
+                details={"retry_after": _retry_after(response.headers.get("retry-after"))},
             )
         if response.status_code >= 400:
             log.warning("assist.provider_error", provider=self.name, status=response.status_code)

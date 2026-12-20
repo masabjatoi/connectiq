@@ -15,9 +15,10 @@ from dataclasses import asdict, dataclass, field
 from datetime import date, datetime
 from typing import Any
 
+from app.modules.enrichment import geo
 from app.modules.priorities.objectives import DIMENSIONS
 
-ENGINE_VERSION = 1
+ENGINE_VERSION = 2  # 2: countries matched by canonical name ("UAE" = "United Arab Emirates")
 
 EXCLUDED_STATUSES = ("do_not_contact", "not_interested")
 # Fit from the role itself (category and title words) counts up to this; preferences use the rest.
@@ -94,6 +95,10 @@ def _norm(value: str | None) -> str:
     return (value or "").strip().casefold()
 
 
+def _country(value: str | None) -> str:
+    return _norm(geo.canonical(value))
+
+
 def _label(key: str) -> str:
     return key.replace("_", " ").capitalize()
 
@@ -156,10 +161,10 @@ def _fit(w: Mapping[str, Any], prefs: Preferences, s: Signals, out: list[Factor]
     else:
         missing.append("position")
 
-    targets = {_norm(c) for c in target_countries(w, prefs)}
+    targets = {_country(c) for c in target_countries(w, prefs)}
     if targets:
         if s.country:
-            if _norm(s.country) in targets:
+            if _country(s.country) in targets:
                 out.append(
                     Factor("fit", f"Lives in {s.country}, one of your target countries", 15, "country")
                 )
@@ -170,7 +175,7 @@ def _fit(w: Mapping[str, Any], prefs: Preferences, s: Signals, out: list[Factor]
         else:
             missing.append("country")
         # The company's headquarters says nothing about where the person lives; it's its own, smaller signal.
-        if s.company_hq_country and _norm(s.company_hq_country) in targets:
+        if s.company_hq_country and _country(s.company_hq_country) in targets:
             out.append(
                 Factor("fit", f"Company is headquartered in {s.company_hq_country}", 10, "company hq country")
             )

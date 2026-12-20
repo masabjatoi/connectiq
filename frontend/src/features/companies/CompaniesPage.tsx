@@ -1,14 +1,35 @@
 import { ArrowLeftOutlined, LinkOutlined } from "@ant-design/icons";
 import { useQuery } from "@tanstack/react-query";
-import { Alert, Card, Descriptions, Input, Skeleton, Space, Table, Tag, Typography } from "antd";
+import { Alert, Card, Descriptions, Input, Skeleton, Space, Table, Tag, Tooltip, Typography } from "antd";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { ApiError, api } from "../../api/client";
-import type { CompanyRow } from "../../api/types";
+import type { CompanyField, CompanyRow, FieldState } from "../../api/types";
+import { STATE_COLOR, STATE_HELP, STATE_LABEL } from "../../lib/provenance";
 import { useDebounced } from "../../lib/useDebounced";
+import { CompanyFieldsCard } from "./CompanyFieldsCard";
+import { ResearchPanel } from "./ResearchPanel";
 
 const unknown = <Typography.Text type="secondary">Unknown</Typography.Text>;
+
+function Valued({ row, field }: { row: CompanyRow; field: CompanyField }) {
+  const value = row[field as "industry" | "hq_country"];
+  if (!value) return unknown;
+  const state = (row.field_status[field] ?? "unknown") as FieldState;
+  return (
+    <Space size={4} wrap>
+      <span>{value}</span>
+      {state !== "manually_verified" && (
+        <Tooltip title={STATE_HELP[state]}>
+          <Tag color={STATE_COLOR[state]} style={{ marginInlineEnd: 0 }}>
+            {STATE_LABEL[state]}
+          </Tag>
+        </Tooltip>
+      )}
+    </Space>
+  );
+}
 
 export function CompaniesPage() {
   const [q, setQ] = useState("");
@@ -27,8 +48,9 @@ export function CompaniesPage() {
         Companies
       </Typography.Title>
       <Typography.Text type="secondary">
-        One record per company, shared by everyone who works there. Company details (website, headquarters, industry) are filled in a later phase; a company's headquarters is never taken as a person's location.
+        One record per company, shared by everyone who works there. A company's headquarters is never taken as a person's location.
       </Typography.Text>
+      <ResearchPanel />
       <Input.Search
         allowClear
         placeholder="Company name"
@@ -68,8 +90,8 @@ export function CompaniesPage() {
             sorter: true,
             sortOrder: sort.sort === "contacts" ? (sort.order === "asc" ? "ascend" : "descend") : null,
           },
-          { title: "Headquarters", key: "hq", render: (_, r) => r.hq_country ?? unknown },
-          { title: "Industry", key: "industry", render: (_, r) => r.industry ?? unknown },
+          { title: "Headquarters", key: "hq", render: (_, r) => <Valued row={r} field="hq_country" /> },
+          { title: "Industry", key: "industry", render: (_, r) => <Valued row={r} field="industry" /> },
         ]}
       />
     </Space>
@@ -113,22 +135,20 @@ export function CompanyDetailPage() {
               <Tag key={s}>{s}</Tag>
             ))}
           </Descriptions.Item>
-          <Descriptions.Item label="Website">
-            {c.website ? (
-              <a href={c.website} target="_blank" rel="noreferrer noopener">
-                <LinkOutlined /> {c.website}
+          <Descriptions.Item label="Careers page">
+            {c.careers_url ? (
+              <a href={c.careers_url} target="_blank" rel="noreferrer noopener">
+                <LinkOutlined /> {c.careers_url}
               </a>
             ) : (
               unknown
             )}
           </Descriptions.Item>
-          <Descriptions.Item label="Headquarters">{c.hq_country ?? unknown}</Descriptions.Item>
-          <Descriptions.Item label="Industry">{c.industry ?? unknown}</Descriptions.Item>
-          <Descriptions.Item label="Size">{c.size_band ?? unknown}</Descriptions.Item>
-          <Descriptions.Item label="Careers page">{c.careers_url ?? unknown}</Descriptions.Item>
+          <Descriptions.Item label="Researched">{c.researched_at ? new Date(c.researched_at).toLocaleDateString() : "Not yet"}</Descriptions.Item>
           <Descriptions.Item label="Last verified">{c.last_verified_at ? new Date(c.last_verified_at).toLocaleDateString() : "Never"}</Descriptions.Item>
         </Descriptions>
       </Card>
+      <CompanyFieldsCard companyId={c.id} />
       <Card title="People you know here" size="small">
         <Table
           rowKey="id"

@@ -96,6 +96,21 @@ def test_model_errors(
     assert raised.value.code == code and raised.value.status_code == 502
 
 
+def test_a_rate_limit_says_how_long_to_wait(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake_post(
+        monkeypatch, provider_module, lambda: httpx.Response(429, json={}, headers={"retry-after": "7"})
+    )
+    with pytest.raises(AssistUnavailableError) as raised:
+        OpenAICompatible("Groq", "https://x/v1", "m", "k", 5).complete([], [])
+    assert raised.value.details == {"retry_after": 7.0}
+    fake_post(
+        monkeypatch, provider_module, lambda: httpx.Response(429, json={}, headers={"retry-after": "soon"})
+    )
+    with pytest.raises(AssistUnavailableError) as raised:
+        OpenAICompatible("Groq", "https://x/v1", "m", "k", 5).complete([], [])
+    assert raised.value.details == {"retry_after": None}
+
+
 @pytest.mark.parametrize(
     ("error", "code"),
     [(httpx.ReadTimeout("slow"), "assist.timeout"), (httpx.ConnectError("refused"), "assist.unreachable")],

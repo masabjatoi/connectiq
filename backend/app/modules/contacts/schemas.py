@@ -136,6 +136,8 @@ class CompanyRow(BaseModel):
     website: str | None
     hq_country: str | None
     industry: str | None
+    field_status: dict[str, str] = {}
+    researched_at: datetime | None = None
 
 
 class CompanyDetail(CompanyRow):

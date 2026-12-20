@@ -79,6 +79,9 @@ class Company(IdMixin, TimestampMixin, Base):
     description: Mapped[str | None] = mapped_column(Text)
     careers_url: Mapped[str | None] = mapped_column(Text)
     last_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Per researched field: manually_verified, verified, unverified, inferred, unknown or conflicting (company_facts).
+    field_status: Mapped[dict[str, str]] = mapped_column(JSONB, server_default=text("'{}'"))
+    researched_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class ImportBatch(IdMixin, Base):

@@ -65,6 +65,8 @@ class Settings(BaseSettings):
     assist_max_rows: int = 20
     assist_questions_per_hour: int = 120
     assist_research_per_day: int = 30
+    # Company research: seconds between model calls, to stay inside a free tier's rate limit.
+    enrichment_pause_seconds: float = 2.0
     # Prices for the usage page's cost estimate (your provider's current prices; leave empty to show counts only).
     llm_price_input_per_mtok: float | None = None
     llm_price_output_per_mtok: float | None = None
