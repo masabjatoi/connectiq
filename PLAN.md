@@ -784,7 +784,21 @@ posts anything.
   person's history, no longer shown or used). Every country shown now comes from the person's own public LinkedIn
   profile, or from you.
 
-## 28. Next phases
+## 28. Model fallback
+
+- **One model running out no longer stops the AI.** `assist.provider.Chain` tries the main model, then each fallback
+  in `ASSIST_FALLBACKS` ("provider:model", comma separated), within the same request. Default:
+  `groq:openai/gpt-oss-20b,groq:qwen/qwen3.8-27b`. Groq's free limits are per model, so another Groq model usually
+  still has quota when the main one is used up. OpenRouter, Cerebras, Gemini and Mistral can be added with their key;
+  a provider without a key is skipped.
+- A model that fails rests for a while (its own retry-after on a quota error, 30 s when down or slow, an hour on a
+  bad key) and the others are tried first; when all of them rest they're tried anyway, soonest first. Only when
+  every model fails does the request fail, with a used-up quota reported with the soonest retry.
+- Usage records name the model that actually answered. Settings > Assistant and research lists the models in order
+  and shows which are resting (each process, the API and the worker, keeps its own rest times).
+- `python -m app.modules.assist.check` tests every model in the chain, not only the main one.
+
+## 29. Next phases
 
 - Phase 11 is done (activity log, My Work, global search, activity report; PR #8).
 - Phase 12 is done (Content Studio) with the redesign above.

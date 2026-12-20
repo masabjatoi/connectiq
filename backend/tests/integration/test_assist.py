@@ -91,6 +91,7 @@ def test_off_by_default(user_client: TestClient, sent: list[Any]) -> None:
         "research": False,
         "provider": None,
         "model": None,
+        "models": [],
     }
     job = completed_job(user_client, ROWS)["id"]
     response = ask(user_client, job, "How many founders?")
@@ -104,6 +105,7 @@ def test_status_reports_what_is_on(user_client: TestClient, sent: list[Any]) -> 
         "research": False,
         "provider": "Fake",
         "model": "scripted-1",
+        "models": [{"provider": "Fake", "model": "scripted-1", "resting_seconds": 0}],
     }
     use(ScriptedModel([]), FakeSearch([]))
     assert user_client.get("/api/v1/assist/status").json()["research"] is True
