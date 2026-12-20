@@ -4,6 +4,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
+from app.core import countries
 from app.modules.career.models import (
     ARRANGEMENTS,
     ITEM_KIND_KEYS,
@@ -97,6 +98,13 @@ class ResumeOut(BaseModel):
 
 
 class _OpportunityFields(_Clean):
+    @field_validator("country")
+    @classmethod
+    def _country(cls, v: str | None) -> str | None:
+        # A country is stored by its standard name ("UAE" -> "United Arab Emirates"); a region such as
+        # "Europe" or "Remote" stays as you wrote it.
+        return (countries.normalize(v) or v) if v else v
+
     kind: Kind | None = None
     title: str | None = Field(None, min_length=1, max_length=300)
     company_name: str | None = Field(None, max_length=200)

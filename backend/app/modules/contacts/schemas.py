@@ -10,6 +10,26 @@ from app.modules.people.schemas import PersonOut
 FieldName = Literal["position", "company", "email", "country", "city"]
 
 
+class CountryOut(BaseModel):
+    name: str
+    code: str  # ISO 3166-1 alpha-2
+    count: int = 0  # your people with this country
+
+
+class FacetOut(BaseModel):
+    key: str
+    label: str
+    count: int
+
+
+class ContactFacets(BaseModel):
+    """The values the people filters offer, from the same data the filters match against."""
+
+    countries: list[CountryOut]  # every country, with how many of your people are there
+    industries: list[FacetOut]
+    outreach_statuses: list[FacetOut]
+
+
 class ContactRow(BaseModel):
     id: uuid.UUID
     profile_url: str | None

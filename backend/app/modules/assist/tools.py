@@ -16,6 +16,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
+from app.core import countries
 from app.core.pagination import PageParams, Sort
 from app.modules.activity import service as activity
 from app.modules.connections import insights
@@ -59,6 +60,7 @@ class SearchArgs(BaseModel):
     seniority: list[str] = Field(default_factory=list, max_length=6)
     text: str | None = Field(default=None, max_length=100)
     company: str | None = Field(default=None, max_length=100)
+    country: str | None = Field(default=None, max_length=80)
     connected_from: date | None = None
     connected_to: date | None = None
     sort: Literal["name", "company", "connected_on"] | None = None
@@ -113,6 +115,11 @@ def definitions(labels: dict[str, str]) -> list[dict[str, Any]]:
                 "seniority": {"type": "array", "items": {"type": "string", "enum": list(SENIORITY_KEYS)}},
                 "text": {"type": "string", "description": "Words in the name, title or company"},
                 "company": {"type": "string", "description": "Company name contains"},
+                "country": {
+                    "type": "string",
+                    "description": "Where the person is: a country name or code (Pakistan, PK). Matches the "
+                    "person's country only, not words in a title or company. Use it for 'people in/from X'.",
+                },
                 "connected_from": {"type": "string", "description": "YYYY-MM-DD"},
                 "connected_to": {"type": "string", "description": "YYYY-MM-DD"},
                 "sort": {"type": "string", "enum": ["name", "company", "connected_on"]},
@@ -154,6 +161,10 @@ def definitions(labels: dict[str, str]) -> list[dict[str, Any]]:
 
 def _search(ctx: Context, args: SearchArgs) -> dict[str, Any]:
     known = [c for c in args.categories if c in ctx.labels]
+    country = countries.normalize(args.country) if args.country else None
+    if args.country and country is None:
+        # Never widen a country the user asked for into a text search.
+        return {"error": f"'{args.country}' isn't a country. Ask the user which country they mean."}
     filters = ConnectionFilters(
         categories=known,
         seniority=args.seniority,
@@ -161,6 +172,7 @@ def _search(ctx: Context, args: SearchArgs) -> dict[str, Any]:
         company=args.company,
         connected_from=args.connected_from,
         connected_to=args.connected_to,
+        country=[country] if country else [],
     )
     limit = min(args.limit, get_settings().assist_max_rows)
     rows, total = ConnectionRepository(ctx.session, ctx.owner_id).page(

@@ -11,6 +11,7 @@ import { STATE_COLOR, STATE_HELP, STATE_LABEL } from "../../lib/provenance";
 import { useDebounced } from "../../lib/useDebounced";
 import { CompanyFieldsCard } from "./CompanyFieldsCard";
 import { ResearchPanel } from "./ResearchPanel";
+import { count } from "../../lib/plural";
 
 const unknown = <Typography.Text type="secondary">Unknown</Typography.Text>;
 
@@ -69,7 +70,7 @@ export function CompaniesPage() {
         dataSource={companies.data?.items}
         scroll={{ x: 700 }}
         locale={{ emptyText: "No companies match." }}
-        pagination={{ current: page, pageSize: 50, total: companies.data?.total ?? 0, showSizeChanger: false, showTotal: (t) => `${t} companies` }}
+        pagination={{ current: page, pageSize: 50, total: companies.data?.total ?? 0, showSizeChanger: false, showTotal: (t) => count(t, "company", "companies") }}
         onChange={(p, _f, sorter) => {
           const s = Array.isArray(sorter) ? sorter[0] : sorter;
           setPage(p.current ?? 1);

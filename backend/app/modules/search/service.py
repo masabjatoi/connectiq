@@ -5,14 +5,16 @@ posts or research. Case-insensitive substring matching, owner-scoped, a few resu
 thousands of rows, not millions, so plain indexed scans are enough; no search engine is needed.
 """
 
+import re
 import uuid
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 
-from sqlalchemy import exists, func, or_, select
+from sqlalchemy import and_, exists, func, or_, select
 from sqlalchemy.orm import Session
 
+from app.core import countries
 from app.core.errors import UnprocessableError
 from app.modules.activity.models import KIND_LABELS, OPEN, Activity
 from app.modules.activity.status import (
@@ -92,6 +94,62 @@ def _day(d: date) -> datetime:
     return datetime.combine(d, time.min, tzinfo=UTC)
 
 
+_VERBS = re.compile(r"^(?:(?:show|find|list|get|give)(?: me)?|who (?:is|are)|which)\s+", re.I)
+_IN = re.compile(
+    r"^(?P<who>.*?)\s*\b(?:who (?:are|live|work)\s+)?(?:from|in|based in|located in|living in|working in)\s+"
+    r"(?P<place>[^,]+?)\s*[?.!]*$",
+    re.I,
+)
+_FILLER = {
+    "people",
+    "persons",
+    "contacts",
+    "connections",
+    "profiles",
+    "everyone",
+    "anyone",
+    "all",
+    "my",
+    "of",
+    "the",
+}
+_BARE_CODES = {
+    "UK",
+    "USA",
+    "UAE",
+    "KSA",
+}  # short forms people type on their own; other codes need "in"/"from"
+
+
+@dataclass
+class Place:
+    country: str
+    people_only: bool  # "people in Pakistan": only people; a bare "Pakistan": people and companies there too
+    role: list[str] = field(default_factory=list)  # "recruiters in Pakistan": words their title must contain
+
+
+def _singular(word: str) -> str:
+    return word[:-1] if len(word) > 4 and word.endswith("s") and not word.endswith("ss") else word
+
+
+def place_intent(q: str) -> Place | None:
+    """A search that asks for a country ("people from Pakistan", "recruiters in PK", "Pakistan") as a country,
+    not as text. Only an exact country name, alias or code counts; anything else stays a text search."""
+    text = _VERBS.sub("", " ".join(q.split()))
+    m = _IN.match(text)
+    if m:
+        named = countries.normalize(m["place"])
+        if named is None:
+            return None  # "people in Lahore": not a country, so plain text
+        words = [w for w in re.findall(r"[\w+#.-]+", m["who"].lower()) if w not in _FILLER]
+        return Place(named, people_only=True, role=[_singular(w) for w in words])
+    bare = text.strip(" ?.!")
+    if len(bare) <= 3 and bare.upper() not in _BARE_CODES:
+        return None  # "AI", "IT", "ML" are words, not Anguilla, Italy or Mali
+    named = countries.normalize(bare)
+    return Place(named, people_only=False) if named else None
+
+
 def search(
     db: Session,
     owner_id: uuid.UUID,
@@ -108,6 +166,9 @@ def search(
     if len(needle) < 2:
         raise UnprocessableError("search.too_short", "Type at least 2 characters.")
     like = f"%{escape_like(needle)}%"
+    place = place_intent(q)
+    if place and place.people_only:
+        types = tuple(t for t in types if t == "contact")
     if status:
         types = tuple(t for t in types if t in WITH_STATUS)
     hi = until + timedelta(days=1) if until else None
@@ -133,7 +194,13 @@ def search(
             select(Contact),
             [
                 Contact.owner_id == owner_id,
-                or_(
+                # A country is matched on the person's country only, never on a word in a title or company name.
+                and_(
+                    Contact.country == place.country,
+                    *(Contact.search_text.like(f"%{escape_like(w)}%", escape="\\") for w in place.role),
+                )
+                if place
+                else or_(
                     _like(Contact.full_name, like),
                     _like(Contact.position, like),
                     _like(Contact.company_name, like),
@@ -158,7 +225,12 @@ def search(
         rows = run(
             "company",
             select(Company),
-            [Company.owner_id == owner_id, or_(_like(Company.name, like), _like(Company.industry, like))],
+            [
+                Company.owner_id == owner_id,
+                Company.hq_country == place.country
+                if place
+                else or_(_like(Company.name, like), _like(Company.industry, like)),
+            ],
             [Company.name.asc(), Company.id],
         )
         groups[-1].hits = [

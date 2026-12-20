@@ -7,6 +7,7 @@ import { api } from "../../api/client";
 import type { FieldName, FieldState } from "../../api/types";
 import { FIELD_LABEL, STATE_COLOR, STATE_LABEL } from "../../lib/provenance";
 import { ImportsSection } from "../imports/ImportsSection";
+import { count } from "../../lib/plural";
 
 const STATES: FieldState[] = ["manually_verified", "verified", "unverified", "inferred", "conflicting", "unknown"];
 
@@ -95,7 +96,7 @@ export function DashboardPage() {
                   value={d.outreach.response_rate === null ? "–" : `${Math.round(d.outreach.response_rate * 100)}%`}
                 />
                 <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                  {d.outreach.outreach_people_replied} of {d.outreach.outreach_people_contacted} people
+                  {d.outreach.outreach_people_replied} of {count(d.outreach.outreach_people_contacted, "person", "people")}
                 </Typography.Text>
               </Col>
               <Col span={12}>
@@ -111,7 +112,7 @@ export function DashboardPage() {
               <Col span={12}><Statistic title="Opportunities found" value={d.outreach.opportunities_identified} /></Col>
               <Col span={24}>
                 <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                  Contact history (outreach and entries you add): {d.outreach.contacts_logged} entries, {d.outreach.people_contacted} people contacted, {d.outreach.people_replied} replied.
+                  Contact history (outreach and entries you add): {count(d.outreach.contacts_logged, "entry", "entries")}, {count(d.outreach.people_contacted, "person", "people")} contacted, {d.outreach.people_replied} replied.
                 </Typography.Text>
               </Col>
             </Row>

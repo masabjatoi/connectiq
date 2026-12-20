@@ -430,3 +430,56 @@ def test_dashboard_counts_come_from_the_database(user_client: TestClient, sent: 
     assert board["field_states"]["country"]["manually_verified"] == 1
     assert board["field_states"]["country"]["unknown"] == 6
     assert board["latest_import"]["contacts_new"] == 1 and board["imports"] == 2
+
+
+def test_country_is_standard_exact_and_never_text(user_client: TestClient, sent: list[Any]) -> None:
+    completed_job(user_client)
+    people = _by_name(user_client)
+    grace, alan = people["Grace Hopper"], people["Alan Turing"]
+
+    def state(contact: dict[str, Any], field: str, value: str) -> Any:
+        return user_client.post(
+            f"{API}/contacts/{contact['id']}/facts", json={"field": field, "value": value}
+        )
+
+    # Any spelling or code is stored by its standard name; something that isn't a country is refused.
+    assert state(grace, "country", "PK").status_code == 201
+    assert _field(_detail(user_client, grace["id"]), "country")["value"] == "Pakistan"
+    assert state(alan, "country", "uk").status_code == 201
+    assert state(alan, "company", "Pakistan Telecom").status_code == 201
+    refused = state(alan, "country", "Narnia")
+    assert refused.status_code == 422 and refused.json()["error"]["code"] == "country.unknown"
+    assert _field(_detail(user_client, alan["id"]), "country")["value"] == "United Kingdom"
+
+    # The filter matches the person's country only: Alan works at "Pakistan Telecom" but is in the UK.
+    for spelling in ("Pakistan", "pakistan", "PK", "PAK", "Islamic Republic of Pakistan"):
+        assert [c["full_name"] for c in _contacts(user_client, country=spelling)] == ["Grace Hopper"]
+    assert [c["full_name"] for c in _contacts(user_client, q="pakistan")] == ["Alan Turing"]  # text is text
+    assert user_client.get(f"{API}/contacts", params={"country": "Narnia"}).status_code == 422
+    assert _contacts(user_client, country="Pakistan", categories="founder") == []
+    page = user_client.get(f"{API}/contacts", params={"country": ["PK", "GB"], "page_size": 1}).json()
+    assert page["total"] == 2 and len(page["items"]) == 1
+    assert len(_contacts(user_client, missing="country")) == 4
+
+    facets = user_client.get(f"{API}/contacts/facets").json()
+    assert len(facets["countries"]) == 249
+    counts = {c["name"]: c["count"] for c in facets["countries"] if c["count"]}
+    assert counts == {"Pakistan": 1, "United Kingdom": 1}
+    assert next(s for s in facets["outreach_statuses"] if s["key"] == "none")["count"] == 6
+    assert len(_contacts(user_client, outreach="none")) == 6
+    assert _contacts(user_client, outreach="replied") == []
+    assert len(user_client.get(f"{API}/countries").json()) == 249
+
+    # Global search: "people from Pakistan" is the country, not the text.
+    today = {"today": "2026-12-20"}
+    for q in ("people from Pakistan", "Show me people from Pakistan", "contacts in PK"):
+        r = user_client.get(f"{API}/search", params={**today, "q": q}).json()
+        assert r["interpreted_as"] == "People whose country is Pakistan"
+        assert [g["type"] for g in r["groups"]] == ["contact"]
+        assert [h["title"] for h in r["groups"][0]["hits"]] == ["Grace Hopper"]
+    r = user_client.get(f"{API}/search", params={**today, "q": "Pakistan Telecom"}).json()
+    assert r["interpreted_as"] is None
+    assert [h["title"] for h in r["groups"][0]["hits"]] == ["Alan Turing"]
+    r = user_client.get(f"{API}/search", params={**today, "q": "people in Narnia"}).json()
+    assert r["interpreted_as"] is None  # not a country: an ordinary text search, which finds nothing
+    assert all(g["total"] == 0 for g in r["groups"])

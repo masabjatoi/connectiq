@@ -72,3 +72,91 @@
 .ciq-legend { display: flex; gap: 16px; font-size: 12px; color: rgba(0, 0, 0, 0.55); }
 .ciq-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
 .ciq-stat-change { font-size: 12px; color: rgba(0, 0, 0, 0.55); font-variant-numeric: tabular-nums; }
+
+/* ---- App shell: the sidebar and header stay put; only the main area scrolls. ---- */
+html, body, #root { height: 100%; }
+body { background: var(--ciq-bg); }
+:root {
+  --ciq-bg: #f5f6f8;
+  --ciq-surface: #ffffff;
+  --ciq-line: rgba(16, 24, 40, 0.08);
+  --ciq-text: rgba(16, 24, 40, 0.92);
+  --ciq-text-2: rgba(16, 24, 40, 0.62);
+  --ciq-accent: #1f5fbf;
+}
+.shell { display: flex; height: 100vh; height: 100dvh; width: 100%; overflow: hidden; }
+.shell-sider {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--ciq-surface);
+  border-right: 1px solid var(--ciq-line);
+  transition: width 0.16s ease;
+  overflow: hidden;
+}
+.shell-brand {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--ciq-line);
+  white-space: nowrap;
+}
+.shell-mark {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--ciq-accent);
+  color: #fff;
+  font-weight: 600;
+  font-size: 13px;
+  letter-spacing: 0.02em;
+}
+.shell-name { font-weight: 600; font-size: 16px; color: var(--ciq-text); }
+/* The sidebar scrolls on its own only when its items don't fit. */
+.shell-sider-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 8px 0; overscroll-behavior: contain; }
+.shell-menu.ant-menu { border-inline-end: none !important; background: transparent; }
+.shell-collapse {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  padding: 0 24px;
+  border: 0;
+  border-top: 1px solid var(--ciq-line);
+  background: transparent;
+  color: var(--ciq-text-2);
+  font: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.shell-collapse:hover { color: var(--ciq-text); background: #f7f8fa; }
+.shell-collapse:focus-visible { outline: 2px solid #91caff; outline-offset: -2px; }
+.shell-body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; height: 100%; }
+.shell-header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px 0 24px;
+  background: var(--ciq-surface);
+  border-bottom: 1px solid var(--ciq-line);
+}
+.shell-search { flex: 1 1 auto; min-width: 0; max-width: 560px; }
+.shell-account { flex: none; margin-left: auto; }
+.shell-main { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable; }
+.shell-content { max-width: 1440px; margin: 0 auto; min-width: 0; }
+@media (max-width: 991px) {
+  .shell-header { padding: 0 8px; gap: 8px; }
+}
+
+/* ---- Shared page pieces ---- */
+.page-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 4px; }
+.page-header h3.ant-typography { margin: 0; }
+.ant-table-wrapper { max-width: 100%; }

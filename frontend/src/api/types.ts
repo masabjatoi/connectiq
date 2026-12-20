@@ -464,10 +464,32 @@ export interface ContactQuery {
   in_latest_import?: boolean;
   has_messages?: boolean;
   replied?: boolean;
+  industry?: string[];
+  outreach?: string[];
+  connected_from?: string;
+  connected_to?: string;
   sort?: string;
   order?: "asc" | "desc";
   page?: number;
   page_size?: number;
+}
+
+export interface Country {
+  name: string;
+  code: string;
+  count: number;
+}
+
+export interface Facet {
+  key: string;
+  label: string;
+  count: number;
+}
+
+export interface ContactFacets {
+  countries: Country[];
+  industries: Facet[];
+  outreach_statuses: Facet[];
 }
 
 export interface CompanyRow {
@@ -1395,6 +1417,7 @@ export interface SearchGroup {
 
 export interface SearchResult {
   q: string;
+  interpreted_as: string | null;
   groups: SearchGroup[];
 }
 

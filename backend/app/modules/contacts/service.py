@@ -2,12 +2,14 @@
 
 import uuid
 from dataclasses import dataclass
+from datetime import date
 from typing import Any, cast
 
-from sqlalchemy import Select, and_, func, or_, select
+from sqlalchemy import Select, and_, exists, func, or_, select
 from sqlalchemy.orm import Session
 
-from app.core.errors import not_found
+from app.core import countries
+from app.core.errors import UnprocessableError, not_found
 from app.core.pagination import PageParams, Sort
 from app.modules.audit import service as audit
 from app.modules.connections.filters import escape_like
@@ -21,13 +23,18 @@ from app.modules.contacts.schemas import (
     CompanyRef,
     CompanyRow,
     ContactDetail,
+    ContactFacets,
     ContactRow,
+    CountryOut,
+    FacetOut,
     FactIn,
     FieldOut,
     ImportBatchOut,
     ImportRowOut,
 )
 from app.modules.jobs.models import ProcessingJob
+from app.modules.outreach.models import STATUSES as OUTREACH_STATUSES
+from app.modules.outreach.models import Outreach
 from app.modules.people import service as people
 
 CONTACT_SORTS: dict[str, Any] = {
@@ -57,6 +64,23 @@ class ContactFilters:
     in_latest_import: bool | None = None
     has_messages: bool | None = None  # any imported conversation with them
     replied: bool | None = None  # they sent at least one message
+    industries: tuple[str, ...] = ()  # their company's industry
+    outreach: tuple[str, ...] = ()  # an outreach thread in one of these statuses; "none" = never in outreach
+    connected_from: date | None = None
+    connected_to: date | None = None
+
+
+def country_names(values: list[str]) -> tuple[str, ...]:
+    """Filter values as stored country names. A value that isn't a country is refused, never widened to text."""
+    names = []
+    for v in values:
+        if not v.strip():
+            continue
+        named = countries.normalize(v)
+        if named is None:
+            raise UnprocessableError("country.unknown", f"'{v[:60]}' isn't a country.")
+        names.append(named)
+    return tuple(dict.fromkeys(names))
 
 
 def latest_batch_id(db: Session, owner_id: uuid.UUID) -> uuid.UUID | None:
@@ -88,8 +112,27 @@ def _contacts_query(db: Session, owner_id: uuid.UUID, f: ContactFilters) -> Sele
         stmt = stmt.where(Connection.seniority.in_(f.seniority))
     if f.company_id:
         stmt = stmt.where(Contact.company_id == f.company_id)
-    if f.country:
-        stmt = stmt.where(func.lower(Contact.country).in_([c.lower() for c in f.country]))
+    if f.country:  # exact: the person's resolved country, never a word in their title or company
+        stmt = stmt.where(Contact.country.in_(f.country))
+    if f.industries:
+        in_industry = select(Company.id).where(
+            Company.owner_id == owner_id, func.lower(Company.industry).in_([i.lower() for i in f.industries])
+        )
+        stmt = stmt.where(Contact.company_id.in_(in_industry))
+    if f.outreach:
+        statuses = [s for s in f.outreach if s != "none"]
+        conditions: list[Any] = []
+        if statuses:
+            conditions.append(
+                exists().where(Outreach.contact_id == Contact.id, Outreach.status.in_(statuses))
+            )
+        if "none" in f.outreach:
+            conditions.append(~exists().where(Outreach.contact_id == Contact.id))
+        stmt = stmt.where(or_(*conditions))
+    if f.connected_from:
+        stmt = stmt.where(Contact.connected_on >= f.connected_from)
+    if f.connected_to:
+        stmt = stmt.where(Contact.connected_on <= f.connected_to)
     if f.has_email is not None:
         stmt = stmt.where(Contact.email.is_not(None) if f.has_email else Contact.email.is_(None))
     columns = {"position": Contact.position, "company": Contact.company_name, "email": Contact.email}
@@ -120,6 +163,43 @@ def list_contacts(
     rows = db.execute(stmt.order_by(*order).limit(params.page_size).offset(params.offset)).all()
     latest = latest_batch_id(db, owner_id)
     return [_row(c, cats, level, latest) for c, cats, level in rows], total
+
+
+def facets(db: Session, owner_id: uuid.UUID) -> ContactFacets:
+    by_country = dict(
+        db.execute(
+            select(Contact.country, func.count())
+            .where(Contact.owner_id == owner_id, Contact.country.is_not(None))
+            .group_by(Contact.country)
+        ).all()
+    )
+    industries = db.execute(
+        select(Company.industry, func.count(Contact.id))
+        .join(Contact, Contact.company_id == Company.id)
+        .where(Company.owner_id == owner_id, Company.industry.is_not(None))
+        .group_by(Company.industry)
+        .order_by(func.count(Contact.id).desc(), Company.industry)
+    ).all()
+    latest = db.execute(
+        select(Outreach.status, func.count(func.distinct(Outreach.contact_id)))
+        .where(Outreach.owner_id == owner_id)
+        .group_by(Outreach.status)
+    ).all()
+    in_outreach = dict(latest)
+    reached = (
+        db.scalar(select(func.count(func.distinct(Outreach.contact_id))).where(Outreach.owner_id == owner_id))
+        or 0
+    )
+    total = db.scalar(select(func.count()).select_from(Contact).where(Contact.owner_id == owner_id)) or 0
+    return ContactFacets(
+        countries=[
+            CountryOut(name=c.name, code=c.code, count=by_country.get(c.name, 0))
+            for c in countries.all_countries()
+        ],
+        industries=[FacetOut(key=i, label=i, count=n) for i, n in industries],
+        outreach_statuses=[FacetOut(key="none", label="Never contacted", count=int(total) - int(reached))]
+        + [FacetOut(key=k, label=label, count=in_outreach.get(k, 0)) for k, label in OUTREACH_STATUSES],
+    )
 
 
 def _row(
@@ -277,9 +357,21 @@ def contact_detail(db: Session, owner_id: uuid.UUID, contact_id: uuid.UUID) -> C
     )
 
 
+def standard_country(value: str) -> str:
+    """The standard name for a country you typed ("PK" -> "Pakistan"); anything else is refused, never stored."""
+    named = countries.normalize(value)
+    if named is None:
+        raise UnprocessableError(
+            "country.unknown", f"'{value[:60]}' isn't a country. Pick one from the list."
+        )
+    return named
+
+
 def add_fact(db: Session, owner_id: uuid.UUID, contact_id: uuid.UUID, body: FactIn) -> None:
     contact = get_contact(db, owner_id, contact_id)
     value = (body.value or "").strip() or None
+    if value and body.field == "country":
+        value = standard_country(value)
     facts.add(
         db,
         owner_id,

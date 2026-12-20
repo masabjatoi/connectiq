@@ -699,12 +699,45 @@ for almost everyone. You decided on 2026-12-20 to read public profiles through B
 - Pages: a lookup box above each ranking on Daily Priorities (count and, with a price set, cost before you start;
   progress and Stop), and "Look up location" on a contact's page.
 
-## 24. Next phases
+## 24. Audit: countries, filters and the app shell
 
-- Phase 11: tasks, an activity log and notes on any contact, company, outreach or opportunity, emails and LinkedIn DMs
-  with statuses (planned, in progress, waiting for response, follow-up due, completed, rejected, archived), a global
-  search, and assistant answers to questions such as who you emailed this week or where you are waiting for a reply.
-  Built on the existing records rather than a separate task system.
+**Countries.** `app/core/countries.py` holds all 249 ISO 3166-1 countries (alpha-2, alpha-3, one display name each)
+and the aliases people and providers use. `normalize()` turns "Pakistan", "pakistan", "PK", "PAK" and "Islamic Republic
+of Pakistan" into "Pakistan", and anything that isn't a country (a city, a company, "Remote") into None. Before, the
+detector knew 127 countries and a value you typed was stored as written.
+
+- Stored values are the display names. Every distinct country value in the live database (156: people, their facts,
+  company headquarters) was checked against the list, and all already matched, so no data needed repair.
+- A country you type for a person or a company HQ is stored by its standard name, or refused with
+  `country.unknown` (422), never stored as text. Daily Priorities' target countries do the same; an opportunity's
+  country is standardized when it is a country and kept as written when it is a region ("Europe", "Remote").
+- Provider codes (Bright Data's `country_code`) and the older detection helpers use the full list.
+
+**Filters.** The people list filters on the person's resolved country only, by exact standard name: a person who
+works at "Pakistan Telecom" in the UK is not "in Pakistan". A filter value that isn't a country is refused (422) rather
+than widened into a text search. New filters: industry (their company's), outreach status (including "never
+contacted"), connection date range, and email; `GET /contacts/facets` serves the options with counts from the same
+data the filters match, and `GET /countries` the full list.
+
+**Search.** Global search reads a country question as a country, deterministically (no AI): "people from Pakistan",
+"contacts in PK" and "recruiters in Pakistan" (country plus title words) return only people whose country is Pakistan,
+and the response says how it read the words (`interpreted_as`). A bare "Pakistan" also lists companies based there.
+Short words such as "AI", "IT" and "ML" are never read as country codes. Anything that doesn't name a country stays a
+text search. The assistant's `search_connections` tool has the same exact `country` argument and refuses an unknown
+country instead of searching text.
+
+**App shell.** The sidebar and header stay fixed and only the main area scrolls; the sidebar scrolls on its own only
+when its items don't fit, can be collapsed (remembered), and becomes a drawer below 992px. A new page starts at its
+top. One theme (neutral ramp, one accent, one radius scale) is set once in `main.tsx`. Checked in the browser at
+desktop, a 420px-tall window, tablet and phone widths: the window itself never scrolls, the sidebar and header stay
+at the top while the page scrolls, nothing overflows sideways, and modals stay inside the screen.
+
+**Removed.** `features/placeholder/ComingLater.tsx`, which nothing used. The per-upload CSV workspace stays: it is
+where a Connections CSV is imported and where the assistant chat lives.
+
+## 25. Next phases
+
+- Phase 11 is done (activity log, My Work, global search, activity report; PR #8).
 - Phase 12: Content Studio for LinkedIn posts (weekly and monthly calendar, statuses from draft to published and
   archived, revisions, publishing history) and an assistant that reads the saved posts and only saves changes when
   asked. Publishing stays manual.
