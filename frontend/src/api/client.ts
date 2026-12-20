@@ -2,6 +2,12 @@
 // on every call, and errors turned into ApiError with the server's code and plain message.
 
 import type {
+  FollowUps,
+  OutreachMessage,
+  OutreachOptions,
+  OutreachPage,
+  OutreachQuery,
+  OutreachRecord,
   ContactScores,
   DayObjective,
   DayObjectiveInput,
@@ -214,6 +220,28 @@ export const api = {
     return request<Ranking>("GET", "/priorities/ranking", { params });
   },
   contactScores: (id: string) => request<ContactScores>("GET", `/contacts/${id}/scores`),
+  outreachOptions: () => request<OutreachOptions>("GET", "/outreach/options"),
+  outreachList: (today: string, q: OutreachQuery) => {
+    const params = new URLSearchParams({ today });
+    for (const [k, v] of Object.entries(q)) if (v !== undefined && v !== null && v !== "" && v !== false) params.set(k, String(v));
+    return request<OutreachPage>("GET", "/outreach", { params });
+  },
+  outreach: (today: string, id: string) => request<OutreachRecord>("GET", `/outreach/${id}`, { params: new URLSearchParams({ today }) }),
+  createOutreach: (today: string, body: { contact_id: string; purpose: string; channel?: string; objective_key?: string | null; notes?: string | null; with_draft?: boolean }) =>
+    request<OutreachRecord>("POST", "/outreach", { json: body, params: new URLSearchParams({ today }) }),
+  updateOutreach: (today: string, id: string, body: { status?: string; purpose?: string; channel?: string; next_follow_up_on?: string | null; clear_follow_up?: boolean; notes?: string | null }) =>
+    request<OutreachRecord>("PATCH", `/outreach/${id}`, { json: body, params: new URLSearchParams({ today }) }),
+  deleteOutreach: (id: string) => request<void>("DELETE", `/outreach/${id}`),
+  addDraft: (today: string, id: string, body: string | null) =>
+    request<OutreachMessage>("POST", `/outreach/${id}/drafts`, { json: { body }, params: new URLSearchParams({ today }) }),
+  editDraft: (id: string, messageId: string, body: string) => request<OutreachMessage>("PUT", `/outreach/${id}/messages/${messageId}`, { json: { body } }),
+  deleteDraft: (id: string, messageId: string) => request<void>("DELETE", `/outreach/${id}/messages/${messageId}`),
+  approveDraft: (id: string, messageId: string) => request<OutreachMessage>("POST", `/outreach/${id}/messages/${messageId}/approve`),
+  markSent: (id: string, messageId: string, sentAt: string | null) =>
+    request<OutreachMessage>("POST", `/outreach/${id}/messages/${messageId}/sent`, { json: { sent_at: sentAt } }),
+  logReply: (id: string, body: string, response: string, receivedAt: string | null) =>
+    request<OutreachMessage>("POST", `/outreach/${id}/replies`, { json: { body, response, received_at: receivedAt } }),
+  followUps: (today: string) => request<FollowUps>("GET", "/follow-ups", { params: new URLSearchParams({ today }) }),
   exportUrl: (id: string, filters: ResultFilters, sort: SortState) => `${BASE}/jobs/${id}/export.csv?${resultParams(filters, sort).toString()}`,
 };
 

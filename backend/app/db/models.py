@@ -15,6 +15,7 @@ from app.modules.auth.models import User, UserSession
 from app.modules.connections.models import CategoryOverride, Connection, RowIssue
 from app.modules.contacts.models import Company, Contact, ContactFact, Evidence, ImportBatch
 from app.modules.jobs.models import ProcessingJob
+from app.modules.outreach.models import Outreach, OutreachMessage
 from app.modules.people.models import ContactEvent, Person
 from app.modules.priorities.models import ContactScore, DailyObjective, ScoreRun, ScoringModel
 from app.modules.rules.models import ClassificationRule, CustomCategory
@@ -42,6 +43,8 @@ __all__ = [
     "Invitation",
     "MatchReview",
     "Message",
+    "Outreach",
+    "OutreachMessage",
     "Person",
     "ProcessingJob",
     "RowIssue",

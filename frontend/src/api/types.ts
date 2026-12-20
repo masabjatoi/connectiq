@@ -522,6 +522,17 @@ export interface Dashboard {
     people_contacted: number;
     people_replied: number;
     follow_ups_due: number;
+    outreach_open: number;
+    outreach_messages_sent: number;
+    outreach_replies: number;
+    outreach_people_contacted: number;
+    outreach_people_replied: number;
+    response_rate: number | null;
+    follow_ups_overdue: number;
+    outreach_follow_ups_due: number;
+    drafts_awaiting_approval: number;
+    meetings_scheduled: number;
+    opportunities_identified: number;
   };
   messages: {
     messages_sent: number;
@@ -761,4 +772,96 @@ export interface RankingQuery {
 export interface ContactScores {
   current: ContactScore[];
   history: ContactScore[];
+}
+
+// --- Phase 9: outreach CRM -----------------------------------------------------------------------------------
+
+export interface OutreachMessage {
+  id: string;
+  direction: "outbound" | "inbound";
+  channel: string;
+  state: "draft" | "approved" | "sent" | "received";
+  subject: string | null;
+  body: string;
+  source: string;
+  approved_at: string | null;
+  occurred_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface OutreachContact {
+  id: string;
+  full_name: string | null;
+  position: string | null;
+  company_name: string | null;
+  profile_url: string | null;
+  email: string | null;
+}
+
+export interface OutreachRecord {
+  id: string;
+  contact: OutreachContact;
+  purpose: string;
+  purpose_label: string;
+  objective_key: string | null;
+  channel: string;
+  status: string;
+  effective_status: string;
+  status_label: string;
+  next_follow_up_on: string | null;
+  follow_up_count: number;
+  last_contacted_at: string | null;
+  last_response_at: string | null;
+  response: string;
+  notes: string | null;
+  closed_at: string | null;
+  created_at: string;
+  updated_at: string;
+  next_step: string;
+  reply_detected_at: string | null;
+  messages: OutreachMessage[] | null;
+}
+
+export interface OutreachPage extends Page<OutreachRecord> {
+  counts: Record<string, number>;
+}
+
+export interface OutreachOptions {
+  statuses: { key: string; label: string }[];
+  manual_statuses: string[];
+  purposes: { key: string; label: string }[];
+  channels: string[];
+}
+
+export interface OutreachQuery {
+  status?: string;
+  purpose?: string;
+  contact_id?: string;
+  q?: string;
+  open_only?: boolean;
+  page: number;
+  page_size: number;
+}
+
+export interface FollowUpItem {
+  kind: "outreach" | "saved_date" | "needs_reply" | "reply_detected";
+  contact_id: string;
+  full_name: string | null;
+  position: string | null;
+  company_name: string | null;
+  due_on: string | null;
+  outreach_id: string | null;
+  purpose: string | null;
+  follow_up_count: number;
+  note: string;
+}
+
+export interface FollowUps {
+  date: string;
+  overdue: FollowUpItem[];
+  today: FollowUpItem[];
+  upcoming: FollowUpItem[];
+  reply_detected: FollowUpItem[];
+  needs_reply: FollowUpItem[];
 }

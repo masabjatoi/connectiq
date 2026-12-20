@@ -8,6 +8,7 @@ import { ApiError, api } from "../../api/client";
 import type { Confidence, DayObjective, DayObjectiveInput, RankedContact, ScoreRun } from "../../api/types";
 import { localDate } from "../../lib/dates";
 import { useDebounced } from "../../lib/useDebounced";
+import { StartOutreachButton } from "../outreach/StartOutreachButton";
 import { CONFIDENCE_COLOR, ScoreExplanation, scoreColor } from "./ScoreExplanation";
 
 const COMPANY_TYPES = [
@@ -148,6 +149,14 @@ function RankingTable({ objective, label }: { objective: string; label: string }
             ),
           },
           { title: "Suggested next step", render: (_, row) => <Typography.Text style={{ fontSize: 13 }}>{row.score.recommended_action}</Typography.Text> },
+          {
+            title: "",
+            width: 150,
+            render: (_, row) =>
+              row.status === "do_not_contact" ? null : (
+                <StartOutreachButton contactId={row.contact_id} name={row.full_name} objectiveKey={objective} size="small" type="link" />
+              ),
+          },
         ]}
       />
       <Typography.Text type="secondary" style={{ fontSize: 12 }}>

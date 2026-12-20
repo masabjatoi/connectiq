@@ -9,14 +9,14 @@ import { CompaniesPage, CompanyDetailPage } from "./features/companies/Companies
 import { ContactDetailPage } from "./features/contacts/ContactDetailPage";
 import { ContactsPage } from "./features/contacts/ContactsPage";
 import { DashboardPage } from "./features/dashboard/DashboardPage";
+import { FollowUpsPage } from "./features/outreach/FollowUpsPage";
+import { OutreachPage } from "./features/outreach/OutreachPage";
 import { PrioritiesPage } from "./features/priorities/PrioritiesPage";
 import { ComingLater } from "./features/placeholder/ComingLater";
 import { SettingsPage } from "./features/settings/SettingsPage";
 
 const LATER: { path: string; title: string; phase: string; what: string }[] = [
   { path: "opportunities", title: "Opportunities", phase: "Phase 10", what: "Jobs, contracts, referrals and collaborations, linked to people and companies." },
-  { path: "outreach", title: "Outreach CRM", phase: "Phase 9", what: "Every conversation per person, with drafts you approve. ConnectIQ never sends anything itself." },
-  { path: "follow-ups", title: "Follow-ups", phase: "Phase 9", what: "Due, upcoming and overdue follow-ups. Until then, follow-up dates you save show on the dashboard." },
   { path: "saved-posts", title: "Saved Posts", phase: "Phase 10", what: "Your saved LinkedIn posts and research notes, linked to people and companies." },
   { path: "career", title: "Career & Resume", phase: "Phase 10", what: "Your resume versions and the opportunities each was used for." },
   { path: "analytics", title: "Analytics", phase: "Phase 10", what: "Response rates, outcomes and recommendation quality over time." },
@@ -69,6 +69,8 @@ export function App() {
           <Route path="companies" element={<CompaniesPage />} />
           <Route path="companies/:id" element={<CompanyDetailPage />} />
           <Route path="priorities" element={<PrioritiesPage />} />
+          <Route path="outreach" element={<OutreachPage />} />
+          <Route path="follow-ups" element={<FollowUpsPage />} />
           <Route path="settings" element={<SettingsPage />} />
           {LATER.map((p) => (
             <Route key={p.path} path={p.path} element={<ComingLater title={p.title} phase={p.phase} what={p.what} />} />

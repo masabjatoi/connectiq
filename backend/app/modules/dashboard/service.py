@@ -10,6 +10,9 @@ from sqlalchemy.orm import Session
 from app.modules.archive.models import Conversation, Invitation, MatchReview, Message
 from app.modules.contacts.models import FIELD_STATES, FIELDS, Company, Contact, ContactFact, ImportBatch
 from app.modules.contacts.service import latest_batch_id
+from app.modules.outreach.models import FINISHED as OUTREACH_FINISHED
+from app.modules.outreach.models import Outreach as OutreachRecord
+from app.modules.outreach.models import OutreachMessage
 from app.modules.people.models import ContactEvent, Person
 
 _CLOSED = ("not_interested", "do_not_contact")
@@ -46,6 +49,18 @@ class Outreach(BaseModel):
     people_contacted: int
     people_replied: int
     follow_ups_due: int
+    # Outreach CRM (Phase 9).
+    outreach_open: int = 0
+    outreach_messages_sent: int = 0
+    outreach_replies: int = 0
+    outreach_people_contacted: int = 0
+    outreach_people_replied: int = 0
+    response_rate: float | None = None  # people who replied / people contacted, through outreach
+    follow_ups_overdue: int = 0
+    outreach_follow_ups_due: int = 0
+    drafts_awaiting_approval: int = 0
+    meetings_scheduled: int = 0
+    opportunities_identified: int = 0
 
 
 class Messages(BaseModel):
@@ -139,6 +154,48 @@ def dashboard(db: Session, owner_id: uuid.UUID, today: date) -> DashboardOut:
                 Person.owner_id == owner_id, Person.next_follow_up <= today, Person.status.not_in(_CLOSED)
             ),
         ),
+    )
+
+    o_mine = OutreachRecord.owner_id == owner_id
+    m_mine = OutreachMessage.owner_id == owner_id
+    open_o = OutreachRecord.status.not_in(OUTREACH_FINISHED)
+    waiting = OutreachRecord.status.in_(("contacted", "awaiting_response"))
+    contacted = _count(
+        db,
+        select(func.count(distinct(OutreachRecord.contact_id))).where(
+            o_mine, OutreachRecord.last_contacted_at.is_not(None)
+        ),
+    )
+    replied = _count(
+        db,
+        select(func.count(distinct(OutreachRecord.contact_id))).where(
+            o_mine, OutreachRecord.last_response_at.is_not(None)
+        ),
+    )
+    outreach.outreach_open = _count(db, select(func.count()).where(o_mine, open_o))
+    outreach.outreach_messages_sent = _count(
+        db, select(func.count()).where(m_mine, OutreachMessage.state == "sent")
+    )
+    outreach.outreach_replies = _count(
+        db, select(func.count()).where(m_mine, OutreachMessage.state == "received")
+    )
+    outreach.outreach_people_contacted = contacted
+    outreach.outreach_people_replied = replied
+    outreach.response_rate = round(replied / contacted, 3) if contacted else None
+    outreach.follow_ups_overdue = _count(
+        db, select(func.count()).where(o_mine, waiting, OutreachRecord.next_follow_up_on < today)
+    )
+    outreach.outreach_follow_ups_due = _count(
+        db, select(func.count()).where(o_mine, waiting, OutreachRecord.next_follow_up_on <= today)
+    )
+    outreach.drafts_awaiting_approval = _count(
+        db, select(func.count()).where(o_mine, OutreachRecord.status == "awaiting_approval")
+    )
+    outreach.meetings_scheduled = _count(
+        db, select(func.count()).where(o_mine, OutreachRecord.status == "meeting_scheduled")
+    )
+    outreach.opportunities_identified = _count(
+        db, select(func.count()).where(o_mine, OutreachRecord.status == "opportunity_identified")
     )
 
     msgs = Message.owner_id == owner_id

@@ -549,7 +549,55 @@ only the contacts they touched (379 of 4,856 for referrals).
 Not done yet: company intelligence and person research; editing weights in the app (the API exists); scores are a
 prioritization, not a measured probability, and the evaluation set (precision@K and so on) needs people you've reviewed.
 
-## 20. Next candidates (not scheduled)
+## 20. Phase 9: outreach CRM, approval-bound drafts, follow-ups
 
-Reminders for due follow-ups; country from a source the user chooses; company and person research for Phase 8; an
-evaluation set for the rankings.
+**Purpose.** Track every conversation you start with a person, with the messages you drafted, approved, sent and
+received, and know when to follow up. ConnectIQ never sends a message: you approve a draft, send it yourself (copy it,
+or open their LinkedIn or your email app), then mark it as sent.
+
+**Data (migration 0008, new tables only).**
+- `outreach_records`: many per contact. Purpose (job, referral, freelance, consulting, collaboration, networking,
+  follow-up, other), channel, status (the 14 statuses of the directive), next follow-up date, follow-up count, last
+  contacted and last response, response (none, positive, neutral, negative), notes, closed time.
+- `outreach_messages`: the thread. Direction, state (draft, approved, sent, received), body, source (manual or
+  template), approved and occurred times. Constraints: an inbound message is always "received"; a message can only be
+  "sent" if it was approved (`state <> 'sent' or approved_at is not null`). Sent and received messages can't be edited
+  or deleted.
+
+**Rules.**
+- One open outreach per person and purpose: starting a second returns 409 with the existing one's id, and the UI opens
+  it. A different purpose, or after the first is closed, is allowed.
+- Drafts from templates use only what is known (first name, position, company) and leave the rest in [square brackets];
+  a draft with brackets left can't be approved. Editing an approved draft takes the approval away.
+- Marking a message as sent sets "awaiting response" and schedules a follow-up: 5 days after the first message, 7 after
+  the first follow-up, 14 after the second. After two follow-ups the suggested step is to consider closing.
+- "Follow-up due" is computed (waiting, and the date has come), never stored, so it can't go stale.
+- Logging a reply clears the follow-up date; a positive reply sets "interested", a negative one "not interested".
+- Sent messages and replies are also written to the contact history (Phase 5), so the person's status and last
+  contacted date, and the dashboard, stay in step.
+- "Do not contact" on an outreach also marks the person; no new outreach or sent message is then allowed.
+- An outreach can be deleted only if nothing was sent or received; otherwise it is closed and kept.
+
+**Follow-ups page** (`GET /follow-ups?today=`): overdue, due today and the next 7 days, from outreach and from
+follow-up dates saved on people; replies the LinkedIn archive shows that you haven't logged; and conversations where
+they wrote last in the past 6 months with no open outreach. Nothing here is a separate task list.
+
+**API.** `/api/v1/outreach` (list with status, purpose, contact, search; create), `/outreach/{id}` (get, update,
+delete), `/outreach/{id}/drafts`, `/outreach/{id}/messages/{mid}` (edit, delete a draft), `.../approve`, `.../sent`,
+`/outreach/{id}/replies`, `/outreach/options`, `/follow-ups`. Every route is owner-scoped; another user's record is
+404. The client sends its local date, as Daily Priorities does.
+
+**Frontend.** Outreach CRM page (pipeline counts, filters, table, drawer with the thread, draft editor, approve, copy,
+"I sent it", log reply, status and follow-up date), Follow-ups page, an Outreach card on each contact page, "Start
+outreach" on Daily Priorities rows, and outreach numbers on the dashboard (open, sent, replies, response rate,
+follow-ups due and overdue, drafts to approve, meetings, opportunities).
+
+## 21. Next phases
+
+- Phase 10: opportunities, saved posts and research records, resume versions; company and person research with LLM
+  usage and cost tracking; analytics and a ranking evaluation set.
+- Phase 11: tasks, an activity log and notes on any contact, company, outreach or opportunity, and a global search,
+  built on the existing records rather than a separate task system.
+- Phase 12: Content Studio for LinkedIn posts (weekly and monthly calendar, statuses from draft to published and
+  archived, revisions, publishing history) and an assistant that reads the saved posts and only saves changes when
+  asked. Publishing stays manual.
