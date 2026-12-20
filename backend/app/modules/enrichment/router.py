@@ -170,7 +170,7 @@ def start_profile_run(
 
 @router.post("/enrichment/detect-countries", response_model=DetectOut)
 def detect_countries(user: User = Depends(current_user), db: Session = Depends(get_session)) -> DetectOut:
-    """Find countries named in job titles (the person's) and company names (the company's). Free, no AI."""
+    """Find headquarters countries named in company names, and retire old guesses of people's countries. Free."""
     r = service.detect_countries(db, user.id)
     return DetectOut(**r.__dict__)
 

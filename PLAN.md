@@ -780,9 +780,10 @@ posts anything.
   city are not a conflict. The facts themselves (the evidence) keep the words the source used.
 - **Connections** has a City column, sort and filter (`city=`), with the cities of the chosen countries and their
   counts in `GET /contacts/facets` (`cities`).
-- **No guessed countries.** The 25 country guesses from job titles on the live account were retired (kept in each
-  person's history, no longer shown or used). Every country shown now comes from the person's own public LinkedIn
-  profile, or from you.
+- **No guessed countries.** A job title ("Engineer, Lahore") no longer sets a person's country or city: the rule
+  that read titles ran again on every import and brought its guesses back, so it now only retires them (kept in each
+  person's history). It still reads company names ("Telenor Pakistan") for a company's headquarters. Every person's
+  country now comes from their own public LinkedIn profile, research, or you.
 
 ## 28. Model fallback
 
