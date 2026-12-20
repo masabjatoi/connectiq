@@ -79,9 +79,39 @@ export function DashboardPage() {
               <Col span={12}><Statistic title="Contacts logged" value={d.outreach.contacts_logged} /></Col>
               <Col span={12}><Statistic title="Follow-ups due" value={d.outreach.follow_ups_due} /></Col>
             </Row>
-            <Typography.Paragraph type="secondary" style={{ marginTop: 12, marginBottom: 0 }}>
-              Message history from your LinkedIn archive is imported in the next phase.
-            </Typography.Paragraph>
+          </Card>
+        </Col>
+        <Col xs={24} lg={12}>
+          <Card
+            title="LinkedIn messages"
+            extra={<Link to="/settings?tab=archive">{d.messages.conversations ? "Archive imports" : "Import your archive"}</Link>}
+          >
+            {d.messages.conversations ? (
+              <Row gutter={[16, 16]}>
+                <Col span={12}><Statistic title="Messages sent" value={d.messages.messages_sent} /></Col>
+                <Col span={12}><Statistic title="Messages received" value={d.messages.messages_received} /></Col>
+                <Col span={12}>
+                  <Statistic title="People messaged" value={d.messages.people_messaged} />
+                  <a onClick={() => go({ has_messages: "true" })}>Show them</a>
+                </Col>
+                <Col span={12}>
+                  <Statistic title="People who replied" value={d.messages.people_who_replied} />
+                  <a onClick={() => go({ replied: "true" })}>Show them</a>
+                </Col>
+                <Col span={12}><Statistic title="Invitations sent" value={d.messages.invitations_sent} /></Col>
+                <Col span={12}><Statistic title="Invitations received" value={d.messages.invitations_received} /></Col>
+              </Row>
+            ) : (
+              <Empty description="No archive imported yet" />
+            )}
+            {d.messages.to_review > 0 && (
+              <Alert
+                style={{ marginTop: 12 }}
+                type="info"
+                showIcon
+                message={<Link to="/settings?tab=review">{d.messages.to_review} people from your conversations are waiting for review</Link>}
+              />
+            )}
           </Card>
         </Col>
         <Col xs={24} lg={12}>

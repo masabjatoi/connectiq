@@ -248,3 +248,51 @@ def test_0005_builds_canonical_contacts_from_existing_data_and_downgrades(scratc
         assert conn.scalar(text("SELECT count(*) FROM connections")) == 3
     engine.dispose()
     assert not tables & {"contacts", "companies", "import_batches", "contact_facts", "evidence", "audit_logs"}
+
+
+def test_0006_adds_archive_tables_without_touching_contacts_and_downgrades(scratch_url: str) -> None:
+    config = Config("alembic.ini")
+    command.upgrade(config, "0001")
+    ids = _insert_old_results(scratch_url)
+    engine = create_engine(scratch_url)
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "UPDATE connections SET profile_key = 'in/hr-head', profile_url = 'https://www.linkedin.com/in/hr-head'"
+                " WHERE id = :id"
+            ),
+            {"id": ids["c1"]},
+        )
+    command.upgrade(config, "0005")
+    with engine.connect() as conn:
+        before = conn.execute(text("SELECT id, full_name, field_status FROM contacts ORDER BY id")).all()
+
+    command.upgrade(config, "0006")
+    with engine.connect() as conn:
+        after = conn.execute(text("SELECT id, full_name, field_status FROM contacts ORDER BY id")).all()
+        assert after == before
+        assert conn.execute(
+            text("SELECT messages_sent, messages_received, last_message_at FROM contacts")
+        ).all() == [(0, 0, None)] * len(before)
+        tables = {
+            r[0] for r in conn.execute(text("SELECT tablename FROM pg_tables WHERE schemaname = 'public'"))
+        }
+        assert {"archive_imports", "conversations", "messages", "invitations", "match_reviews"} <= tables
+
+    command.downgrade(config, "0005")
+    with engine.connect() as conn:
+        tables = {
+            r[0] for r in conn.execute(text("SELECT tablename FROM pg_tables WHERE schemaname = 'public'"))
+        }
+        columns = {
+            r[0]
+            for r in conn.execute(
+                text("SELECT column_name FROM information_schema.columns WHERE table_name = 'contacts'")
+            )
+        }
+        assert (
+            conn.execute(text("SELECT id, full_name, field_status FROM contacts ORDER BY id")).all() == before
+        )
+    engine.dispose()
+    assert not tables & {"archive_imports", "archive_files", "conversations", "messages", "invitations"}
+    assert "messages_sent" not in columns

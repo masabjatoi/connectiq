@@ -8,6 +8,7 @@ x-backend-env: &backend-env
   DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-connectiq}:${POSTGRES_PASSWORD:-connectiq}@db:5432/${POSTGRES_DB:-connectiq}
   REDIS_URL: redis://redis:6379/0
   MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-20}
+  MAX_ARCHIVE_MB: ${MAX_ARCHIVE_MB:-60}
   MAX_ROWS: ${MAX_ROWS:-100000}
   CSV_REQUIRED_COLUMNS: ${CSV_REQUIRED_COLUMNS:-first_name,last_name,profile_url}
   ALLOW_REGISTRATION: ${ALLOW_REGISTRATION:-true}

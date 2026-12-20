@@ -106,6 +106,10 @@ class ImportBatch(IdMixin, Base):
     changes: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default=text("'{}'"))
     applied_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Messages and invitations batches come from a LinkedIn archive import (Phase 7).
+    archive_import_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("archive_imports.id", ondelete="SET NULL"), index=True
+    )
 
 
 class Contact(IdMixin, TimestampMixin, Base):
@@ -158,9 +162,16 @@ class Contact(IdMixin, TimestampMixin, Base):
         ForeignKey("import_batches.id", ondelete="SET NULL")
     )
     search_text: Mapped[str] = mapped_column(Text, default="", server_default="")
+    # Relationship summary from imported messages (Phase 7), kept in step by archive.relationship.refresh.
+    messages_sent: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    messages_received: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    first_message_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_message_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_reply_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 Index("ix_contacts_owner_country", Contact.owner_id, func.lower(Contact.country))
+Index("ix_contacts_owner_last_message_at", Contact.owner_id, Contact.last_message_at)
 
 
 class Evidence(IdMixin, Base):

@@ -38,6 +38,8 @@ def list_contacts(
     field: FieldName | None = Query(None),
     state: FieldState | None = Query(None),
     in_latest_import: bool | None = Query(None),
+    has_messages: bool | None = Query(None),
+    replied: bool | None = Query(None),
     params: PageParams = Depends(page_params()),
     sort: Sort = Depends(sort_params(*service.CONTACT_SORTS)),
     user: User = Depends(current_user),
@@ -55,6 +57,8 @@ def list_contacts(
         field=field,
         state=state,
         in_latest_import=in_latest_import,
+        has_messages=has_messages,
+        replied=replied,
     )
     items, total = service.list_contacts(db, user.id, filters, params, sort)
     return Page(items=items, total=total, page=params.page, page_size=params.page_size)
