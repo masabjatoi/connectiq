@@ -1,5 +1,13 @@
 # ConnectIQ
 
+ConnectIQ is a LinkedIn-focused career intelligence and relationship management platform that helps users understand their
+LinkedIn network, discover opportunities, prioritize valuable connections, manage conversations, and build meaningful
+professional relationships. It is being built in phases; the plan is in [docs/career-crm-plan.md](docs/career-crm-plan.md).
+
+Since Phase 6 there is one record per person and per company, with a sidebar (Dashboard, Connections, Companies, Settings
+and the sections still to come). Every value on a person shows where it came from and how sure it is (verified by you,
+unverified import, inferred guess, unknown, or conflicting); your own values always win and imports never overwrite them.
+
 Upload a connections CSV (for example your LinkedIn export), process it, and see who is in your network:
 founders, HR and recruitment people, engineers and more, with name, profile URL, position, company,
 seniority and connection date. Filter, search, sort, page through and export the results as CSV, fix categories
@@ -222,6 +230,11 @@ PLAN.md     the single, current project plan
 - Keep real exports in `data/` (git-ignored). Never commit them.
 
 ## Verification status
+
+Phase 6 (one record per person and company, provenance, audit, sidebar) was verified on 19 December 2026: 323 backend
+tests (the 308 earlier ones unchanged, plus 15 new), ruff and mypy clean, 23 frontend tests and the build; migration 0005
+on the live database (5,928 contacts, 3,910 companies) and a browser run with a synthetic file and a throwaway account
+(import, dashboard, set / undo a value, companies). See PLAN.md, section 17.
 
 Phase 5 (saved details, contact history, the import) was verified on 19 December 2026: 308 backend tests, 19 frontend
 tests, lint, strict type checks and the build, and a browser run of the whole flow with synthetic files (save details,

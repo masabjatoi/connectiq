@@ -26,6 +26,8 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.modules.connections.models import Connection
 from app.modules.connections.normalize import normalize_profile_url, parse_date, slash_order
+from app.modules.contacts import facts, sync
+from app.modules.contacts.facts import NewFact
 from app.modules.people.models import DEFAULT_STATUS, STATUS_KEYS, STATUS_LABELS, Person
 from app.modules.people.schemas import (
     MAX_COUNTRY,
@@ -302,6 +304,22 @@ def _chunks(keys: list[str]) -> Iterator[list[str]]:
         yield keys[start : start + _KEY_CHUNK]
 
 
+def _location_facts(db: Session, owner_id: uuid.UUID, located: list[tuple[uuid.UUID, Row]]) -> None:
+    """A file's country and location become unverified facts about the contact (source: your file), so the
+    contact shows them with provenance. They never outrank a value you entered or verified. The same value from a
+    file again is not recorded twice."""
+    pending: list[NewFact] = []
+    for name, attr in (("country", "country"), ("city", "location")):
+        have = facts.current_values(db, owner_id, [cid for cid, _ in located], name, "user_file")
+        for cid, row in located:
+            value = getattr(row, attr)
+            if value and value.casefold() not in have.get(cid, set()):
+                have.setdefault(cid, set()).add(value.casefold())
+                pending.append(NewFact(cid, name, value, status="unverified", source="user_file"))
+    if pending:
+        facts.add(db, owner_id, pending)
+
+
 def apply(db: Session, owner_id: uuid.UUID, parsed: Parsed) -> ImportResultOut:
     keys = [r.key for r in parsed.rows]
     saved: dict[str, Person] = {}
@@ -320,21 +338,34 @@ def apply(db: Session, owner_id: uuid.UUID, parsed: Parsed) -> ImportResultOut:
         )
     created = updated = unchanged = 0
     problems = dict(parsed.problems)
+    wanted = [r for r in parsed.rows if not (saved.get(r.key) is None and _is_empty(r))]
+    contact_ids = sync.ensure_for_keys(db, owner_id, [r.key for r in wanted], origin="details_import")
+    located: list[tuple[uuid.UUID, Row]] = []
     for row in parsed.rows:
         existing = saved.get(row.key)
         if existing is None and _is_empty(row):
             problems["row.nothing_to_import"] = problems.get("row.nothing_to_import", 0) + 1
             continue  # no empty records for people the file says nothing about
+        if row.country or row.location:
+            located.append((contact_ids[row.key], row))
         if existing is None:
-            person = Person(owner_id=owner_id, profile_key=row.key, status=DEFAULT_STATUS, tags=[])
+            person = Person(
+                owner_id=owner_id,
+                profile_key=row.key,
+                contact_id=contact_ids[row.key],
+                status=DEFAULT_STATUS,
+                tags=[],
+            )
             _merge(person, row)
             db.add(person)
+            saved[row.key] = person  # a key repeated in the file updates the same record
             created += 1
         elif _merge(existing, row):
             updated += 1
         else:
             unchanged += 1
     db.flush()
+    _location_facts(db, owner_id, located)
     return ImportResultOut(
         rows=parsed.total,
         created=created,

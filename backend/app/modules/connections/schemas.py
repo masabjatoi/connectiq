@@ -22,6 +22,8 @@ class ConnectionOut(BaseModel):
     categories_overridden: bool
     seniority: str
     company_key: str | None
+    # The canonical contact of this row (Phase 6); None for rows without a profile URL.
+    contact_id: uuid.UUID | None = None
     # What the user saved about this person (Phase 5); None when nothing is saved or the row has no profile URL.
     person: PersonSummary | None = None
 

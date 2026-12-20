@@ -1,20 +1,28 @@
 """Import every model so Alembic and the tests see the whole schema."""
 
 from app.db.base import Base
+from app.modules.audit.models import AuditLog
 from app.modules.auth.models import User, UserSession
 from app.modules.connections.models import CategoryOverride, Connection, RowIssue
+from app.modules.contacts.models import Company, Contact, ContactFact, Evidence, ImportBatch
 from app.modules.jobs.models import ProcessingJob
 from app.modules.people.models import ContactEvent, Person
 from app.modules.rules.models import ClassificationRule, CustomCategory
 from app.modules.uploads.models import Upload, UploadContent
 
 __all__ = [
+    "AuditLog",
     "Base",
     "CategoryOverride",
     "ClassificationRule",
+    "Company",
     "Connection",
+    "Contact",
     "ContactEvent",
+    "ContactFact",
     "CustomCategory",
+    "Evidence",
+    "ImportBatch",
     "Person",
     "ProcessingJob",
     "RowIssue",

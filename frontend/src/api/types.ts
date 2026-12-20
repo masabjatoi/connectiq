@@ -347,3 +347,186 @@ export interface ResearchReply {
    * a company with the same name that nothing links to this person ("company"). */
   possible: { title: string; url: string; about: "person" | "company" }[];
 }
+
+// Phase 6: canonical contacts, companies, provenance, import history, dashboard.
+
+export type FieldName = "position" | "company" | "email" | "country" | "city";
+export type FieldState = "manually_verified" | "verified" | "unverified" | "inferred" | "unknown" | "conflicting";
+
+export interface ContactRow {
+  id: string;
+  profile_url: string | null;
+  first_name: string | null;
+  last_name: string | null;
+  full_name: string | null;
+  position: string | null;
+  company_name: string | null;
+  company_id: string | null;
+  email: string | null;
+  country: string | null;
+  city: string | null;
+  connected_on: string | null;
+  categories: string[];
+  seniority: string;
+  field_status: Partial<Record<FieldName, FieldState>>;
+  in_latest_import: boolean;
+}
+
+export interface Candidate {
+  fact_id: string | null;
+  value: string | null;
+  status: string;
+  source: string;
+  observed_at: string | null;
+  confidence: string | null;
+  note: string | null;
+  evidence_url: string | null;
+  current: boolean;
+  winner: boolean;
+}
+
+export interface ContactField {
+  field: FieldName;
+  value: string | null;
+  state: FieldState;
+  source: string | null;
+  observed_at: string | null;
+  candidates: Candidate[];
+  conflicts: Candidate[];
+}
+
+export interface ImportRow {
+  connection_id: string;
+  job_id: string;
+  batch_id: string | null;
+  source_filename: string | null;
+  uploaded_at: string | null;
+  row_number: number;
+  position: string | null;
+  company: string | null;
+  email: string | null;
+  connected_on: string | null;
+  categories: string[];
+  seniority: string;
+  latest: boolean;
+}
+
+export interface AuditEntry {
+  action: string;
+  actor: string;
+  changes: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface ContactDetail {
+  id: string;
+  profile_key: string | null;
+  profile_url: string | null;
+  first_name: string | null;
+  last_name: string | null;
+  full_name: string | null;
+  connected_on: string | null;
+  categories: string[];
+  seniority: string;
+  company: { id: string; name: string } | null;
+  fields: ContactField[];
+  imports: ImportRow[];
+  first_seen: string | null;
+  in_latest_import: boolean;
+  saved: Person;
+  audit: AuditEntry[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface FactInput {
+  field: FieldName;
+  value: string | null;
+  note?: string | null;
+  source_url?: string | null;
+}
+
+export interface ContactQuery {
+  q?: string;
+  categories?: string[];
+  seniority?: string[];
+  company_id?: string;
+  country?: string[];
+  has_email?: boolean;
+  missing?: FieldName[];
+  field?: FieldName;
+  state?: FieldState;
+  in_latest_import?: boolean;
+  sort?: string;
+  order?: "asc" | "desc";
+  page?: number;
+  page_size?: number;
+}
+
+export interface CompanyRow {
+  id: string;
+  name: string;
+  company_key: string;
+  contacts: number;
+  website: string | null;
+  hq_country: string | null;
+  industry: string | null;
+}
+
+export interface CompanyDetail extends CompanyRow {
+  domain: string | null;
+  size_band: string | null;
+  description: string | null;
+  careers_url: string | null;
+  last_verified_at: string | null;
+  spellings: string[];
+}
+
+export interface ImportBatch {
+  id: string;
+  kind: string;
+  job_id: string | null;
+  source_filename: string | null;
+  uploaded_at: string | null;
+  status: "applied" | "removed";
+  rows: number;
+  contacts_new: number;
+  contacts_existing: number;
+  rows_unlinked: number;
+  changes: Record<string, number>;
+  applied_at: string;
+  removed_at: string | null;
+}
+
+export interface Dashboard {
+  network: {
+    contacts: number;
+    in_latest_import: number;
+    new_in_latest_import: number;
+    not_in_latest_import: number;
+    companies: number;
+    with_email: number;
+    with_country: number;
+    with_your_details: number;
+    with_conflicts: number;
+  };
+  field_states: Record<FieldName, Record<FieldState, number>>;
+  outreach: {
+    people_with_saved_details: number;
+    contacts_logged: number;
+    people_contacted: number;
+    people_replied: number;
+    follow_ups_due: number;
+  };
+  latest_import: {
+    id: string;
+    source_filename: string | null;
+    uploaded_at: string | null;
+    applied_at: string;
+    rows: number;
+    contacts_new: number;
+    contacts_existing: number;
+    rows_unlinked: number;
+  } | null;
+  imports: number;
+}

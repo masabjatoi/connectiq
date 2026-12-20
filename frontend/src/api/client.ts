@@ -8,7 +8,16 @@ import type {
   ChangeKind,
   Changes,
   Company,
+  CompanyDetail,
+  CompanyRow,
   Connection,
+  ContactDetail,
+  ContactQuery,
+  ContactRow,
+  Dashboard,
+  FactInput,
+  FieldName,
+  ImportBatch,
   ContactEventInput,
   ImportResult,
   Job,
@@ -153,8 +162,34 @@ export const api = {
     form.append("file", file);
     return request<ImportResult>("POST", "/people/import", { form });
   },
+  // Phase 6: canonical records.
+  dashboard: () => request<Dashboard>("GET", "/dashboard"),
+  contacts: (query: ContactQuery) => request<Page<ContactRow>>("GET", "/contacts", { params: contactParams(query) }),
+  contact: (id: string) => request<ContactDetail>("GET", `/contacts/${id}`),
+  addFact: (id: string, body: FactInput) => request<ContactDetail>("POST", `/contacts/${id}/facts`, { json: body }),
+  undoField: (id: string, field: FieldName) => request<void>("DELETE", `/contacts/${id}/fields/${field}`),
+  companyList: (opts: { q?: string; sort?: "name" | "contacts"; order?: "asc" | "desc"; page: number; pageSize?: number }) => {
+    const params = new URLSearchParams({ page: String(opts.page), page_size: String(opts.pageSize ?? 50) });
+    if (opts.q?.trim()) params.set("q", opts.q.trim());
+    if (opts.sort) params.set("sort", opts.sort);
+    if (opts.order) params.set("order", opts.order);
+    return request<Page<CompanyRow>>("GET", "/companies", { params });
+  },
+  company: (id: string) => request<CompanyDetail>("GET", `/companies/${id}`),
+  importBatches: () => request<ImportBatch[]>("GET", "/import-batches"),
   exportUrl: (id: string, filters: ResultFilters, sort: SortState) => `${BASE}/jobs/${id}/export.csv?${resultParams(filters, sort).toString()}`,
 };
+
+/** Query string for the contacts list: repeated keys for lists, nothing for empty values. */
+export function contactParams(q: ContactQuery): URLSearchParams {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(q)) {
+    if (value === undefined || value === null || value === "") continue;
+    if (Array.isArray(value)) for (const v of value) params.append(key, String(v));
+    else params.set(key, String(value));
+  }
+  return params;
+}
 
 function filtersBody(f: ResultFilters): Record<string, unknown> {
   const body: Record<string, unknown> = {};

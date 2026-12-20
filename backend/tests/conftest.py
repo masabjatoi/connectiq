@@ -33,8 +33,14 @@ from app.db.session import get_engine
 from app.main import app
 
 TABLES = [
+    "audit_logs",
+    "contact_facts",
+    "evidence",
     "contact_events",
     "people",
+    "contacts",
+    "companies",
+    "import_batches",
     "row_issues",
     "category_overrides",
     "classification_rules",

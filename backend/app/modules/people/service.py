@@ -10,6 +10,8 @@ from sqlalchemy.orm import Session
 from app.core.errors import UnprocessableError, not_found
 from app.modules.connections.models import Connection
 from app.modules.connections.schemas import ConnectionOut
+from app.modules.contacts import facts, sync
+from app.modules.contacts.facts import NewFact
 from app.modules.people.models import (
     CHANNELS,
     DEFAULT_STATUS,
@@ -80,11 +82,37 @@ def person_out(db: Session, owner_id: uuid.UUID, key: str | None) -> PersonOut:
     )
 
 
+def _new_person(db: Session, owner_id: uuid.UUID, key: str) -> Person:
+    contact_id = sync.ensure_for_key(db, owner_id, key, origin="saved_details")
+    person = Person(owner_id=owner_id, profile_key=key, contact_id=contact_id, status=DEFAULT_STATUS, tags=[])
+    db.add(person)
+    return person
+
+
+def _location_facts(
+    db: Session, owner_id: uuid.UUID, person: Person, country: str | None, city: str | None
+) -> None:
+    """Country and city typed in the details form are your statements about the contact (with provenance);
+    clearing one withdraws it."""
+    for name, old, new in (("country", person.country, country), ("city", person.location, city)):
+        if (old or None) == (new or None):
+            continue
+        if new:
+            facts.add(
+                db,
+                owner_id,
+                [NewFact(person.contact_id, name, new, status="manually_verified", source="manual")],
+            )
+        else:
+            facts.undo_manual(db, owner_id, person.contact_id, name)
+
+
 def save(db: Session, owner_id: uuid.UUID, key: str, body: PersonIn) -> None:
     person = find(db, owner_id, key)
     if person is None:
-        person = Person(owner_id=owner_id, profile_key=key)
-        db.add(person)
+        person = _new_person(db, owner_id, key)
+        person.country = person.location = None
+    _location_facts(db, owner_id, person, body.country, body.location)
     person.country = body.country
     person.location = body.location
     person.status = body.status
@@ -97,7 +125,12 @@ def save(db: Session, owner_id: uuid.UUID, key: str, body: PersonIn) -> None:
 
 
 def forget(db: Session, owner_id: uuid.UUID, key: str) -> None:
-    """Delete everything saved about this person: the record and the contact history."""
+    """Delete everything saved about this person: the record and the contact history. Country and city you
+    entered are withdrawn from the contact (kept, superseded, in its audited history)."""
+    person = find(db, owner_id, key)
+    if person is not None:
+        for name in ("country", "city"):
+            facts.undo_manual(db, owner_id, person.contact_id, name)
     db.execute(delete(Person).where(Person.owner_id == owner_id, Person.profile_key == key))
     db.execute(delete(ContactEvent).where(ContactEvent.owner_id == owner_id, ContactEvent.profile_key == key))
 
@@ -112,20 +145,20 @@ def add_event(db: Session, owner_id: uuid.UUID, key: str, body: ContactEventIn) 
         raise UnprocessableError(
             "people.too_many_events", f"A person can have at most {MAX_EVENTS} contacts."
         )
+    person = find(db, owner_id, key)
+    if person is None:
+        person = _new_person(db, owner_id, key)
     db.add(
         ContactEvent(
             owner_id=owner_id,
             profile_key=key,
+            contact_id=person.contact_id,
             occurred_on=body.occurred_on,
             channel=body.channel,
             direction=body.direction,
             summary=body.summary,
         )
     )
-    person = find(db, owner_id, key)
-    if person is None:
-        person = Person(owner_id=owner_id, profile_key=key, status=DEFAULT_STATUS, tags=[])
-        db.add(person)
     if person.last_contacted_on is None or body.occurred_on > person.last_contacted_on:
         person.last_contacted_on = body.occurred_on
     moves = _AFTER_OUTBOUND if body.direction == "outbound" else _AFTER_INBOUND

@@ -169,3 +169,82 @@ def test_0004_adds_people_without_touching_results_and_downgrades(scratch_url: s
         assert conn.scalar(text("SELECT count(*) FROM connections")) == 3
     engine.dispose()
     assert "people" not in tables and "contact_events" not in tables
+
+
+def test_0005_builds_canonical_contacts_from_existing_data_and_downgrades(scratch_url: str) -> None:
+    config = Config("alembic.ini")
+    command.upgrade(config, "0001")
+    ids = _insert_old_results(scratch_url)
+    command.upgrade(config, "0004")
+    engine = create_engine(scratch_url)
+    with engine.begin() as conn:
+        conn.execute(text("UPDATE processing_jobs SET finished_at = now()"))
+        for key, slug, company in (("c1", "hr-head", "Acme (Pvt) Ltd"), ("c2", "founder", "ACME")):
+            conn.execute(
+                text(
+                    "UPDATE connections SET profile_key = :k, profile_url = :u, full_name = :n, company = :c,"
+                    " company_key = 'acme' WHERE id = :id"
+                ),
+                {
+                    "k": f"in/{slug}",
+                    "u": f"https://www.linkedin.com/in/{slug}",
+                    "n": slug.title(),
+                    "c": company,
+                    "id": ids[key],
+                },
+            )
+        for key, country in (("in/hr-head", "Pakistan"), ("in/only-saved", None)):
+            conn.execute(
+                text("INSERT INTO people (id, owner_id, profile_key, country) VALUES (:id, :o, :k, :c)"),
+                {"id": uuid.uuid4(), "o": ids["user"], "k": key, "c": country},
+            )
+        conn.execute(
+            text(
+                "INSERT INTO contact_events (id, owner_id, profile_key, occurred_on, channel, direction)"
+                " VALUES (:id, :o, 'in/hr-head', '2026-12-01', 'linkedin', 'outbound')"
+            ),
+            {"id": uuid.uuid4(), "o": ids["user"]},
+        )
+
+    command.upgrade(config, "0005")
+    with engine.connect() as conn:
+        contacts = {
+            r.profile_key: r
+            for r in conn.execute(
+                text(
+                    "SELECT profile_key, full_name, company_name, company_id, country, field_status,"
+                    " latest_connection_id FROM contacts"
+                )
+            )
+        }
+        assert sorted(contacts) == ["in/founder", "in/hr-head", "in/only-saved"]
+        hr = contacts["in/hr-head"]
+        assert hr.latest_connection_id == ids["c1"] and hr.full_name == "Hr-Head"
+        assert hr.country == "Pakistan" and hr.field_status["country"] == "unverified"
+        assert hr.field_status["position"] == "unverified" and hr.field_status["email"] == "unknown"
+        assert contacts["in/only-saved"].latest_connection_id is None
+        assert conn.scalar(text("SELECT count(*) FROM companies")) == 1
+        assert hr.company_id == contacts["in/founder"].company_id
+        assert conn.scalar(text("SELECT name FROM companies")) in ("Acme (Pvt) Ltd", "ACME")
+        assert (
+            conn.scalar(text("SELECT count(*) FROM connections WHERE contact_id IS NULL")) == 1
+        )  # c3: no URL
+        batch = conn.execute(
+            text("SELECT rows, contacts_new, rows_unlinked, status FROM import_batches")
+        ).one()
+        assert tuple(batch) == (3, 2, 1, "applied")
+        fact = conn.execute(text("SELECT field, value, status, source FROM contact_facts")).one()
+        assert tuple(fact) == ("country", "Pakistan", "unverified", "manual")
+        assert conn.scalar(text("SELECT count(*) FROM people WHERE contact_id IS NULL")) == 0
+        assert conn.scalar(text("SELECT count(*) FROM contact_events WHERE contact_id IS NULL")) == 0
+        assert conn.scalar(text("SELECT action FROM audit_logs")) == "migration.0005"
+
+    command.downgrade(config, "0004")
+    with engine.connect() as conn:
+        tables = {
+            r[0] for r in conn.execute(text("SELECT tablename FROM pg_tables WHERE schemaname = 'public'"))
+        }
+        assert conn.scalar(text("SELECT count(*) FROM people")) == 2
+        assert conn.scalar(text("SELECT count(*) FROM connections")) == 3
+    engine.dispose()
+    assert not tables & {"contacts", "companies", "import_batches", "contact_facts", "evidence", "audit_logs"}

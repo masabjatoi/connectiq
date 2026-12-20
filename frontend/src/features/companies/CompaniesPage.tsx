@@ -1,0 +1,150 @@
+import { ArrowLeftOutlined, LinkOutlined } from "@ant-design/icons";
+import { useQuery } from "@tanstack/react-query";
+import { Alert, Card, Descriptions, Input, Skeleton, Space, Table, Tag, Typography } from "antd";
+import { useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+
+import { ApiError, api } from "../../api/client";
+import type { CompanyRow } from "../../api/types";
+import { useDebounced } from "../../lib/useDebounced";
+
+const unknown = <Typography.Text type="secondary">Unknown</Typography.Text>;
+
+export function CompaniesPage() {
+  const [q, setQ] = useState("");
+  const [page, setPage] = useState(1);
+  const [sort, setSort] = useState<{ sort: "name" | "contacts"; order: "asc" | "desc" }>({ sort: "contacts", order: "desc" });
+  const query = useDebounced(q, 300);
+  const companies = useQuery({
+    queryKey: ["company-list", query, page, sort],
+    queryFn: () => api.companyList({ q: query, page, ...sort }),
+    placeholderData: (prev) => prev,
+  });
+
+  return (
+    <Space direction="vertical" size="middle" style={{ width: "100%" }}>
+      <Typography.Title level={3} style={{ margin: 0 }}>
+        Companies
+      </Typography.Title>
+      <Typography.Text type="secondary">
+        One record per company, shared by everyone who works there. Company details (website, headquarters, industry) are filled in a later phase; a company's headquarters is never taken as a person's location.
+      </Typography.Text>
+      <Input.Search
+        allowClear
+        placeholder="Company name"
+        style={{ maxWidth: 320 }}
+        value={q}
+        onChange={(e) => {
+          setQ(e.target.value);
+          setPage(1);
+        }}
+      />
+      {companies.isError && <Alert type="error" showIcon message="The companies couldn't be loaded." description={companies.error.message} />}
+      <Table<CompanyRow>
+        rowKey="id"
+        loading={companies.isFetching}
+        dataSource={companies.data?.items}
+        scroll={{ x: 700 }}
+        locale={{ emptyText: "No companies match." }}
+        pagination={{ current: page, pageSize: 50, total: companies.data?.total ?? 0, showSizeChanger: false, showTotal: (t) => `${t} companies` }}
+        onChange={(p, _f, sorter) => {
+          const s = Array.isArray(sorter) ? sorter[0] : sorter;
+          setPage(p.current ?? 1);
+          if (s?.order) setSort({ sort: s.columnKey === "name" ? "name" : "contacts", order: s.order === "ascend" ? "asc" : "desc" });
+        }}
+        columns={[
+          {
+            title: "Company",
+            key: "name",
+            sorter: true,
+            sortOrder: sort.sort === "name" ? (sort.order === "asc" ? "ascend" : "descend") : null,
+            render: (_, r) => <Link to={`/companies/${r.id}`}>{r.name}</Link>,
+          },
+          {
+            title: "Your connections",
+            key: "contacts",
+            dataIndex: "contacts",
+            align: "right",
+            sorter: true,
+            sortOrder: sort.sort === "contacts" ? (sort.order === "asc" ? "ascend" : "descend") : null,
+          },
+          { title: "Headquarters", key: "hq", render: (_, r) => r.hq_country ?? unknown },
+          { title: "Industry", key: "industry", render: (_, r) => r.industry ?? unknown },
+        ]}
+      />
+    </Space>
+  );
+}
+
+export function CompanyDetailPage() {
+  const { id = "" } = useParams();
+  const navigate = useNavigate();
+  const company = useQuery({ queryKey: ["company", id], queryFn: () => api.company(id), enabled: !!id });
+  const people = useQuery({
+    queryKey: ["contacts", { company_id: id }],
+    queryFn: () => api.contacts({ company_id: id, page_size: 200, sort: "name" }),
+    enabled: !!id,
+  });
+
+  if (company.isPending) return <Skeleton active />;
+  if (company.isError)
+    return (
+      <Alert
+        type={company.error instanceof ApiError && company.error.status === 404 ? "warning" : "error"}
+        showIcon
+        message={company.error instanceof ApiError && company.error.status === 404 ? "This company doesn't exist." : "The company couldn't be loaded."}
+        action={<Link to="/companies">Back to companies</Link>}
+      />
+    );
+  const c = company.data;
+  return (
+    <Space direction="vertical" size="large" style={{ width: "100%" }}>
+      <Link to="/companies">
+        <ArrowLeftOutlined /> Companies
+      </Link>
+      <Card>
+        <Typography.Title level={3} style={{ marginTop: 0 }}>
+          {c.name}
+        </Typography.Title>
+        <Descriptions size="small" column={{ xs: 1, md: 2 }}>
+          <Descriptions.Item label="Your connections">{c.contacts}</Descriptions.Item>
+          <Descriptions.Item label="Spellings in your exports">
+            {c.spellings.map((s) => (
+              <Tag key={s}>{s}</Tag>
+            ))}
+          </Descriptions.Item>
+          <Descriptions.Item label="Website">
+            {c.website ? (
+              <a href={c.website} target="_blank" rel="noreferrer noopener">
+                <LinkOutlined /> {c.website}
+              </a>
+            ) : (
+              unknown
+            )}
+          </Descriptions.Item>
+          <Descriptions.Item label="Headquarters">{c.hq_country ?? unknown}</Descriptions.Item>
+          <Descriptions.Item label="Industry">{c.industry ?? unknown}</Descriptions.Item>
+          <Descriptions.Item label="Size">{c.size_band ?? unknown}</Descriptions.Item>
+          <Descriptions.Item label="Careers page">{c.careers_url ?? unknown}</Descriptions.Item>
+          <Descriptions.Item label="Last verified">{c.last_verified_at ? new Date(c.last_verified_at).toLocaleDateString() : "Never"}</Descriptions.Item>
+        </Descriptions>
+      </Card>
+      <Card title="People you know here" size="small">
+        <Table
+          rowKey="id"
+          size="small"
+          loading={people.isFetching}
+          dataSource={people.data?.items}
+          pagination={false}
+          scroll={{ x: 600 }}
+          onRow={(r) => ({ onClick: () => navigate(`/connections/${r.id}`), style: { cursor: "pointer" } })}
+          columns={[
+            { title: "Name", render: (_, r) => <Link to={`/connections/${r.id}`}>{r.full_name ?? "(no name yet)"}</Link> },
+            { title: "Position", dataIndex: "position" },
+            { title: "Country", render: (_, r) => r.country ?? unknown },
+          ]}
+        />
+      </Card>
+    </Space>
+  );
+}

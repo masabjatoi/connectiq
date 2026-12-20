@@ -20,6 +20,7 @@ from app.db.session import unit_of_work
 from app.modules.connections import normalize, overrides, transform
 from app.modules.connections.models import Connection, RowIssue
 from app.modules.connections.ruleset import Ruleset
+from app.modules.contacts import sync as contacts_sync
 from app.modules.jobs.models import ProcessingJob
 from app.modules.rules.service import load_ruleset
 from app.modules.uploads import reader
@@ -196,4 +197,6 @@ def _finish(
     job.finished_at = now()
     # The temporary copy of the file is no longer needed once its results are saved.
     session.execute(delete(UploadContent).where(UploadContent.upload_id == upload_id))
+    # One canonical contact per person: link this file's rows to their contacts (creating new people only).
+    contacts_sync.after_import(session, owner_id, job_id)
     return True

@@ -3,8 +3,10 @@
 import hashlib
 from dataclasses import dataclass
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.modules.jobs.models import ProcessingJob
 from app.modules.uploads import reader
 from app.modules.uploads.models import Upload, UploadContent
 from app.modules.uploads.repository import UploadRepository
@@ -42,5 +44,16 @@ def accept(session: Session, repo: UploadRepository, data: bytes, filename: str 
 
 
 def delete(session: Session, repo: UploadRepository, upload: Upload) -> None:
-    """Deletes the upload; its stored content, job, results and issues go with it (ON DELETE CASCADE)."""
+    """Deletes the upload; its stored content, job, results and issues go with it (ON DELETE CASCADE).
+
+    The people in it stay: their contacts move to their newest remaining import (or keep their last known values),
+    and the import batch stays in the history, marked removed.
+    """
+    # Imported here: contacts depend on uploads, not the other way round.
+    from app.modules.contacts import sync
+
+    job_id = session.scalar(select(ProcessingJob.id).where(ProcessingJob.upload_id == upload.id))
+    if job_id is not None:
+        sync.before_upload_deleted(session, upload.owner_id, job_id)
     session.delete(upload)
+    sync.after_upload_deleted(session, upload.owner_id)

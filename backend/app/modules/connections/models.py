@@ -54,6 +54,10 @@ class Connection(IdMixin, Base):
     seniority: Mapped[str] = mapped_column(Text, server_default="unknown")
     # Lower-cased name, company and position: the target of the trigram search index.
     search_text: Mapped[str] = mapped_column(Text)
+    # The canonical contact this row belongs to (set when the import finishes; NULL for rows without a profile URL).
+    contact_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("contacts.id", ondelete="SET NULL"), index=True
+    )
 
 
 class CategoryOverride(IdMixin, TimestampMixin, Base):
