@@ -8,10 +8,12 @@ from typing import Any
 from sqlalchemy import Select, and_, func, or_, select
 from sqlalchemy.orm import Session
 
+from app.core import countries
 from app.core.pagination import PageParams, Sort, paginate
 from app.modules.connections.filters import ConnectionFilters, escape_like
 from app.modules.connections.models import Connection, RowIssue
 from app.modules.connections.normalize import company_key
+from app.modules.contacts.models import Contact
 from app.modules.people.models import DEFAULT_STATUS, Person
 
 SORT_COLUMNS: dict[str, Any] = {
@@ -85,7 +87,15 @@ class ConnectionRepository:
                 matches.append(Person.id.is_(None))
             stmt = stmt.where(or_(*matches))
         if f.country:
-            stmt = stmt.where(func.lower(Person.country).in_([c.lower() for c in f.country]))
+            # The person's resolved country (imports, lookups, your edits), or the one saved on them by hand.
+            names = [countries.normalize(c) or c for c in f.country]
+            located = select(Contact.id).where(Contact.country.in_(names))  # contact_id is already yours
+            stmt = stmt.where(
+                or_(
+                    Connection.contact_id.in_(located),
+                    func.lower(Person.country).in_([n.lower() for n in names]),
+                )
+            )
         if f.tags:
             wanted = [t.lower() for t in f.tags]
             tag = func.unnest(Person.tags).column_valued("tag")

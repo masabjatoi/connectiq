@@ -21,7 +21,7 @@ export function GlobalSearch() {
     .map((g) => ({
       label: (
         <Space style={{ width: "100%", justifyContent: "space-between" }}>
-          <Typography.Text strong>{g.label}</Typography.Text>
+          <Typography.Text strong>{g.type === "contact" && res.data?.interpreted_as ? res.data.interpreted_as : g.label}</Typography.Text>
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>
             {g.total}
           </Typography.Text>
@@ -49,7 +49,7 @@ export function GlobalSearch() {
   };
   return (
     <AutoComplete
-      style={{ width: 340 }}
+      style={{ width: "100%", maxWidth: 420 }}
       value={text}
       options={options}
       onChange={setText}
@@ -58,7 +58,7 @@ export function GlobalSearch() {
         setText("");
         navigate(recordLink(type ?? "activity", id ?? "", contactId || null));
       }}
-      popupMatchSelectWidth={420}
+      popupMatchSelectWidth={Math.min(420, window.innerWidth - 24)}
       notFoundContent={q.length >= 2 && !res.isFetching ? "Nothing found" : null}
     >
       <Input prefix={<SearchOutlined />} placeholder="Search everything" allowClear onPressEnter={all} />

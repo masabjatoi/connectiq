@@ -12,6 +12,7 @@ import { StartOutreachButton } from "../outreach/StartOutreachButton";
 import { CountryCell } from "./CountryCell";
 import { RankingProfileLookup } from "./ProfileLookup";
 import { CONFIDENCE_COLOR, ScoreExplanation, scoreColor } from "./ScoreExplanation";
+import { count } from "../../lib/plural";
 
 const COMPANY_TYPES = [
   { value: "startup", label: "Startups" },
@@ -116,7 +117,7 @@ function RankingTable({ objective, label }: { objective: string; label: string }
         loading={ranking.isFetching}
         dataSource={r.items}
         scroll={{ x: 900 }}
-        pagination={{ current: page, pageSize: 25, total: r.total, showSizeChanger: false, onChange: setPage, showTotal: (t) => `${t.toLocaleString()} people` }}
+        pagination={{ current: page, pageSize: 25, total: r.total, showSizeChanger: false, onChange: setPage, showTotal: (t) => count(t, "person", "people") }}
         expandable={{ expandedRowRender: (row) => <ScoreExplanation score={row.score} />, expandRowByClick: false }}
         columns={[
           { title: "#", width: 56, render: (_, __, i) => (page - 1) * 25 + i + 1 },
@@ -328,7 +329,7 @@ export function PrioritiesPage() {
                 tooltip="Where the people should be. Someone whose country is unknown is never ranked down for it; it shows as missing instead."
                 extra={chosen?.default_countries.length ? `Leave empty to use ${chosen.default_countries.join(", ")}.` : undefined}
               >
-                <Select mode="tags" placeholder="Any country" tokenSeparators={[","]} options={countryOptions} />
+                <Select mode="multiple" allowClear showSearch placeholder="Any country" options={countryOptions} optionFilterProp="label" />
               </Form.Item>
             </Col>
             <Col xs={24} md={12}>

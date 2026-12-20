@@ -32,7 +32,7 @@ export function AuthPage({ onSignedIn }: Props) {
         <Typography.Title level={3} style={{ marginTop: 0 }}>
           ConnectIQ
         </Typography.Title>
-        <Typography.Paragraph type="secondary">Upload your connections CSV and see who is in your network.</Typography.Paragraph>
+        <Typography.Paragraph type="secondary">Your LinkedIn network, outreach and job search in one place.</Typography.Paragraph>
         <Segmented
           block
           value={mode}

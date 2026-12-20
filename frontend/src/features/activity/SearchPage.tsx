@@ -53,9 +53,14 @@ export function SearchPage() {
       ) : res.isError ? (
         <Alert type="error" showIcon message="The search couldn't be run." />
       ) : res.data.groups.every((g) => g.total === 0) ? (
-        <Empty description={`Nothing matches "${q}"`} />
+        <Empty description={res.data.interpreted_as ? `No one found. Searched for: ${res.data.interpreted_as}` : `Nothing matches "${q}"`} />
       ) : (
         <Row gutter={[16, 16]}>
+          {res.data.interpreted_as && (
+            <Col span={24}>
+              <Typography.Text type="secondary">Showing: {res.data.interpreted_as}</Typography.Text>
+            </Col>
+          )}
           {res.data.groups
             .filter((g) => g.total > 0)
             .map((g) => (

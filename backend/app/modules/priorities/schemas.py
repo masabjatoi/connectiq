@@ -4,6 +4,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
+from app.core import countries
 from app.modules.priorities.models import ContactScore, DailyObjective, ScoreRun, ScoringModel
 from app.modules.priorities.objectives import COMPANY_TYPES, OBJECTIVE_KEYS, Objective
 
@@ -54,6 +55,16 @@ class DayIn(BaseModel):
     @classmethod
     def clean(cls, v: list[str]) -> list[str]:
         return _clean(v)
+
+    @field_validator("countries")
+    @classmethod
+    def standard(cls, v: list[str]) -> list[str]:
+        """Target countries by their standard names ("PK" -> "Pakistan"); a value that isn't one is refused."""
+        named = [countries.normalize(c) for c in v]
+        unknown = [c for c, n in zip(v, named, strict=True) if n is None]
+        if unknown:
+            raise ValueError(f"not a country: {', '.join(unknown)}")
+        return list(dict.fromkeys(n for n in named if n))
 
 
 class DayOut(BaseModel):

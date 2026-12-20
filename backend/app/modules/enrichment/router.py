@@ -14,6 +14,7 @@ from app.db.session import get_session
 from app.modules.auth.deps import current_user
 from app.modules.auth.models import User
 from app.modules.contacts.models import Company, Evidence
+from app.modules.contacts.service import standard_country
 from app.modules.enrichment import company_facts, geo, profiles, research, service
 from app.modules.enrichment.models import COMPANY_FIELDS, CompanyFact, EnrichmentRun
 
@@ -312,7 +313,7 @@ def add_company_fact(
     c = _company(db, user.id, company_id)
     value = (body.value or "").strip() or None
     if value and body.field == "hq_country":
-        value = geo.canonical(value)
+        value = standard_country(value)
     company_facts.add(
         db,
         user.id,

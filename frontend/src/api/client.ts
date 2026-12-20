@@ -7,6 +7,8 @@ import type {
   ActivityOptions,
   ActivityPage,
   ActivityReport,
+  ContactFacets,
+  Country,
   LogMessageInput,
   LogPage,
   SearchResult,
@@ -214,6 +216,8 @@ export const api = {
   // Phase 6: canonical records.
   dashboard: () => request<Dashboard>("GET", "/dashboard"),
   contacts: (query: ContactQuery) => request<Page<ContactRow>>("GET", "/contacts", { params: contactParams(query) }),
+  contactFacets: () => request<ContactFacets>("GET", "/contacts/facets"),
+  countries: () => request<Country[]>("GET", "/countries"),
   contact: (id: string) => request<ContactDetail>("GET", `/contacts/${id}`),
   addFact: (id: string, body: FactInput) => request<ContactDetail>("POST", `/contacts/${id}/facts`, { json: body }),
   undoField: (id: string, field: FieldName) => request<void>("DELETE", `/contacts/${id}/fields/${field}`),

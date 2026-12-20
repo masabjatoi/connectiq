@@ -36,6 +36,8 @@ class GroupOut(BaseModel):
 
 class SearchOut(BaseModel):
     q: str
+    # Set when the words were read as a country: "People whose country is Pakistan".
+    interpreted_as: str | None = None
     groups: list[GroupOut]
 
 
@@ -57,8 +59,17 @@ def search(
     groups = service.search(
         db, user.id, q, today, types=chosen, since=since, until=until, status=status, limit=limit
     )
+    place = service.place_intent(q)
     return SearchOut(
         q=q,
+        interpreted_as=(
+            None
+            if place is None
+            else f"People whose country is {place.country}"
+            + (f' and whose title or company has "{" ".join(place.role)}"' if place.role else "")
+            if place.people_only
+            else f"People whose country is {place.country}, and companies based there"
+        ),
         groups=[
             GroupOut(
                 type=g.type,

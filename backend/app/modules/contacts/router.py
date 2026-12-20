@@ -1,11 +1,13 @@
 """Canonical contacts, companies and import history (Phase 6)."""
 
 import uuid
+from datetime import date
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.orm import Session
 
+from app.core import countries
 from app.core.pagination import Page, PageParams, Sort, page_params, sort_params
 from app.db.session import get_session
 from app.modules.auth.deps import current_user
@@ -15,7 +17,9 @@ from app.modules.contacts.schemas import (
     CompanyDetail,
     CompanyRow,
     ContactDetail,
+    ContactFacets,
     ContactRow,
+    CountryOut,
     FactIn,
     FieldName,
     ImportBatchOut,
@@ -23,6 +27,23 @@ from app.modules.contacts.schemas import (
 
 router = APIRouter(prefix="/api/v1", tags=["contacts"])
 
+OutreachState = Literal[
+    "none",
+    "not_contacted",
+    "researching",
+    "draft_ready",
+    "awaiting_approval",
+    "contacted",
+    "awaiting_response",
+    "replied",
+    "interested",
+    "not_interested",
+    "follow_up_due",
+    "meeting_scheduled",
+    "opportunity_identified",
+    "closed",
+    "do_not_contact",
+]
 FieldState = Literal["manually_verified", "verified", "unverified", "inferred", "unknown", "conflicting"]
 
 
@@ -40,6 +61,10 @@ def list_contacts(
     in_latest_import: bool | None = Query(None),
     has_messages: bool | None = Query(None),
     replied: bool | None = Query(None),
+    industry: list[str] = Query([], max_length=30),
+    outreach: list[OutreachState] = Query([], max_length=15),
+    connected_from: date | None = Query(None),
+    connected_to: date | None = Query(None),
     params: PageParams = Depends(page_params()),
     sort: Sort = Depends(sort_params(*service.CONTACT_SORTS)),
     user: User = Depends(current_user),
@@ -51,7 +76,7 @@ def list_contacts(
         categories=tuple(categories),
         seniority=tuple(seniority),
         company_id=company_id,
-        country=tuple(c.strip() for c in country if c.strip()),
+        country=service.country_names(country),
         has_email=has_email,
         missing=tuple(missing),
         field=field,
@@ -59,9 +84,25 @@ def list_contacts(
         in_latest_import=in_latest_import,
         has_messages=has_messages,
         replied=replied,
+        industries=tuple(i.strip() for i in industry if i.strip()),
+        outreach=tuple(outreach),
+        connected_from=connected_from,
+        connected_to=connected_to,
     )
     items, total = service.list_contacts(db, user.id, filters, params, sort)
     return Page(items=items, total=total, page=params.page, page_size=params.page_size)
+
+
+@router.get("/contacts/facets", response_model=ContactFacets)
+def contact_facets(user: User = Depends(current_user), db: Session = Depends(get_session)) -> ContactFacets:
+    """What the people filters can offer, with counts: every country, your industries, outreach statuses."""
+    return service.facets(db, user.id)
+
+
+@router.get("/countries", response_model=list[CountryOut])
+def list_countries(user: User = Depends(current_user)) -> list[CountryOut]:
+    """Every country (ISO 3166-1), by its standard name. The names ConnectIQ stores and filters on."""
+    return [CountryOut(name=c.name, code=c.code) for c in countries.all_countries()]
 
 
 @router.get("/contacts/{contact_id}", response_model=ContactDetail)

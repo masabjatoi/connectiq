@@ -11,6 +11,7 @@ import { localDate } from "../../lib/dates";
 import { useDebounced } from "../../lib/useDebounced";
 import { ActivityForm } from "./ActivityForm";
 import { STATUS_COLOR, recordLink } from "./links";
+import { count } from "../../lib/plural";
 
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 
@@ -206,7 +207,7 @@ function Log() {
       {log.isError && <Alert type="error" showIcon message="The log couldn't be loaded." />}
       {log.data && (
         <Typography.Text type="secondary">
-          {log.data.total.toLocaleString()} entries from {log.data.since} to {log.data.until}
+          {count(log.data.total, "entry", "entries")} from {log.data.since} to {log.data.until}
         </Typography.Text>
       )}
       <Table<LogEntry>
