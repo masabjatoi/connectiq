@@ -926,6 +926,10 @@ export interface RankingQuery {
   confidence?: Confidence;
   missing?: string;
   q?: string;
+  /** Only people who live in these countries (exact). */
+  country?: string[];
+  /** With country: also people whose country isn't known. */
+  unknown_country?: boolean;
   sort?: string;
   order?: "asc" | "desc";
   page: number;

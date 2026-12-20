@@ -13,6 +13,7 @@ from app.core.pagination import PageParams, page_params
 from app.db.session import get_session
 from app.modules.auth.deps import current_user
 from app.modules.auth.models import User
+from app.modules.contacts import service as contacts_service
 from app.modules.priorities import evaluation, service
 from app.modules.priorities.models import ScoringModel
 from app.modules.priorities.objectives import OBJECTIVES
@@ -100,6 +101,12 @@ def ranking(
     has_missing: bool | None = None,
     min_score: int | None = Query(None, ge=0, le=100),
     q: str | None = Query(None, max_length=200),
+    country: list[str] = Query(
+        [],
+        max_length=50,
+        description="Only people who live in these countries (standard names or ISO codes).",
+    ),
+    unknown_country: bool = Query(False, description="With country: also people whose country isn't known."),
     sort: Sort = "score",
     order: Literal["asc", "desc"] = "desc",
     page: PageParams = Depends(page_params(25)),
@@ -115,6 +122,8 @@ def ranking(
         has_missing=has_missing,
         min_score=min_score,
         q=q,
+        countries=contacts_service.country_names(country),
+        unknown_country=unknown_country,
         sort=sort,
         descending=order == "desc",
         offset=page.offset,

@@ -1,6 +1,6 @@
 import { DislikeOutlined, LikeOutlined, ReloadOutlined, ThunderboltOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, App as AntApp, Button, Card, Col, Empty, Form, Input, Row, Segmented, Select, Skeleton, Space, Table, Tag, Tooltip, Typography } from "antd";
+import { Alert, App as AntApp, Button, Card, Checkbox, Col, Empty, Form, Input, Row, Segmented, Select, Skeleton, Space, Table, Tag, Tooltip, Typography } from "antd";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -54,17 +54,36 @@ function runSummary(runs: ScoreRun[], label: (key: string) => string): string {
     .join(". ");
 }
 
-function RankingTable({ objective, label }: { objective: string; label: string }) {
+function RankingTable({ objective, label, targets }: { objective: string; label: string; targets: string[] }) {
   const [page, setPage] = useState(1);
+  // Your target countries filter the list exactly; you can change them here for a look without re-ranking.
+  const [countries, setCountries] = useState<string[]>(targets);
+  const [unknownCountry, setUnknownCountry] = useState(false);
+  const targetsKey = targets.join("|");
+  useEffect(() => setCountries(targets), [targetsKey]);
+  const facets = useQuery({ queryKey: ["contact-facets"], queryFn: api.contactFacets, staleTime: 60_000 });
+  const countryOptions = (facets.data?.countries ?? []).map((c) => ({ value: c.name, label: c.name, count: c.count, search: `${c.name} ${c.code}` }));
   const [search, setSearch] = useState("");
   const q = useDebounced(search, 300);
   const [confidence, setConfidence] = useState<Confidence | undefined>();
   const [missing, setMissing] = useState<string | undefined>();
   const [sort, setSort] = useState("score");
-  useEffect(() => setPage(1), [objective, q, confidence, missing, sort]);
+  useEffect(() => setPage(1), [objective, q, confidence, missing, sort, countries, unknownCountry]);
   const ranking = useQuery({
-    queryKey: ["ranking", objective, page, q, confidence, missing, sort],
-    queryFn: () => api.ranking({ objective, page, page_size: 25, q, confidence, missing, sort, order: "desc" }),
+    queryKey: ["ranking", objective, page, q, confidence, missing, sort, countries, unknownCountry],
+    queryFn: () =>
+      api.ranking({
+        objective,
+        page,
+        page_size: 25,
+        q,
+        confidence,
+        missing,
+        sort,
+        order: "desc",
+        country: countries,
+        unknown_country: countries.length > 0 && unknownCountry,
+      }),
     placeholderData: (prev) => prev,
   });
   const queryClient = useQueryClient();
@@ -88,6 +107,31 @@ function RankingTable({ objective, label }: { objective: string; label: string }
     <Space direction="vertical" size="middle" style={{ width: "100%" }}>
       <Space wrap>
         <Input.Search allowClear placeholder="Search name, title or company" value={search} onChange={(e) => setSearch(e.target.value)} style={{ width: 260 }} />
+        <Select
+          mode="multiple"
+          allowClear
+          showSearch
+          placeholder="Any country"
+          aria-label="Country"
+          style={{ minWidth: 200 }}
+          value={countries}
+          loading={facets.isLoading}
+          options={countryOptions}
+          optionFilterProp="search"
+          optionRender={(o) => (
+            <Space style={{ width: "100%", justifyContent: "space-between" }}>
+              <span>{o.label}</span>
+              {o.data.count > 0 && <Typography.Text type="secondary">{o.data.count}</Typography.Text>}
+            </Space>
+          )}
+          maxTagCount="responsive"
+          onChange={(v: string[]) => setCountries(v)}
+        />
+        {countries.length > 0 && (
+          <Checkbox checked={unknownCountry} onChange={(e) => setUnknownCountry(e.target.checked)}>
+            Also people with no known country
+          </Checkbox>
+        )}
         <Select
           allowClear
           placeholder="Confidence"
@@ -383,7 +427,12 @@ export function PrioritiesPage() {
             ) : undefined
           }
         >
-          <RankingTable key={current} objective={current} label={label(current)} />
+          <RankingTable
+            key={current}
+            objective={current}
+            label={label(current)}
+            targets={saved.countries.length ? saved.countries : (objectives.data?.find((o) => o.key === current)?.default_countries ?? [])}
+          />
         </Card>
       )}
     </Space>

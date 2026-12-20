@@ -279,7 +279,10 @@ export const api = {
   runPriorities: (date: string) => request<ScoreRun[]>("POST", "/priorities/runs", { json: { date } }),
   ranking: (q: RankingQuery) => {
     const params = new URLSearchParams();
-    for (const [k, v] of Object.entries(q)) if (v !== undefined && v !== null && v !== "") params.set(k, String(v));
+    for (const [k, v] of Object.entries(q)) {
+      if (Array.isArray(v)) v.forEach((item) => params.append(k, String(item)));
+      else if (v !== undefined && v !== null && v !== "" && v !== false) params.set(k, String(v));
+    }
     return request<Ranking>("GET", "/priorities/ranking", { params });
   },
   contactScores: (id: string) => request<ContactScores>("GET", `/contacts/${id}/scores`),
