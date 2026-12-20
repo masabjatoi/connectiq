@@ -59,6 +59,7 @@ class ContactFilters:
     categories: tuple[str, ...] = ()
     seniority: tuple[str, ...] = ()
     company_id: uuid.UUID | None = None
+    company_name: str | None = None  # the company name contains these words
     country: tuple[str, ...] = ()
     city: tuple[str, ...] = ()  # exact standard city names
     has_email: bool | None = None
@@ -116,6 +117,10 @@ def _contacts_query(db: Session, owner_id: uuid.UUID, f: ContactFilters) -> Sele
         stmt = stmt.where(Connection.seniority.in_(f.seniority))
     if f.company_id:
         stmt = stmt.where(Contact.company_id == f.company_id)
+    if f.company_name:
+        stmt = stmt.where(
+            func.lower(Contact.company_name).like(f"%{escape_like(f.company_name.lower())}%", escape="\\")
+        )
     if f.country:  # exact: the person's resolved country, never a word in their title or company
         stmt = stmt.where(Contact.country.in_(f.country))
     if f.city:

@@ -291,9 +291,11 @@ def _post(p: ContentPost, today: date) -> dict[str, Any]:
 
 
 def _posts(ctx: Context, args: PostsArgs) -> dict[str, Any]:
-    """The user's saved posts, as stored. Read-only."""
-    today = ctx.today or datetime.now(UTC).date()
-    db, owner = ctx.session, ctx.owner_id
+    return posts_summary(ctx.session, ctx.owner_id, ctx.today or datetime.now(UTC).date(), args)
+
+
+def posts_summary(db: Session, owner: uuid.UUID, today: date, args: PostsArgs) -> dict[str, Any]:
+    """The user's saved posts, as stored. Read-only. Shared with the ConnectIQ MCP connector."""
     start, end = content.week_of(today)
     if args.which == "next":
         nxt = content.next_post(db, owner, today)
@@ -334,9 +336,13 @@ def _posts(ctx: Context, args: PostsArgs) -> dict[str, Any]:
 
 
 def _activity(ctx: Context, args: ActivityArgs) -> dict[str, Any]:
-    """The same report the Activity page shows, cut to what answers the question. No bodies or notes."""
-    today = ctx.today or datetime.now(UTC).date()
-    r = activity.report(ctx.session, ctx.owner_id, today, args.period)
+    return activity_summary(ctx.session, ctx.owner_id, ctx.today or datetime.now(UTC).date(), args)
+
+
+def activity_summary(db: Session, owner: uuid.UUID, today: date, args: ActivityArgs) -> dict[str, Any]:
+    """The same report the Activity page shows, cut to what answers the question. No bodies or notes.
+    Shared with the ConnectIQ MCP connector."""
+    r = activity.report(db, owner, today, args.period)
 
     def item(i: activity.WorkItem) -> dict[str, Any]:
         return {

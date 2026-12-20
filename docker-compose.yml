@@ -34,6 +34,9 @@ x-backend-env: &backend-env
   LLM_PRICE_INPUT_PER_MTOK: ${LLM_PRICE_INPUT_PER_MTOK:-}
   LLM_PRICE_OUTPUT_PER_MTOK: ${LLM_PRICE_OUTPUT_PER_MTOK:-}
   SEARCH_PRICE_PER_CALL: ${SEARCH_PRICE_PER_CALL:-}
+  # Read-only MCP connector (python -m app.mcp_server): your ConnectIQ login email and local time zone.
+  MCP_OWNER_EMAIL: ${MCP_OWNER_EMAIL:-}
+  MCP_TIMEZONE: ${MCP_TIMEZONE:-UTC}
 
 x-backend-build: &backend-build
   context: ./backend

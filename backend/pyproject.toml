@@ -17,6 +17,7 @@ dependencies = [
   "argon2-cffi==25.1.0",
   "python-multipart==0.0.34",
   "httpx==0.29.0",
+  "mcp==2.4.0",
 ]
 
 [project.optional-dependencies]

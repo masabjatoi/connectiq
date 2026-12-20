@@ -87,6 +87,11 @@ class Settings(BaseSettings):
     llm_price_input_per_mtok: float | None = None
     llm_price_output_per_mtok: float | None = None
     search_price_per_call: float | None = None
+    # The read-only MCP connector (python -m app.mcp_server): whose data it reads, and the local time zone that
+    # decides "today" and "this week". Off until MCP_OWNER_EMAIL is set.
+    mcp_owner_email: str | None = None
+    mcp_timezone: str = "UTC"
+    mcp_max_rows: int = 50
 
     @field_validator(
         "llm_price_input_per_mtok",
