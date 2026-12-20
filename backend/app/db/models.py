@@ -16,6 +16,7 @@ from app.modules.connections.models import CategoryOverride, Connection, RowIssu
 from app.modules.contacts.models import Company, Contact, ContactFact, Evidence, ImportBatch
 from app.modules.jobs.models import ProcessingJob
 from app.modules.people.models import ContactEvent, Person
+from app.modules.priorities.models import ContactScore, DailyObjective, ScoreRun, ScoringModel
 from app.modules.rules.models import ClassificationRule, CustomCategory
 from app.modules.uploads.models import Upload, UploadContent
 
@@ -31,9 +32,11 @@ __all__ = [
     "Contact",
     "ContactEvent",
     "ContactFact",
+    "ContactScore",
     "Conversation",
     "ConversationParticipant",
     "CustomCategory",
+    "DailyObjective",
     "Evidence",
     "ImportBatch",
     "Invitation",
@@ -42,6 +45,8 @@ __all__ = [
     "Person",
     "ProcessingJob",
     "RowIssue",
+    "ScoreRun",
+    "ScoringModel",
     "Upload",
     "UploadContent",
     "User",

@@ -6,6 +6,7 @@ import { Link, useParams } from "react-router-dom";
 
 import { ApiError, api } from "../../api/client";
 import { ConversationsCard } from "../archive/ConversationsCard";
+import { ScoresCard } from "../priorities/ScoresCard";
 import type { Candidate, ContactDetail, ContactField, FieldName } from "../../api/types";
 import { FIELD_LABEL, STATE_COLOR, STATE_HELP, STATE_LABEL, sourceLabel } from "../../lib/provenance";
 
@@ -231,6 +232,7 @@ export function ContactDetailPage() {
         </Col>
         <Col xs={24} xl={10}>
           <Space direction="vertical" style={{ width: "100%" }}>
+            <ScoresCard contactId={c.id} />
             <ConversationsCard contactId={c.id} />
             <Card size="small" title="Saved details and contact history">
               {saved.saved ? (

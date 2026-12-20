@@ -2,6 +2,14 @@
 // on every call, and errors turned into ApiError with the server's code and plain message.
 
 import type {
+  ContactScores,
+  DayObjective,
+  DayObjectiveInput,
+  PriorityDay,
+  PriorityObjective,
+  Ranking,
+  RankingQuery,
+  ScoreRun,
   ArchiveImport,
   AssistStatus,
   Category,
@@ -195,6 +203,17 @@ export const api = {
   resolveReview: (id: string, action: "link" | "create" | "dismiss", contactId?: string) =>
     request<MatchReview>("POST", `/match-reviews/${id}/resolve`, { json: { action, contact_id: contactId ?? null } }),
   contactHistory: (id: string) => request<ContactHistory>("GET", `/contacts/${id}/history`),
+  priorityObjectives: () => request<PriorityObjective[]>("GET", "/priorities/objectives"),
+  priorityDay: (date: string) => request<PriorityDay>("GET", "/priorities/day", { params: new URLSearchParams({ date }) }),
+  setPriorityDay: (date: string, body: DayObjectiveInput) =>
+    request<DayObjective>("PUT", "/priorities/day", { json: body, params: new URLSearchParams({ date }) }),
+  runPriorities: (date: string) => request<ScoreRun[]>("POST", "/priorities/runs", { json: { date } }),
+  ranking: (q: RankingQuery) => {
+    const params = new URLSearchParams();
+    for (const [k, v] of Object.entries(q)) if (v !== undefined && v !== null && v !== "") params.set(k, String(v));
+    return request<Ranking>("GET", "/priorities/ranking", { params });
+  },
+  contactScores: (id: string) => request<ContactScores>("GET", `/contacts/${id}/scores`),
   exportUrl: (id: string, filters: ResultFilters, sort: SortState) => `${BASE}/jobs/${id}/export.csv?${resultParams(filters, sort).toString()}`,
 };
 
