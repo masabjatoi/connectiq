@@ -472,6 +472,88 @@ def log_reply(
     return m
 
 
+def log_message(
+    db: Session,
+    owner_id: uuid.UUID,
+    contact_id: uuid.UUID,
+    *,
+    purpose: str,
+    channel: str,
+    direction: str,
+    body: str,
+    occurred_at: datetime | None,
+    response: str,
+    subject: str | None,
+    today: date,
+    opportunity_id: uuid.UUID | None = None,
+) -> tuple[Outreach, OutreachMessage]:
+    """An email or message already sent (by you) or received, logged after the fact.
+
+    It goes into the person's open outreach for that purpose, or starts one, so the same conversation is never
+    tracked twice. A message you sent yourself counts as approved by you; follow-ups are scheduled as for any send.
+    """
+    when = occurred_at or _now()
+    if when > _now() + timedelta(minutes=5):
+        raise UnprocessableError("outreach.future", "A message can't be in the future.")
+    c = _contact(db, owner_id, contact_id)
+    open_id = db.scalar(
+        select(Outreach.id).where(
+            Outreach.owner_id == owner_id,
+            Outreach.contact_id == c.id,
+            Outreach.purpose == purpose,
+            Outreach.status.not_in(FINISHED),
+        )
+    )
+    if open_id is None:
+        o = create(
+            db,
+            owner_id,
+            c.id,
+            purpose=purpose,
+            channel=channel,
+            objective_key=None,
+            notes=None,
+            with_draft=False,
+            today=today,
+            opportunity_id=opportunity_id,
+        )
+    else:
+        o = get(db, owner_id, open_id)
+        if opportunity_id is not None and o.opportunity_id is None:
+            _check_opportunity(db, owner_id, opportunity_id)
+            o.opportunity_id = opportunity_id
+    if direction == "inbound":
+        m = log_reply(db, owner_id, o.id, body=body, received_at=when, response=response)
+        m.subject = subject
+        db.commit()
+        return o, m
+    if _blocked(db, owner_id, c):
+        raise ConflictError("outreach.do_not_contact", "You marked this person as not to be contacted.")
+    already_sent = any(x.state == "sent" for x in messages(db, o.id))
+    m = OutreachMessage(
+        owner_id=owner_id,
+        outreach_id=o.id,
+        direction="outbound",
+        channel=channel,
+        state="sent",
+        subject=subject,
+        body=body,
+        source="manual",
+        approved_at=when,
+        occurred_at=when,
+    )
+    db.add(m)
+    if already_sent:
+        o.follow_up_count += 1
+    o.last_contacted_at = max(o.last_contacted_at, when) if o.last_contacted_at else when
+    if o.status not in ("replied", "interested", "meeting_scheduled", "opportunity_identified"):
+        o.status = "awaiting_response"
+        o.next_follow_up_on = schedule(when.date(), o.follow_up_count)
+    _log_history(db, owner_id, c, o, when, "outbound", body)
+    db.commit()
+    return o, m
+
+
 def _check_opportunity(db: Session, owner_id: uuid.UUID, opportunity_id: uuid.UUID | None) -> None:
     from app.modules.career.models import Opportunity
 

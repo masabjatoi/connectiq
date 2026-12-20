@@ -1,4 +1,4 @@
-"""The only things the model can do: read the user's results for one job, through existing queries.
+"""The only things the model can do: read the user's results for one job, and their activity, through existing queries.
 
 Every tool is read-only and scoped to the owner and the job. Emails are never returned, so they never reach the model.
 The model writes tool arguments as JSON; they are validated here, and a bad argument becomes an error message the
@@ -8,7 +8,7 @@ model can read and correct, never an exception.
 import json
 import uuid
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import UTC, date, datetime
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field, ValidationError, field_validator
@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.core.pagination import PageParams, Sort
+from app.modules.activity import service as activity
 from app.modules.connections import insights
 from app.modules.connections.filters import ConnectionFilters
 from app.modules.connections.models import Connection
@@ -36,6 +37,7 @@ class Context:
     people: dict[str, dict[str, Any]] = field(
         default_factory=dict
     )  # every person shown, by id, for the screen
+    today: date | None = None  # the user's local date when the client sends it
 
 
 def person_brief(c: Connection, labels: dict[str, str]) -> dict[str, Any]:
@@ -73,6 +75,10 @@ class SearchArgs(BaseModel):
 
 class PersonArgs(BaseModel):
     id: uuid.UUID
+
+
+class ActivityArgs(BaseModel):
+    period: Literal["today", "this_week", "last_7_days", "this_month", "last_30_days"] = "this_week"
 
 
 class CompanyArgs(BaseModel):
@@ -121,6 +127,19 @@ def definitions(labels: dict[str, str]) -> list[dict[str, Any]]:
             ["id"],
         ),
         fn("overview", "How many connections the file has, per category and per seniority level.", {}),
+        fn(
+            "my_activity",
+            "What the user did and has to do, from ConnectIQ's records: who they emailed or messaged in the period "
+            "and whether they replied, job applications (in the period and all of them), where they are waiting "
+            "for a response, overdue follow-ups, work completed in the period, and next steps. Names, titles, "
+            "companies, dates and statuses only; no message text.",
+            {
+                "period": {
+                    "type": "string",
+                    "enum": ["today", "this_week", "last_7_days", "this_month", "last_30_days"],
+                }
+            },
+        ),
         fn(
             "top_companies",
             f"Companies with the most connections, optionally only counting some categories. Up to {MAX_COMPANIES}.",
@@ -202,6 +221,55 @@ def _companies(ctx: Context, args: CompanyArgs) -> dict[str, Any]:
     }
 
 
+def _activity(ctx: Context, args: ActivityArgs) -> dict[str, Any]:
+    """The same report the Activity page shows, cut to what answers the question. No bodies or notes."""
+    today = ctx.today or datetime.now(UTC).date()
+    r = activity.report(ctx.session, ctx.owner_id, today, args.period)
+
+    def item(i: activity.WorkItem) -> dict[str, Any]:
+        return {
+            "what": i.title,
+            "type": i.kind_label,
+            "status": i.detail_status,
+            "date": i.date.isoformat() if i.date else None,
+            "date_is": i.date_label,
+            "person": i.contact_name,
+            "company": i.company_name,
+        }
+
+    return {
+        "today": today.isoformat(),
+        "period": f"{r.since.isoformat()} to {r.until.isoformat()}",
+        "emailed_or_messaged": [
+            {
+                "name": c.name,
+                "company": c.company,
+                "channel": c.channel,
+                "date": c.at.date().isoformat(),
+                "purpose": c.purpose,
+                "replied": c.replied,
+            }
+            for c in r.contacted[:40]
+        ],
+        "replies_received": r.replies,
+        "applied_in_period": [
+            {"job": a.title, "company": a.company, "applied_on": a.applied_on, "status": a.status_label}
+            for a in r.applied_in_period
+        ],
+        "all_applications": [
+            {"job": a.title, "company": a.company, "applied_on": a.applied_on, "status": a.status_label}
+            for a in r.applied_all[:40]
+        ],
+        "all_applications_total": len(r.applied_all),
+        "waiting_for_response": [item(i) for i in r.waiting[:25]],
+        "overdue": [item(i) for i in r.overdue[:25]],
+        "completed_in_period": [
+            {"what": e.title, "type": e.kind_label, "date": e.at.date().isoformat()} for e in r.completed[:40]
+        ],
+        "next_steps": [item(i) for i in r.next_steps],
+    }
+
+
 @dataclass(frozen=True)
 class Step:
     tool: str
@@ -225,6 +293,8 @@ def _summary(name: str, args: BaseModel | None, result: dict[str, Any], labels: 
         return f"Searched {criteria}: {result['total']} found"
     if isinstance(args, PersonArgs):
         return f"Looked up {result.get('name') or 'a person'}"
+    if isinstance(args, ActivityArgs):
+        return f"Read your activity ({activity.PERIOD_LABELS.get(args.period, args.period)})"
     if isinstance(args, CompanyArgs):
         return f"Top companies: {len(result['companies'])} of {result['companies_in_total']}"
     return "Read the overview counts"
@@ -249,6 +319,9 @@ def run(ctx: Context, name: str, raw_arguments: str) -> tuple[dict[str, Any], St
             result = _person(ctx, args)
         elif name == "overview":
             result = _overview(ctx)
+        elif name == "my_activity":
+            args = ActivityArgs.model_validate(data)
+            result = _activity(ctx, args)
         elif name == "top_companies":
             args = CompanyArgs.model_validate(data)
             result = _companies(ctx, args)

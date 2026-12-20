@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { ApiError, api } from "../../api/client";
+import { ActivitiesCard } from "../activity/ActivitiesCard";
 import type { CompanyField, CompanyRow, FieldState } from "../../api/types";
 import { STATE_COLOR, STATE_HELP, STATE_LABEL } from "../../lib/provenance";
 import { useDebounced } from "../../lib/useDebounced";
@@ -149,6 +150,7 @@ export function CompanyDetailPage() {
         </Descriptions>
       </Card>
       <CompanyFieldsCard companyId={c.id} />
+      <ActivitiesCard company={{ id: c.id, name: c.name }} />
       <Card title="People you know here" size="small">
         <Table
           rowKey="id"

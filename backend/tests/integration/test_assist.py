@@ -148,7 +148,7 @@ def test_chat_uses_the_saved_results_through_a_tool(user_client: TestClient, sen
     assert "@private.example" not in _all_text(model.seen)
     # The tools offered are the four read-only ones, with the user's categories as choices.
     names = [t["function"]["name"] for t in model.tools_seen[0]]
-    assert names == ["search_connections", "get_person", "overview", "top_companies"]
+    assert names == ["search_connections", "get_person", "overview", "my_activity", "top_companies"]
 
 
 def test_chat_passes_history_and_supports_every_tool(user_client: TestClient, sent: list[Any]) -> None:

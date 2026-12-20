@@ -75,7 +75,8 @@ export function RankingProfileLookup({ objective }: { objective: string }) {
   const { run, running, ready, status } = useLookupStatus();
   const [limit, setLimit] = useState(25);
   const [redo, setRedo] = useState(false);
-  const q = useDebounced({ objective, limit, redo }, 300);
+  const debouncedLimit = useDebounced(limit, 300);
+  const q = { objective, limit: debouncedLimit, redo };
   const est = useQuery({ queryKey: ["profile-estimate", q], queryFn: () => api.profileEstimate(q), enabled: ready });
   const start = useMutation({
     mutationFn: () => api.startProfileLookup({ objective, limit, redo }),

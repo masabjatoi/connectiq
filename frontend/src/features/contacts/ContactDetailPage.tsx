@@ -4,6 +4,7 @@ import { Alert, App as AntApp, Button, Card, Col, Descriptions, Empty, Form, Inp
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
+import { ActivitiesCard } from "../activity/ActivitiesCard";
 import { ApiError, api } from "../../api/client";
 import { ConversationsCard } from "../archive/ConversationsCard";
 import { ContactCareerCard } from "../career/ContactCareerCard";
@@ -237,6 +238,7 @@ export function ContactDetailPage() {
         <Col xs={24} xl={10}>
           <Space direction="vertical" style={{ width: "100%" }}>
             <ContactOutreachCard contactId={c.id} name={c.full_name} />
+            <ActivitiesCard contact={{ id: c.id, name: c.full_name ?? "(no name)" }} />
             <ScoresCard contactId={c.id} />
             <ContactCareerCard contactId={c.id} />
             <ConversationsCard contactId={c.id} />

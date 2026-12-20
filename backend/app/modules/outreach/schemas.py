@@ -86,6 +86,22 @@ class ReplyIn(BaseModel):
     response: Response = "neutral"
 
 
+class LogMessageIn(BaseModel):
+    """An email or LinkedIn message you already sent, or one you received, logged after the fact."""
+
+    contact_id: uuid.UUID
+    purpose: Purpose = "networking"
+    channel: Literal["email", "linkedin"] = "email"
+    direction: Literal["outbound", "inbound"] = "outbound"
+    subject: str | None = Field(default=None, max_length=300)
+    body: str = Field(min_length=1, max_length=MAX_BODY)
+    occurred_at: datetime | None = None
+    response: Response = "neutral"
+    opportunity_id: uuid.UUID | None = None
+
+    _clean = field_validator("subject")(_text)
+
+
 class MessageOut(BaseModel):
     id: uuid.UUID
     direction: str

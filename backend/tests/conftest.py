@@ -35,6 +35,7 @@ from app.main import app
 TABLES = [
     "enrichment_runs",
     "company_facts",
+    "activities",
     "usage_events",
     "ranking_feedback",
     "interview_stages",
