@@ -91,6 +91,10 @@ class Outreach(IdMixin, TimestampMixin, Base):
     response: Mapped[str] = mapped_column(Text, default="none", server_default="none")
     notes: Mapped[str | None] = mapped_column(Text)
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # The opportunity this outreach is about (a referral for a job, a call about a contract), if any (Phase 10).
+    opportunity_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("opportunities.id", ondelete="SET NULL"), index=True
+    )
 
 
 class OutreachMessage(IdMixin, TimestampMixin, Base):

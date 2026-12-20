@@ -65,6 +65,17 @@ class Settings(BaseSettings):
     assist_max_rows: int = 20
     assist_questions_per_hour: int = 120
     assist_research_per_day: int = 30
+    # Prices for the usage page's cost estimate (your provider's current prices; leave empty to show counts only).
+    llm_price_input_per_mtok: float | None = None
+    llm_price_output_per_mtok: float | None = None
+    search_price_per_call: float | None = None
+
+    @field_validator(
+        "llm_price_input_per_mtok", "llm_price_output_per_mtok", "search_price_per_call", mode="before"
+    )
+    @classmethod
+    def _empty_price(cls, value: object) -> object:
+        return None if isinstance(value, str) and not value.strip() else value
 
     @field_validator("csv_required_columns", mode="before")
     @classmethod

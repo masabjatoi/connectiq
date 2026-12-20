@@ -26,6 +26,7 @@ from app.modules.assist.provider import get_provider
 from app.modules.assist.search import WebResult, get_search
 from app.modules.connections.models import Connection
 from app.modules.jobs.models import ProcessingJob
+from app.modules.usage import service as usage
 
 log = get_logger(__name__)
 TOOL_RESULT_CHARS = 12_000
@@ -108,6 +109,31 @@ def _owner_key(owner_id: uuid.UUID) -> str:
     return hashlib.sha256(str(owner_id).encode()).hexdigest()[:24]
 
 
+def _complete(
+    provider: Any,
+    owner_id: uuid.UUID,
+    feature: str,
+    messages: list[dict[str, Any]],
+    defs: list[dict[str, Any]],
+) -> Any:
+    """One model call, counted on the usage page whether it succeeds or not."""
+    try:
+        reply = provider.complete(messages, defs)
+    except Exception:
+        usage.record(owner_id, feature, "model", provider.name, getattr(provider, "model", None), ok=False)
+        raise
+    usage.record(
+        owner_id,
+        feature,
+        "model",
+        provider.name,
+        getattr(provider, "model", None),
+        reply.input_tokens,
+        reply.output_tokens,
+    )
+    return reply
+
+
 def _require_provider() -> Any:
     provider = get_provider()
     if provider is None:
@@ -142,7 +168,7 @@ def chat(
     definitions = tools.definitions(labels)
     steps: list[tools.Step] = []
     for _ in range(s.assist_max_steps):
-        reply = provider.complete(messages, definitions)
+        reply = _complete(provider, owner_id, "chat", messages, definitions)
         if not reply.tool_calls:
             log.info("assist.answered", provider=provider.name, steps=len(steps))
             text = plain_text(reply.content or "I don't have an answer to that.")
@@ -257,7 +283,13 @@ def research(
 
     def run(query: str, max_results: int) -> list[WebResult]:
         queries.append(query[:300])
-        return search.search(query[:300], max_results)
+        try:
+            found = search.search(query[:300], max_results)
+        except Exception:
+            usage.record(owner_id, "research", "search", "tavily", ok=False)
+            raise
+        usage.record(owner_id, "research", "search", "tavily")
+        return found
 
     name = person.full_name.split(",")[0].strip()
     company = matching.company_terms(person.company)
@@ -342,7 +374,10 @@ def research(
     person_part = about_person[:MAX_PERSON_SOURCES]
     company_part = about_company[:MAX_COMPANY_SOURCES]
     facts = f"Name: {name}\nPosition: {person.position or 'unknown'}\nCompany: {person.company or 'unknown'}"
-    reply = provider.complete(
+    reply = _complete(
+        provider,
+        owner_id,
+        "research",
         [
             {"role": "system", "content": RESEARCH_PROMPT},
             {

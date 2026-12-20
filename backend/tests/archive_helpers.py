@@ -83,6 +83,21 @@ def table(header: list[str], rows: list[list[str]]) -> bytes:
     return ("\n".join(lines) + "\n").encode("utf-8")
 
 
+class _FixedTimes:
+    """Writes zip entries with a fixed timestamp, so the same content always gives the same bytes.
+
+    zipfile stamps each entry with the current time (2-second resolution); two builds of one archive could
+    then differ, and the app, which spots a repeated upload by its hash, would rightly see a new file."""
+
+    def __init__(self, zf: zipfile.ZipFile) -> None:
+        self._zf = zf
+
+    def writestr(self, name: str, data: str | bytes) -> None:
+        info = zipfile.ZipInfo(name, date_time=(2026, 12, 1, 0, 0, 0))
+        info.compress_type = zipfile.ZIP_DEFLATED
+        self._zf.writestr(info, data)
+
+
 def archive(
     messages: list[list[str]] | None = None,
     invitations: list[list[str]] | None = None,
@@ -92,7 +107,8 @@ def archive(
     folder: str = "Complete_LinkedInDataExport_12-01-2026",
 ) -> bytes:
     buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        z = _FixedTimes(zf)
         z.writestr(f"{folder}/messages.csv", table(MSG_HEADER, MESSAGES if messages is None else messages))
         z.writestr(
             f"{folder}/Invitations.csv",
@@ -101,7 +117,8 @@ def archive(
         if connections is not None:
             z.writestr(f"{folder}/Connections.csv", make_csv(connections))
         z.writestr(f"{folder}/Profile.csv", b"First Name,Last Name\nSam,Owner\n")
-        z.writestr(f"{folder}/Saved_Items.csv", b"savedItem,Saved At\na,b\nc,d\n")
+        if "Saved_Items.csv" not in (extra or {}):
+            z.writestr(f"{folder}/Saved_Items.csv", b"savedItem,Saved At\na,b\nc,d\n")
         for name, content in (extra or {}).items():
             z.writestr(f"{folder}/{name}", content)
     return buf.getvalue()

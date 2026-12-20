@@ -2,6 +2,19 @@
 // on every call, and errors turned into ApiError with the server's code and plain message.
 
 import type {
+  Analytics,
+  CareerOptions,
+  Evaluation,
+  InterviewStage,
+  Opportunity,
+  OpportunityInput,
+  OpportunityPage as CareerPage,
+  OpportunityQuery,
+  Resume,
+  ResumeInput,
+  SavedItem,
+  SavedItemInput,
+  SavedItemQuery,
   FollowUps,
   OutreachMessage,
   OutreachOptions,
@@ -227,9 +240,9 @@ export const api = {
     return request<OutreachPage>("GET", "/outreach", { params });
   },
   outreach: (today: string, id: string) => request<OutreachRecord>("GET", `/outreach/${id}`, { params: new URLSearchParams({ today }) }),
-  createOutreach: (today: string, body: { contact_id: string; purpose: string; channel?: string; objective_key?: string | null; notes?: string | null; with_draft?: boolean }) =>
+  createOutreach: (today: string, body: { contact_id: string; purpose: string; channel?: string; objective_key?: string | null; notes?: string | null; with_draft?: boolean; opportunity_id?: string | null }) =>
     request<OutreachRecord>("POST", "/outreach", { json: body, params: new URLSearchParams({ today }) }),
-  updateOutreach: (today: string, id: string, body: { status?: string; purpose?: string; channel?: string; next_follow_up_on?: string | null; clear_follow_up?: boolean; notes?: string | null }) =>
+  updateOutreach: (today: string, id: string, body: { status?: string; purpose?: string; channel?: string; next_follow_up_on?: string | null; clear_follow_up?: boolean; notes?: string | null; opportunity_id?: string | null }) =>
     request<OutreachRecord>("PATCH", `/outreach/${id}`, { json: body, params: new URLSearchParams({ today }) }),
   deleteOutreach: (id: string) => request<void>("DELETE", `/outreach/${id}`),
   addDraft: (today: string, id: string, body: string | null) =>
@@ -242,8 +255,45 @@ export const api = {
   logReply: (id: string, body: string, response: string, receivedAt: string | null) =>
     request<OutreachMessage>("POST", `/outreach/${id}/replies`, { json: { body, response, received_at: receivedAt } }),
   followUps: (today: string) => request<FollowUps>("GET", "/follow-ups", { params: new URLSearchParams({ today }) }),
+  careerOptions: () => request<CareerOptions>("GET", "/career/options"),
+  opportunities: (today: string, q: OpportunityQuery) =>
+    request<CareerPage>("GET", "/opportunities", { params: plainParams({ today, ...q }) }),
+  opportunity: (today: string, id: string) => request<Opportunity>("GET", `/opportunities/${id}`, { params: plainParams({ today }) }),
+  createOpportunity: (today: string, body: OpportunityInput) =>
+    request<Opportunity>("POST", "/opportunities", { json: body, params: plainParams({ today }) }),
+  updateOpportunity: (today: string, id: string, body: OpportunityInput) =>
+    request<Opportunity>("PATCH", `/opportunities/${id}`, { json: body, params: plainParams({ today }) }),
+  deleteOpportunity: (id: string) => request<void>("DELETE", `/opportunities/${id}`),
+  addStage: (today: string, id: string, body: { name: string; scheduled_at?: string | null; outcome?: string; notes?: string | null }) =>
+    request<InterviewStage>("POST", `/opportunities/${id}/stages`, { json: body, params: plainParams({ today }) }),
+  updateStage: (today: string, id: string, stageId: string, body: Partial<Omit<InterviewStage, "id" | "position">>) =>
+    request<InterviewStage>("PATCH", `/opportunities/${id}/stages/${stageId}`, { json: body, params: plainParams({ today }) }),
+  deleteStage: (id: string, stageId: string) => request<void>("DELETE", `/opportunities/${id}/stages/${stageId}`),
+  resumes: () => request<Resume[]>("GET", "/resumes"),
+  createResume: (body: ResumeInput) => request<Resume>("POST", "/resumes", { json: body }),
+  updateResume: (id: string, body: ResumeInput) => request<Resume>("PATCH", `/resumes/${id}`, { json: body }),
+  deleteResume: (id: string) => request<void>("DELETE", `/resumes/${id}`),
+  savedItems: (q: SavedItemQuery) => request<Page<SavedItem>>("GET", "/saved-items", { params: plainParams({ ...q }) }),
+  createSavedItem: (body: SavedItemInput) => request<SavedItem>("POST", "/saved-items", { json: body }),
+  updateSavedItem: (id: string, body: SavedItemInput) => request<SavedItem>("PATCH", `/saved-items/${id}`, { json: body }),
+  deleteSavedItem: (id: string) => request<void>("DELETE", `/saved-items/${id}`),
+  analytics: (today: string, q: { since?: string; until?: string; country?: string }) =>
+    request<Analytics>("GET", "/analytics", { params: plainParams({ today, ...q }) }),
+  evaluation: (objective: string) => request<Evaluation>("GET", `/priorities/evaluation/${objective}`),
+  setFeedback: (objective: string, contactId: string, label: "relevant" | "not_relevant" | null) =>
+    request<void>("PUT", `/priorities/feedback/${objective}/${contactId}`, { json: { label } }),
   exportUrl: (id: string, filters: ResultFilters, sort: SortState) => `${BASE}/jobs/${id}/export.csv?${resultParams(filters, sort).toString()}`,
 };
+
+/** A query string from plain values, leaving out empty ones (false is kept out too: the API's default). */
+export function plainParams(q: Record<string, string | number | boolean | undefined | null>): URLSearchParams {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(q)) {
+    if (value === undefined || value === null || value === "" || value === false) continue;
+    params.set(key, String(value));
+  }
+  return params;
+}
 
 /** Query string for the contacts list: repeated keys for lists, nothing for empty values. */
 export function contactParams(q: ContactQuery): URLSearchParams {

@@ -1,6 +1,6 @@
-import { ReloadOutlined, ThunderboltOutlined } from "@ant-design/icons";
+import { DislikeOutlined, LikeOutlined, ReloadOutlined, ThunderboltOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, App as AntApp, Button, Card, Col, Empty, Form, Input, Row, Segmented, Select, Skeleton, Space, Table, Tag, Typography } from "antd";
+import { Alert, App as AntApp, Button, Card, Col, Empty, Form, Input, Row, Segmented, Select, Skeleton, Space, Table, Tag, Tooltip, Typography } from "antd";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -63,6 +63,14 @@ function RankingTable({ objective, label }: { objective: string; label: string }
     queryKey: ["ranking", objective, page, q, confidence, missing, sort],
     queryFn: () => api.ranking({ objective, page, page_size: 25, q, confidence, missing, sort, order: "desc" }),
     placeholderData: (prev) => prev,
+  });
+  const queryClient = useQueryClient();
+  const judge = useMutation({
+    mutationFn: ({ id, label }: { id: string; label: "relevant" | "not_relevant" | null }) => api.setFeedback(objective, id, label),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["ranking"] });
+      void queryClient.invalidateQueries({ queryKey: ["evaluation"] });
+    },
   });
   const r = ranking.data;
   if (ranking.isPending) return <Skeleton active />;
@@ -149,6 +157,33 @@ function RankingTable({ objective, label }: { objective: string; label: string }
             ),
           },
           { title: "Suggested next step", render: (_, row) => <Typography.Text style={{ fontSize: 13 }}>{row.score.recommended_action}</Typography.Text> },
+          {
+            title: <Tooltip title="Your judgment, used only to measure how good these suggestions are (Analytics)">Worth contacting?</Tooltip>,
+            width: 120,
+            render: (_, row) => {
+              const set = (label: "relevant" | "not_relevant") => judge.mutate({ id: row.contact_id, label: row.feedback === label ? null : label });
+              return (
+                <Space size={4}>
+                  <Button
+                    size="small"
+                    type={row.feedback === "relevant" ? "primary" : "text"}
+                    icon={<LikeOutlined />}
+                    aria-label="Worth contacting"
+                    aria-pressed={row.feedback === "relevant"}
+                    onClick={() => set("relevant")}
+                  />
+                  <Button
+                    size="small"
+                    type={row.feedback === "not_relevant" ? "primary" : "text"}
+                    icon={<DislikeOutlined />}
+                    aria-label="Not worth contacting"
+                    aria-pressed={row.feedback === "not_relevant"}
+                    onClick={() => set("not_relevant")}
+                  />
+                </Space>
+              );
+            },
+          },
           {
             title: "",
             width: 150,

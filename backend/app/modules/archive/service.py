@@ -30,6 +30,7 @@ from app.modules.archive.models import (
     Message,
 )
 from app.modules.audit import service as audit
+from app.modules.career import archive_import as career_import
 from app.modules.connections.models import Connection
 from app.modules.contacts import resolve, sync
 from app.modules.contacts.models import Contact, ImportBatch
@@ -105,6 +106,17 @@ class Parsed:
             hashlib.sha256(files[reader.CONNECTIONS]).hexdigest() if reader.CONNECTIONS in files else None
         )
         self.later = {name: reader.count_rows(files[name]) for name in reader.LATER if name in files}
+        self.applications = (
+            reader.parse_job_applications(files[reader.JOB_APPLICATIONS])
+            if reader.JOB_APPLICATIONS in files
+            else []
+        )
+        self.saved_jobs = (
+            reader.parse_saved_jobs(files[reader.SAVED_JOBS]) if reader.SAVED_JOBS in files else []
+        )
+        self.saved_items = (
+            reader.parse_saved_items(files[reader.SAVED_ITEMS]) if reader.SAVED_ITEMS in files else []
+        )
         self.owner_key = reader.detect_owner(self.messages, self.invitations)
         self.conversations = planner.conversations(self.messages, self.owner_key)
 
@@ -226,8 +238,11 @@ def _preview(db: Session, owner_id: uuid.UUID, p: Parsed, members: list[str]) ->
             "with_note": sum(1 for i in p.invitations if i.message),
         }
 
+    if p.applications or p.saved_jobs or p.saved_items:
+        out["career"] = career_import.preview(db, owner_id, p.applications, p.saved_jobs, p.saved_items)
+
     out["later"] = [{"file": f, "rows": n, "what": reader.LATER[f]} for f, n in p.later.items()]
-    used = {reader.CONNECTIONS, reader.MESSAGES, reader.INVITATIONS, *reader.LATER}
+    used = {reader.CONNECTIONS, reader.MESSAGES, reader.INVITATIONS, *reader.CAREER, *reader.LATER}
     out["ignored_files"] = len([m for m in members if m not in used])
     return out
 
@@ -247,7 +262,15 @@ def upload(db: Session, owner_id: uuid.UUID, data: bytes, filename: str | None) 
             ArchiveImport.owner_id == owner_id, ArchiveImport.sha256 == archive.sha256
         )
     ).first()
-    if existing is not None and existing.status != "discarded":
+    if existing is not None and existing.status == "applied":
+        # Applied before ConnectIQ could read some of its files (job applications, saved posts): reopen it when it
+        # has something new. Applying again skips everything already imported.
+        preview = _preview(db, owner_id, parsed, archive.members)
+        if not career_import.has_new(preview.get("career")):
+            return existing, False
+        existing.result = {"previous": existing.result}
+        existing.status, existing.applied_at = "previewed", None
+    elif existing is not None and existing.status != "discarded":
         if existing.status == "previewed":
             existing.preview = _preview(db, owner_id, parsed, archive.members)
         return existing, False
@@ -553,14 +576,22 @@ def apply(
         else:
             result["connections"] = {"status": "skipped"}
 
+    if parsed.applications or parsed.saved_jobs or parsed.saved_items:
+        result["career"] = career_import.apply(
+            db, owner_id, parsed.applications, parsed.saved_jobs, parsed.saved_items
+        )
+
     refresh_relationships(db, owner_id, list(touched))
     db.execute(delete(ArchiveFile).where(ArchiveFile.archive_import_id == imp.id))
+    previous = (imp.result or {}).get("previous")
+    if previous:
+        result["previous"] = previous
     imp.status, imp.applied_at, imp.result = "applied", _now(), result
     audit.record(db, owner_id, "archive.applied", "archive_import", imp.id, result)
     log.info(
         "archive.applied",
         archive_import_id=str(imp.id),
-        **{k: v for k, v in result.items() if k != "connections"},
+        **{k: v for k, v in result.items() if k not in ("connections", "previous")},
     )
     return imp
 

@@ -15,6 +15,7 @@ from app.modules.assist.provider import get_provider
 from app.modules.assist.search import get_search
 from app.modules.auth.deps import current_user
 from app.modules.auth.models import User
+from app.modules.career import service as career
 from app.modules.jobs.router import completed_job
 from app.modules.rules import service as rules_service
 
@@ -84,6 +85,7 @@ class ResearchOut(BaseModel):
     summary: str
     sources: list[SourceOut]
     possible: list[LinkOut]
+    saved_item_id: uuid.UUID | None = None  # kept under Saved & research, linked to the contact
 
 
 @router.get("/assist/status", response_model=StatusOut)
@@ -130,7 +132,23 @@ def research(
     result = service.research(
         db, get_redis(), user.id, job, rules_service.category_labels(db, user.id), body.connection_id
     )
+    provider = get_provider()
+    saved = career.save_research(
+        db,
+        user.id,
+        body.connection_id,
+        result.person.get("name") or "this person",
+        result.summary,
+        {
+            "queries": result.queries,
+            "sources": [{"title": r.title, "url": r.url, "about": r.about} for r in result.sources],
+            "possible": [{"title": r.title, "url": r.url, "about": r.about} for r in result.possible],
+            "model": provider.model if provider else None,
+        },
+    )
+    db.commit()
     return ResearchOut(
+        saved_item_id=saved.id,
         person=PersonOut.model_validate(result.person),
         queries=result.queries,
         summary=result.summary,

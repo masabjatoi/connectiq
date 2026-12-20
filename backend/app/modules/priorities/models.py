@@ -146,3 +146,25 @@ class ContactScore(IdMixin, Base):
     inputs_hash: Mapped[str] = mapped_column(Text)
     is_current: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
     computed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class RankingFeedback(IdMixin, TimestampMixin, Base):
+    """Your judgment of a suggestion for an objective: was this person worth contacting for it? Used to measure the
+    rankings (precision and NDCG at 10 and 20) against what you actually think, not against the scores themselves.
+    One judgment per objective and person; changing your mind updates it."""
+
+    __tablename__ = "ranking_feedback"
+    __table_args__ = (
+        UniqueConstraint(
+            "owner_id", "objective_key", "contact_id", name="uq_ranking_feedback_owner_objective_contact"
+        ),
+        CheckConstraint("label in ('relevant', 'not_relevant')", name="label"),
+    )
+
+    owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    objective_key: Mapped[str] = mapped_column(Text)
+    contact_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("contacts.id", ondelete="CASCADE"), index=True)
+    label: Mapped[str] = mapped_column(Text)
+    # The suggestion as it was when you judged it, for comparing model versions later.
+    model_version: Mapped[int | None] = mapped_column(Integer)
+    score: Mapped[int | None] = mapped_column(SmallInteger)

@@ -4,7 +4,7 @@ import uuid
 from datetime import date
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -13,13 +13,15 @@ from app.core.pagination import PageParams, page_params
 from app.db.session import get_session
 from app.modules.auth.deps import current_user
 from app.modules.auth.models import User
-from app.modules.priorities import service
+from app.modules.priorities import evaluation, service
 from app.modules.priorities.models import ScoringModel
 from app.modules.priorities.objectives import OBJECTIVES
 from app.modules.priorities.schemas import (
     ContactScoresOut,
     DayIn,
     DayOut,
+    EvaluationOut,
+    FeedbackIn,
     ModelIn,
     ModelOut,
     ObjectiveKey,
@@ -120,6 +122,7 @@ def ranking(
     )
     models = {m.id: m for m in db.scalars(select(ScoringModel).where(ScoringModel.owner_id == user.id))}
     last = service.last_run(db, user.id, objective)
+    judged = evaluation.labels_for(db, user.id, objective, [c.id for _s, c, _st in rows])
     return RankingOut(
         objective_key=objective,
         model_version=model.version if model else None,
@@ -139,6 +142,7 @@ def ranking(
                 messages_received=c.messages_received,
                 last_message_at=c.last_message_at,
                 score=ScoreOut.build(s, models[s.model_id]),
+                feedback=judged.get(c.id),
             )
             for s, c, status in rows
         ],
@@ -146,6 +150,26 @@ def ranking(
         page=page.page,
         page_size=page.page_size,
     )
+
+
+@router.put("/priorities/feedback/{objective}/{contact_id}", status_code=204)
+def set_feedback(
+    objective: ObjectiveKey,
+    contact_id: uuid.UUID,
+    body: FeedbackIn,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_session),
+) -> Response:
+    """Your judgment of a suggestion: worth contacting for this objective, or not. Used only to measure rankings."""
+    evaluation.judge(db, user.id, objective, contact_id, body.label)
+    return Response(status_code=204)
+
+
+@router.get("/priorities/evaluation/{objective}", response_model=EvaluationOut)
+def evaluate(
+    objective: ObjectiveKey, user: User = Depends(current_user), db: Session = Depends(get_session)
+) -> EvaluationOut:
+    return EvaluationOut(**evaluation.evaluate(db, user.id, objective))
 
 
 @router.get("/contacts/{contact_id}/scores", response_model=ContactScoresOut)

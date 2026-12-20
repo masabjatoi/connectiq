@@ -346,6 +346,8 @@ export interface ResearchReply {
   /** Never summarized: pages naming someone with the same name but not the company ("person"), and pages about
    * a company with the same name that nothing links to this person ("company"). */
   possible: { title: string; url: string; about: "person" | "company" }[];
+  /** The result is kept as a research note on the contact (Saved Posts & research). */
+  saved_item_id: string | null;
 }
 
 // Phase 6: canonical contacts, companies, provenance, import history, dashboard.
@@ -543,6 +545,29 @@ export interface Dashboard {
     invitations_sent: number;
     invitations_received: number;
     to_review: number;
+  };
+  career: {
+    opportunities: number;
+    open: number;
+    in_progress: number;
+    applications: number;
+    interviewing: number;
+    offers: number;
+    referrals: number;
+    freelance_leads: number;
+    collaborations: number;
+    next_actions_due: number;
+  };
+  research: {
+    saved_items: number;
+    saved_posts: number;
+    saved_unread: number;
+    research_notes: number;
+    companies_researched: number;
+    ai_calls_30d: number;
+    searches_30d: number;
+    tokens_30d: number;
+    estimated_cost_30d: number | null;
   };
   latest_import: {
     id: string;
@@ -749,6 +774,7 @@ export interface RankedContact {
   messages_received: number;
   last_message_at: string | null;
   score: ContactScore;
+  feedback: "relevant" | "not_relevant" | null;
 }
 
 export interface Ranking extends Page<RankedContact> {
@@ -816,6 +842,7 @@ export interface OutreachRecord {
   response: string;
   notes: string | null;
   closed_at: string | null;
+  opportunity_id: string | null;
   created_at: string;
   updated_at: string;
   next_step: string;
@@ -838,6 +865,7 @@ export interface OutreachQuery {
   status?: string;
   purpose?: string;
   contact_id?: string;
+  opportunity_id?: string;
   q?: string;
   open_only?: boolean;
   page: number;
@@ -864,4 +892,208 @@ export interface FollowUps {
   upcoming: FollowUpItem[];
   reply_detected: FollowUpItem[];
   needs_reply: FollowUpItem[];
+}
+
+// Phase 10: opportunities and applications, resumes, saved items, analytics, ranking evaluation.
+
+export interface Ref {
+  id: string;
+  name: string;
+}
+
+export interface Option {
+  key: string;
+  label: string;
+}
+
+export interface CareerOptions {
+  kinds: Option[];
+  statuses: Option[];
+  closed_statuses: string[];
+  methods: Option[];
+  arrangements: string[];
+  stage_outcomes: string[];
+  item_kinds: Option[];
+}
+
+export interface Resume {
+  id: string;
+  name: string;
+  target_role: string | null;
+  link: string | null;
+  notes: string | null;
+  is_default: boolean;
+  source: string;
+  used_by: number;
+}
+
+export type ResumeInput = Partial<Pick<Resume, "name" | "target_role" | "link" | "notes" | "is_default">>;
+
+export interface InterviewStage {
+  id: string;
+  position: number;
+  name: string;
+  scheduled_at: string | null;
+  outcome: "scheduled" | "waiting" | "passed" | "failed" | "cancelled";
+  notes: string | null;
+}
+
+export interface Opportunity {
+  id: string;
+  kind: string;
+  title: string;
+  company_name: string | null;
+  company: Ref | null;
+  contact: Ref | null;
+  country: string | null;
+  work_arrangement: "remote" | "hybrid" | "onsite" | "unknown";
+  source_url: string | null;
+  status: string;
+  application_method: string | null;
+  resume: Ref | null;
+  discovered_on: string | null;
+  applied_on: string | null;
+  deadline: string | null;
+  next_action: string | null;
+  next_action_on: string | null;
+  overdue: boolean;
+  notes: string | null;
+  source: "manual" | "linkedin_archive" | "research";
+  stages: InterviewStage[];
+  outreach_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface OpportunityInput {
+  kind?: string;
+  title?: string;
+  company_name?: string | null;
+  contact_id?: string | null;
+  country?: string | null;
+  work_arrangement?: string;
+  source_url?: string | null;
+  status?: string;
+  application_method?: string | null;
+  resume_version_id?: string | null;
+  discovered_on?: string | null;
+  applied_on?: string | null;
+  deadline?: string | null;
+  next_action?: string | null;
+  next_action_on?: string | null;
+  notes?: string | null;
+}
+
+export interface OpportunityQuery {
+  status?: string;
+  kind?: string;
+  q?: string;
+  open_only?: boolean;
+  applied?: boolean;
+  company_id?: string;
+  contact_id?: string;
+  resume_version_id?: string;
+  page?: number;
+  page_size?: number;
+}
+
+export interface OpportunityPage extends Page<Opportunity> {
+  counts: Record<string, number>;
+}
+
+export interface SavedItem {
+  id: string;
+  kind: string;
+  title: string | null;
+  url: string | null;
+  author: string | null;
+  summary: string | null;
+  notes: string | null;
+  saved_at: string | null;
+  source: "manual" | "linkedin_archive" | "research";
+  contact: Ref | null;
+  company: Ref | null;
+  opportunity: Ref | null;
+  data: {
+    queries?: string[];
+    sources?: { title: string; url: string; about: string }[];
+    possible?: { title: string; url: string; about: string }[];
+    model?: string | null;
+  };
+  created_at: string;
+}
+
+export interface SavedItemInput {
+  kind?: string;
+  title?: string | null;
+  url?: string | null;
+  author?: string | null;
+  summary?: string | null;
+  notes?: string | null;
+  contact_id?: string | null;
+  company_id?: string | null;
+  opportunity_id?: string | null;
+}
+
+export interface SavedItemQuery {
+  kind?: string;
+  q?: string;
+  contact_id?: string;
+  company_id?: string;
+  opportunity_id?: string;
+  unread?: boolean;
+  page?: number;
+  page_size?: number;
+}
+
+export interface UsageTotals {
+  calls: number;
+  searches: number;
+  failed: number;
+  input_tokens: number;
+  output_tokens: number;
+  estimated_cost: number | null;
+}
+
+export interface AnalyticsWeek {
+  week: string;
+  outreach_sent: number;
+  replies: number;
+  linkedin_sent: number;
+  linkedin_received: number;
+  applications: number;
+  opportunities: number;
+  new_connections: number;
+}
+
+export interface Analytics {
+  since: string;
+  until: string;
+  country: string | null;
+  countries: string[];
+  weeks: AnalyticsWeek[];
+  totals: Omit<AnalyticsWeek, "week">;
+  funnel: { status: string; label: string; count: number }[];
+  kinds: { kind: string; label: string; count: number }[];
+  resumes: { resume_id: string | null; name: string; applications: number; interviews: number; offers: number }[];
+  purposes: { purpose: string; label: string; records: number; sent: number; replied: number; positive: number; response_rate: number | null }[];
+  usage: {
+    totals: UsageTotals;
+    features: Record<string, UsageTotals>;
+    days: { date: string; calls: number; searches: number; tokens: number }[];
+    prices_set: boolean;
+  };
+}
+
+export interface Evaluation {
+  objective: string;
+  model_version: number | null;
+  ranked: number;
+  judged: number;
+  relevant: number;
+  enough: boolean;
+  min_judged: number;
+  at: { k: number; judged: number; relevant: number; precision: number | null; recall: number | null; ndcg: number | null }[];
+  outcomes: { top: number; reached: number; replied: number; positive: number };
+  by_version: { version: number | null; judged: number; relevant: number }[];
 }

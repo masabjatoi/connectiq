@@ -592,12 +592,68 @@ delete), `/outreach/{id}/drafts`, `/outreach/{id}/messages/{mid}` (edit, delete 
 outreach" on Daily Priorities rows, and outreach numbers on the dashboard (open, sent, replies, response rate,
 follow-ups due and overdue, drafts to approve, meetings, opportunities).
 
-## 21. Next phases
+## 21. Phase 10: opportunities and applications, saved posts and research, resumes, analytics
 
-- Phase 10: opportunities, saved posts and research records, resume versions; company and person research with LLM
-  usage and cost tracking; analytics and a ranking evaluation set.
-- Phase 11: tasks, an activity log and notes on any contact, company, outreach or opportunity, and a global search,
-  built on the existing records rather than a separate task system.
+**Purpose.** Keep every opportunity and job application in ConnectIQ instead of a spreadsheet: where it stands, which
+resume went out, what to do next and by when. Keep saved LinkedIn posts, articles and research notes next to the people,
+companies and opportunities they are about. Show what you did over a period, what AI use cost, and how good the Daily
+Priorities suggestions are, measured against your own judgments.
+
+**Data (migration 0009, new tables plus one nullable column).**
+- `opportunities`: kind (job, full-time, part-time, contract, freelance, consulting, collaboration, referral, other),
+  title, company (shared `companies` row, matched the same way as contacts), contact, country, work arrangement,
+  posting link, status (saved, interested, preparing, applied, interviewing, offer, accepted, rejected, withdrawn,
+  archived), how you applied, resume, found, applied and deadline dates, next action and its date, notes, source
+  (manual, LinkedIn archive, research), closed time. A LinkedIn job link gives an external key (`linkedin-job:<id>`),
+  unique per owner, so the same job is never tracked twice.
+- `interview_stages`: name, when, outcome (scheduled, waiting, passed, not passed, cancelled). The first stage moves an
+  opportunity that is saved, interested, preparing or applied to interviewing.
+- `resume_versions`: name (unique per owner, case-insensitive), what it is for, a link to the file (the file itself is
+  not stored), notes, one default.
+- `saved_items`: kind (post, article, job post, research, note, other), title, link (a LinkedIn post link gives a
+  unique external key), author, summary, your notes, saved time, links to a contact, company and opportunity.
+  Research results are saved here automatically, with their cited sources.
+- `usage_events`: one row per model call or web search: feature (chat, research, content), provider, model, token
+  counts, success. Counts only, never prompts or answers. Written in its own transaction so a failure never breaks the
+  feature that used the model.
+- `ranking_feedback`: your judgment of a ranked person for an objective (worth contacting or not), with the score and
+  model version at that time. One per owner, objective and contact.
+- `outreach_records.opportunity_id`: outreach can be about an opportunity.
+
+**Rules.**
+- Setting an applied date in the form moves saved, interested or preparing to applied; an applied status without a
+  date gets today. Closing statuses set the closed time; reopening clears it.
+- A next action is overdue when its date has passed and the opportunity is open; this is computed, never stored.
+- The LinkedIn archive (Phase 7) now also imports Job Applications (as applied, method LinkedIn, with the resume file
+  name as a resume version), Saved Jobs (as saved) and Saved Items (as saved posts). Already tracked jobs and posts are
+  skipped by their external key. An archive that was applied before reopens when it has new career rows. Applicant
+  email, phone and question answers in that file are never read.
+- Estimated cost uses the prices in `.env` (`LLM_PRICE_INPUT_PER_MTOK`, `LLM_PRICE_OUTPUT_PER_MTOK`,
+  `SEARCH_PRICE_PER_CALL`); without them no cost is shown for any period that had usage.
+- Ranking quality: precision, recall and NDCG at 10 and 20, over the people you judged only, per objective and per
+  model version, with outcomes for the top of the list (reached out, replied, led somewhere). Below 5 judgments the
+  page says the numbers mean little. These measure the ranking, not the chance of a job.
+
+**API.** `/api/v1/career/options`; `/resumes` (list, create, update, delete); `/opportunities` (list with status,
+kind, search, open only, applied only, company, contact, resume; create; status counts), `/opportunities/{id}` (get,
+update, delete), `/opportunities/{id}/stages` and `/stages/{sid}`; `/saved-items` (list with kind, search, contact,
+company, opportunity, no notes yet; create, update, delete); `/analytics?today&since&until&country` (weekly
+buckets, funnel, kinds, resumes, purposes, AI usage, countries; at most two years); `PUT
+/priorities/feedback/{objective}/{contact_id}`; `GET /priorities/evaluation/{objective}`. The dashboard gains career
+and research blocks. Every route is owner-scoped.
+
+**Frontend.** Opportunities page (pipeline counts, filters, table with overdue next actions, drawer with the form,
+interview stages and linked outreach), Saved posts and research page, Career and resume page (resume versions and how
+far applications with each got), Analytics page (date range and country, stats compared with the previous period,
+messages by week, opportunity funnel, outreach by purpose, suggestion quality, AI usage), two dashboard cards, an
+Opportunities and research card on each contact page, and Worth contacting buttons on Daily Priorities rows.
+
+## 22. Next phases
+
+- Phase 11: tasks, an activity log and notes on any contact, company, outreach or opportunity, emails and LinkedIn DMs
+  with statuses (planned, in progress, waiting for response, follow-up due, completed, rejected, archived), a global
+  search, and assistant answers to questions such as who you emailed this week or where you are waiting for a reply.
+  Built on the existing records rather than a separate task system.
 - Phase 12: Content Studio for LinkedIn posts (weekly and monthly calendar, statuses from draft to published and
   archived, revisions, publishing history) and an assistant that reads the saved posts and only saves changes when
   asked. Publishing stays manual.
