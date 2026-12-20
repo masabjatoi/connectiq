@@ -40,6 +40,19 @@ class ToolCall:
     id: str
     name: str
     arguments: str  # JSON text, as the model wrote it
+    # Provider data that must come back with the call: Gemini's thought signature is refused when missing (400).
+    extra: dict[str, Any] | None = None
+
+    def as_message(self) -> dict[str, Any]:
+        """The call as it goes back in the assistant message that made it."""
+        out: dict[str, Any] = {
+            "id": self.id,
+            "type": "function",
+            "function": {"name": self.name, "arguments": self.arguments},
+        }
+        if self.extra:
+            out["extra_content"] = self.extra
+        return out
 
 
 @dataclass(frozen=True)
@@ -58,15 +71,40 @@ class Provider(Protocol):
 
 
 class OpenAICompatible:
-    def __init__(self, name: str, base_url: str, model: str, api_key: str | None, timeout: float) -> None:
+    def __init__(
+        self,
+        name: str,
+        base_url: str,
+        model: str,
+        api_key: str | None,
+        timeout: float,
+        *,
+        keeps_extra: bool = False,
+    ) -> None:
         self.name = name
         self.model = model
         self._url = base_url.rstrip("/") + "/chat/completions"
         self._headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
         self._timeout = timeout
+        self._keeps_extra = (
+            keeps_extra  # only Gemini reads tool calls' extra_content; others may refuse the field
+        )
+
+    def _outgoing(self, messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        if self._keeps_extra:
+            return messages
+        return [
+            {
+                **m,
+                "tool_calls": [{k: v for k, v in c.items() if k != "extra_content"} for c in m["tool_calls"]],
+            }
+            if m.get("tool_calls")
+            else m
+            for m in messages
+        ]
 
     def complete(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]]) -> Reply:
-        body: dict[str, Any] = {"model": self.model, "messages": messages, "temperature": 0.2}
+        body: dict[str, Any] = {"model": self.model, "messages": self._outgoing(messages), "temperature": 0.2}
         if tools:
             body["tools"] = tools
             body["tool_choice"] = "auto"
@@ -108,6 +146,7 @@ class OpenAICompatible:
                 id=str(c.get("id") or f"call_{i}"),
                 name=str(c.get("function", {}).get("name", "")),
                 arguments=str(c.get("function", {}).get("arguments") or "{}"),
+                extra=c.get("extra_content") if isinstance(c.get("extra_content"), dict) else None,
             )
             for i, c in enumerate(message.get("tool_calls") or [])
         ]
@@ -220,7 +259,14 @@ def _model(provider: str, model: str) -> Provider | None:
     key = _secret(getattr(s, key_setting)) if key_setting else None
     if key_setting and key is None:
         return None
-    return OpenAICompatible(label, base_url, model.strip(), key, s.assist_timeout_seconds)
+    return OpenAICompatible(
+        label,
+        base_url,
+        model.strip(),
+        key,
+        s.assist_timeout_seconds,
+        keeps_extra=provider.strip().lower() == "gemini",
+    )
 
 
 def fallbacks(text: str) -> list[tuple[str, str]]:

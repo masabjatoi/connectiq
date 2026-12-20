@@ -185,10 +185,7 @@ def chat(
             {
                 "role": "assistant",
                 "content": reply.content or "",
-                "tool_calls": [
-                    {"id": c.id, "type": "function", "function": {"name": c.name, "arguments": c.arguments}}
-                    for c in calls
-                ],
+                "tool_calls": [c.as_message() for c in calls],
             }
         )
         for call in calls:
