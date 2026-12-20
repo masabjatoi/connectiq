@@ -12,6 +12,7 @@ import { useDebounced } from "../../lib/useDebounced";
 import { CompanyFieldsCard } from "./CompanyFieldsCard";
 import { ResearchPanel } from "./ResearchPanel";
 import { count } from "../../lib/plural";
+import { PageHeader, SectionTitle } from "../../components/PageHeader";
 
 const unknown = <Typography.Text type="secondary">Unknown</Typography.Text>;
 
@@ -46,12 +47,7 @@ export function CompaniesPage() {
 
   return (
     <Space direction="vertical" size="middle" style={{ width: "100%" }}>
-      <Typography.Title level={3} style={{ margin: 0 }}>
-        Companies
-      </Typography.Title>
-      <Typography.Text type="secondary">
-        One record per company, shared by everyone who works there. A company's headquarters is never taken as a person's location.
-      </Typography.Text>
+      <PageHeader path="/companies" />
       <ResearchPanel />
       <Input.Search
         allowClear
@@ -152,7 +148,7 @@ export function CompanyDetailPage() {
       </Card>
       <CompanyFieldsCard companyId={c.id} />
       <ActivitiesCard company={{ id: c.id, name: c.name }} />
-      <Card title="People you know here" size="small">
+      <Card className="section" title={<SectionTitle title={"People you know here"} description="Your connections who work at this company." />} size="small">
         <Table
           rowKey="id"
           size="small"

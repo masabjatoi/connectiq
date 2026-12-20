@@ -15,6 +15,8 @@ export function recordLink(type: string, id: string, contactId?: string | null):
       return `/opportunities?open=${id}`;
     case "saved":
       return "/saved-posts";
+    case "post":
+      return `/content?open=${id}`;
     case "history":
       return contactId ? `/connections/${contactId}` : "/connections";
     case "activity":

@@ -3,6 +3,7 @@ import { Card, Collapse, Empty, Space, Tag, Typography } from "antd";
 
 import { api } from "../../api/client";
 import type { HistoryMessage } from "../../api/types";
+import { SectionTitle } from "../../components/PageHeader";
 
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : "date unknown");
 
@@ -31,7 +32,7 @@ export function ConversationsCard({ contactId }: { contactId: string }) {
   const history = useQuery({ queryKey: ["contact", contactId, "history"], queryFn: () => api.contactHistory(contactId) });
   const h = history.data;
   return (
-    <Card size="small" title="LinkedIn messages" loading={history.isPending}>
+    <Card size="small" className="section" title={<SectionTitle title={"LinkedIn messages"} description="Your conversations with this person, from your imported LinkedIn archive." />} loading={history.isPending}>
       {!h || (h.conversations.length === 0 && h.invitations.length === 0) ? (
         <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No imported messages with this person. Import your LinkedIn archive in Settings." />
       ) : (

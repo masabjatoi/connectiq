@@ -8,6 +8,7 @@ import { api } from "../../api/client";
 import { localDate } from "../../lib/dates";
 import { OPPORTUNITY_COLOR, SOURCE_LABEL, labelOf } from "./labels";
 import { OpportunityDrawer } from "./OpportunityDrawer";
+import { PageHeader } from "../../components/PageHeader";
 
 // Where an opportunity can be, in the order it moves.
 const PIPELINE = ["saved", "interested", "preparing", "applied", "interviewing", "offer"];
@@ -40,19 +41,14 @@ export function OpportunitiesPage() {
 
   return (
     <Space direction="vertical" size="large" style={{ width: "100%" }}>
-      <Space style={{ width: "100%", justifyContent: "space-between" }} align="start" wrap>
-        <div>
-          <Typography.Title level={3} style={{ marginBottom: 4 }}>
-            Opportunities
-          </Typography.Title>
-          <Typography.Text type="secondary">
-            Jobs, contracts, referrals and collaborations, and every application: where it stands, which resume went out and what to do next.
-          </Typography.Text>
-        </div>
-        <Button type="primary" icon={<PlusOutlined />} onClick={() => setOpen("new")}>
-          Add opportunity
-        </Button>
-      </Space>
+      <PageHeader
+        path="/opportunities"
+        extra={
+          <Button type="primary" icon={<PlusOutlined />} onClick={() => setOpen("new")}>
+            Add opportunity
+          </Button>
+        }
+      />
 
       <Card size="small">
         <Space wrap>

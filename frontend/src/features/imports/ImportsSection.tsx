@@ -1,9 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import { Badge, Card, Table, Tabs, Tag, Typography } from "antd";
+import { Badge, Table, Tabs, Tag, Typography } from "antd";
 import { useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import { api } from "../../api/client";
+import { Section } from "../../components/PageHeader";
 import type { ImportBatch } from "../../api/types";
 import { ArchiveImportPanel } from "../archive/ArchiveImportPanel";
 import { ReviewQueue } from "../archive/ReviewQueue";
@@ -67,7 +68,11 @@ export function ImportsSection() {
     if (raw) document.getElementById("import")?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [raw]);
   return (
-    <Card id="import" title="Import data">
+    <Section
+      id="import"
+      title="Import data"
+      description="Bring in what LinkedIn exports for you: the full archive (connections, messages, invitations, applications, saved posts) or just the connections CSV."
+    >
       <Tabs
         activeKey={tab}
         destroyInactiveTabPane={false}
@@ -91,6 +96,6 @@ export function ImportsSection() {
           { key: "history", label: "Import history", children: <ImportHistory /> },
         ]}
       />
-    </Card>
+    </Section>
   );
 }

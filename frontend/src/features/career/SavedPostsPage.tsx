@@ -9,6 +9,7 @@ import { ApiError, api } from "../../api/client";
 import type { SavedItem, SavedItemInput } from "../../api/types";
 import { RecordSelect } from "../../components/RecordSelect";
 import { SOURCE_LABEL, labelOf } from "./labels";
+import { PageHeader } from "../../components/PageHeader";
 
 export function SavedPostsPage() {
   const [kind, setKind] = useState<string | undefined>();
@@ -26,19 +27,14 @@ export function SavedPostsPage() {
 
   return (
     <Space direction="vertical" size="large" style={{ width: "100%" }}>
-      <Space style={{ width: "100%", justifyContent: "space-between" }} align="start" wrap>
-        <div>
-          <Typography.Title level={3} style={{ marginBottom: 4 }}>
-            Saved posts and research
-          </Typography.Title>
-          <Typography.Text type="secondary">
-            Posts you saved on LinkedIn, articles, research results and notes, each linked to the person, company or opportunity it is about.
-          </Typography.Text>
-        </div>
-        <Button type="primary" icon={<PlusOutlined />} onClick={() => setEditing("new")}>
-          Add
-        </Button>
-      </Space>
+      <PageHeader
+        path="/saved-posts"
+        extra={
+          <Button type="primary" icon={<PlusOutlined />} onClick={() => setEditing("new")}>
+            Save a link or note
+          </Button>
+        }
+      />
 
       <Space wrap>
         <Input.Search

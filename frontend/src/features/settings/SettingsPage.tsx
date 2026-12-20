@@ -4,6 +4,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 import { api } from "../../api/client";
 import { RulesTab } from "../workspace/RulesTab";
+import { PageHeader } from "../../components/PageHeader";
 
 /** Your classification rules and categories. Previews use your latest connections import. */
 function RulesSettings() {
@@ -61,9 +62,7 @@ export function SettingsPage() {
   const tab = params.get("tab") === "assistant" ? "assistant" : "rules";
   return (
     <Space direction="vertical" size="middle" style={{ width: "100%" }}>
-      <Typography.Title level={3} style={{ margin: 0 }}>
-        Settings
-      </Typography.Title>
+      <PageHeader path="/settings" />
       <Card size="small">
         <Tabs
           activeKey={tab}

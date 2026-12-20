@@ -1436,3 +1436,103 @@ export interface LogMessageInput {
   response?: string;
   opportunity_id?: string | null;
 }
+
+// ---- Content Studio (Phase 12) ----
+
+export type PostStatus = "idea" | "draft" | "planned" | "ready_for_review" | "approved" | "published" | "archived";
+
+export interface ContentPost {
+  id: string;
+  title: string;
+  body: string | null;
+  category: string | null;
+  category_label: string | null;
+  status: PostStatus;
+  status_label: string;
+  planned_for: string | null;
+  notes: string | null;
+  published_at: string | null;
+  published_url: string | null;
+  revision: number;
+  characters: number;
+  over_limit: boolean;
+  overdue: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ContentRevision {
+  id: string;
+  number: number;
+  kind: "created" | "edited" | "assistant" | "restored" | "status";
+  title: string;
+  body: string | null;
+  from_status: string | null;
+  to_status: string | null;
+  note: string | null;
+  created_at: string;
+}
+
+export interface ContentPostDetail extends ContentPost {
+  history: ContentRevision[];
+}
+
+export interface ContentPostInput {
+  title?: string;
+  body?: string | null;
+  category?: string | null;
+  status?: PostStatus;
+  planned_for?: string | null;
+  notes?: string | null;
+  published_url?: string | null;
+  published_at?: string | null;
+  source?: "manual" | "assistant";
+  revision_note?: string | null;
+}
+
+export interface ContentOptions {
+  statuses: { key: PostStatus; label: string }[];
+  categories: { key: string; label: string }[];
+  limit: number;
+}
+
+export interface ContentCalendar {
+  start: string;
+  end: string;
+  days: { day: string; posts: ContentPost[] }[];
+  unscheduled: ContentPost[];
+  counts: Record<PostStatus, number>;
+}
+
+export interface ContentOverview {
+  next_post: ContentPost | null;
+  overdue: ContentPost[];
+  this_week: ContentPost[];
+  week_start: string;
+  week_end: string;
+  published_this_month: number;
+  in_review: number;
+}
+
+export interface ContentPostPage {
+  items: ContentPost[];
+  total: number;
+  page: number;
+  page_size: number;
+}
+
+export interface ContentQuery {
+  status?: PostStatus[];
+  category?: string[];
+  q?: string;
+  open_only?: boolean;
+  page: number;
+  page_size: number;
+}
+
+export interface ContentSuggestion {
+  original: string;
+  suggestion: string;
+  characters: number;
+  based_on_revision: number;
+}

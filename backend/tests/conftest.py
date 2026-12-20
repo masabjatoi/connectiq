@@ -33,6 +33,8 @@ from app.db.session import get_engine
 from app.main import app
 
 TABLES = [
+    "content_revisions",
+    "content_posts",
     "enrichment_runs",
     "company_facts",
     "activities",

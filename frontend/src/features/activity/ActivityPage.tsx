@@ -12,6 +12,7 @@ import { useDebounced } from "../../lib/useDebounced";
 import { ActivityForm } from "./ActivityForm";
 import { STATUS_COLOR, recordLink } from "./links";
 import { count } from "../../lib/plural";
+import { PageHeader, SectionTitle } from "../../components/PageHeader";
 
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 
@@ -95,7 +96,7 @@ function Report() {
           </Row>
           <Row gutter={[16, 16]}>
             <Col xs={24} xl={12}>
-              <Card size="small" title={`Who you emailed or messaged (${r.data.since} to ${r.data.until})`}>
+              <Card size="small" className="section" title={<SectionTitle title={`Who you emailed or messaged (${r.data.since} to ${r.data.until})`} description="Emails and DMs you logged, and messages sent through outreach." />}>
                 {r.data.contacted.length === 0 ? (
                   <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Nobody in this period" />
                 ) : (
@@ -119,27 +120,27 @@ function Report() {
               </Card>
             </Col>
             <Col xs={24} xl={12}>
-              <Card size="small" title="Waiting for a response">
+              <Card size="small" className="section" title={<SectionTitle title={"Waiting for a response"} description="Messages and applications where the other side hasn't answered yet." />}>
                 <Items items={r.data.waiting} empty="You're not waiting on anyone" />
               </Card>
             </Col>
             <Col xs={24} xl={12}>
-              <Card size="small" title="Overdue follow-ups and tasks">
+              <Card size="small" className="section" title={<SectionTitle title={"Overdue follow-ups and tasks"} description="Their date has passed: do them, move the date or close them." />}>
                 <Items items={r.data.overdue} empty="Nothing overdue" />
               </Card>
             </Col>
             <Col xs={24} xl={12}>
-              <Card size="small" title="What to do next">
+              <Card size="small" className="section" title={<SectionTitle title={"What to do next"} description="The next steps coming up, soonest first." />}>
                 <Items items={r.data.next_steps} empty="Nothing planned. Add a task or set a follow-up date." />
               </Card>
             </Col>
             <Col xs={24} xl={12}>
-              <Card size="small" title="Companies you've applied to">
+              <Card size="small" className="section" title={<SectionTitle title={"Companies you've applied to"} description="Applications in this period and where each one stands." />}>
                 <AppliedList items={r.data.applied_all} empty="No applications recorded yet" />
               </Card>
             </Col>
             <Col xs={24} xl={12}>
-              <Card size="small" title={`Completed ${r.data.period_label.toLowerCase()}`}>
+              <Card size="small" className="section" title={<SectionTitle title={`Completed ${r.data.period_label.toLowerCase()}`} description="What you finished in this period." />}>
                 {r.data.completed.length === 0 ? (
                   <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Nothing completed in this period" />
                 ) : (
@@ -251,17 +252,14 @@ export function ActivityPage() {
   };
   return (
     <Space direction="vertical" size="large" style={{ width: "100%" }}>
-      <Space style={{ width: "100%", justifyContent: "space-between" }} wrap>
-        <div>
-          <Typography.Title level={3} style={{ margin: 0 }}>
-            Activity
-          </Typography.Title>
-          <Typography.Text type="secondary">What you've done, who you've contacted and what's waiting</Typography.Text>
-        </div>
-        <Button type="primary" icon={<PlusOutlined />} onClick={() => setAdding(true)}>
-          Add activity
-        </Button>
-      </Space>
+      <PageHeader
+        path="/activity"
+        extra={
+          <Button type="primary" icon={<PlusOutlined />} onClick={() => setAdding(true)}>
+            Add activity
+          </Button>
+        }
+      />
       <Tabs
         items={[
           { key: "report", label: "Report", children: <Report /> },

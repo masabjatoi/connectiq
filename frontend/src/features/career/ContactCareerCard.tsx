@@ -6,6 +6,7 @@ import { Link } from "react-router-dom";
 import { api } from "../../api/client";
 import { localDate } from "../../lib/dates";
 import { OPPORTUNITY_COLOR, labelOf } from "./labels";
+import { SectionTitle } from "../../components/PageHeader";
 
 /** Opportunities this person is linked to, and research and posts saved about them, on their contact page. */
 export function ContactCareerCard({ contactId }: { contactId: string }) {
@@ -22,7 +23,7 @@ export function ContactCareerCard({ contactId }: { contactId: string }) {
   const loading = opps.isPending || items.isPending;
   const none = !loading && !opps.data?.items.length && !items.data?.items.length;
   return (
-    <Card title="Opportunities and research">
+    <Card className="section" title={<SectionTitle title={"Opportunities and research"} description="Jobs and leads linked to this person, and what you saved or researched about them." />}>
       {loading ? (
         <Skeleton active paragraph={{ rows: 1 }} />
       ) : none ? (

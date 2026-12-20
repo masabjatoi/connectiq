@@ -6,6 +6,7 @@ import { api } from "../../api/client";
 import { localDate } from "../../lib/dates";
 import { STATUS_COLOR } from "./OutreachDrawer";
 import { StartOutreachButton } from "./StartOutreachButton";
+import { SectionTitle } from "../../components/PageHeader";
 
 /** Outreach with this person, on their contact page. */
 export function ContactOutreachCard({ contactId, name }: { contactId: string; name: string | null }) {
@@ -15,7 +16,7 @@ export function ContactOutreachCard({ contactId, name }: { contactId: string; na
     queryFn: () => api.outreachList(today, { contact_id: contactId, page: 1, page_size: 50 }),
   });
   return (
-    <Card title="Outreach" extra={<StartOutreachButton contactId={contactId} name={name} size="small" />}>
+    <Card className="section" title={<SectionTitle title={"Outreach"} description="Conversations you started with this person through ConnectIQ." />} extra={<StartOutreachButton contactId={contactId} name={name} size="small" />}>
       {q.isPending ? (
         <Skeleton active paragraph={{ rows: 1 }} />
       ) : !q.data?.items.length ? (

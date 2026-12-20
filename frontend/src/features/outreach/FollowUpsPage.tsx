@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom";
 import { api } from "../../api/client";
 import type { FollowUpItem } from "../../api/types";
 import { localDate } from "../../lib/dates";
+import { PageHeader, SectionTitle } from "../../components/PageHeader";
 
 const KIND_LABEL: Record<FollowUpItem["kind"], string> = {
   outreach: "Outreach",
@@ -13,10 +14,24 @@ const KIND_LABEL: Record<FollowUpItem["kind"], string> = {
   reply_detected: "Reply in archive",
 };
 
-function Group({ title, items, color, empty }: { title: string; items: FollowUpItem[]; color: string; empty: string }) {
+function Group({ title, help, items, color = "#98a2b3", empty }: { title: string; help: string; items: FollowUpItem[]; color?: string; empty: string }) {
   const navigate = useNavigate();
   return (
-    <Card title={<Space>{title}<Badge count={items.length} showZero color={color} /></Space>} size="small">
+    <Card
+      className="section"
+      title={
+        <SectionTitle
+          title={
+            <Space>
+              {title}
+              <Badge count={items.length} showZero color={color} />
+            </Space>
+          }
+          description={help}
+        />
+      }
+      size="small"
+    >
       {items.length === 0 ? (
         <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={empty} />
       ) : (
@@ -58,14 +73,10 @@ export function FollowUpsPage() {
   const q = useQuery({ queryKey: ["follow-ups", today], queryFn: () => api.followUps(today) });
   return (
     <Space direction="vertical" size="large" style={{ width: "100%" }}>
-      <div>
-        <Typography.Title level={3} style={{ marginBottom: 4 }}>
-          Follow-ups
-        </Typography.Title>
-        <Typography.Text type="secondary">
-          From your outreach, follow-up dates you saved on people, and your imported LinkedIn conversations. Nothing is sent for you.
-        </Typography.Text>
-      </div>
+      <PageHeader
+        path="/follow-ups"
+        description="Who to get back to, from your outreach, follow-up dates you saved on people and your imported LinkedIn conversations. Nothing is sent for you."
+      />
       {q.isError ? (
         <Alert type="error" showIcon message="Follow-ups couldn't be loaded." />
       ) : !q.data ? (
@@ -73,22 +84,22 @@ export function FollowUpsPage() {
       ) : (
         <Row gutter={[16, 16]}>
           <Col xs={24} lg={12}>
-            <Group title="Overdue" items={q.data.overdue} color="#cf1322" empty="Nothing overdue." />
+            <Group title="Overdue" help="The follow-up date has passed." items={q.data.overdue} color="#b42318" empty="Nothing overdue." />
           </Col>
           <Col xs={24} lg={12}>
-            <Group title="Due today" items={q.data.today} color="#fa8c16" empty="Nothing due today." />
+            <Group title="Due today" help="Get back to these people today." items={q.data.today} empty="Nothing due today." />
           </Col>
           <Col xs={24} lg={12}>
-            <Group title="Replies to log" items={q.data.reply_detected} color="#52c41a" empty="No unlogged replies found in your archive." />
+            <Group title="Replies to log" help="They replied on LinkedIn (seen in your archive) but the outreach isn't marked as replied yet." items={q.data.reply_detected} empty="No unlogged replies found in your archive." />
           </Col>
           <Col xs={24} lg={12}>
-            <Group title="Next 7 days" items={q.data.upcoming} color="#1677ff" empty="Nothing in the next week." />
+            <Group title="Next 7 days" help="Follow-ups coming up this week." items={q.data.upcoming} empty="Nothing in the next week." />
           </Col>
           <Col span={24}>
             <Group
               title="They wrote last (last 6 months)"
+              help="LinkedIn conversations where the other person sent the last message: you may owe them a reply."
               items={q.data.needs_reply}
-              color="#722ed1"
               empty="No conversations waiting on you, or no LinkedIn archive imported."
             />
           </Col>
