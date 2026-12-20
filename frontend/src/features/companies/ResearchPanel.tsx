@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { ApiError, api } from "../../api/client";
 import type { ResearchInput } from "../../api/types";
 import { useDebounced } from "../../lib/useDebounced";
+import { SectionTitle } from "../../components/PageHeader";
 
 const ACTIVE = new Set(["queued", "processing"]);
 
@@ -70,7 +71,7 @@ export function ResearchPanel() {
   const c = status.data?.coverage;
   const e = estimate.data;
   return (
-    <Card size="small" title="Fill in countries and company details" loading={status.isPending}>
+    <Card size="small" className="section" title={<SectionTitle title={"Fill in countries and company details"} description="Looks up where people are and what companies do from public sources. Facts you entered are never overwritten." />} loading={status.isPending}>
       {status.isError && <Alert type="error" showIcon message="Coverage couldn't be loaded." />}
       {c && (
         <Space direction="vertical" size="middle" style={{ width: "100%" }}>

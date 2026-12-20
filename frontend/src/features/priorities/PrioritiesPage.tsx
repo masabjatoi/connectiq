@@ -13,6 +13,7 @@ import { CountryCell } from "./CountryCell";
 import { RankingProfileLookup } from "./ProfileLookup";
 import { CONFIDENCE_COLOR, ScoreExplanation, scoreColor } from "./ScoreExplanation";
 import { count } from "../../lib/plural";
+import { PageHeader, SectionTitle } from "../../components/PageHeader";
 
 const COMPANY_TYPES = [
   { value: "startup", label: "Startups" },
@@ -308,12 +309,16 @@ export function PrioritiesPage() {
 
   return (
     <Space direction="vertical" size="large" style={{ width: "100%" }}>
-      <Typography.Title level={3} style={{ margin: 0 }}>
-        Daily Priorities
-      </Typography.Title>
+      <PageHeader path="/priorities" />
 
       <Card
-        title={`What do you want to achieve today? (${new Date(`${today}T00:00:00`).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })})`}
+        title={
+          <SectionTitle
+            title={`Today's goal · ${new Date(`${today}T00:00:00`).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}`}
+            description="What you want from your network today. Saving ranks your connections for it."
+          />
+        }
+        className="section"
       >
         {!saved && day.data?.previous && (
           <Alert
@@ -413,20 +418,25 @@ export function PrioritiesPage() {
 
       {saved && current && (
         <Card
-          title={`Who to contact for: ${label(current)}`}
-          extra={
-            saved.secondary_objective ? (
-              <Segmented
-                value={view}
-                onChange={(v) => setView(v as "primary" | "secondary")}
-                options={[
-                  { value: "primary", label: label(saved.primary_objective) },
-                  { value: "secondary", label: label(saved.secondary_objective) },
-                ]}
-              />
-            ) : undefined
+          className="section"
+          title={
+            <SectionTitle
+              title={`Who to contact for: ${label(current)}`}
+              description="Your connections ranked for this goal, each with the reasons. Mark suggestions as worth it or not to see how good the ranking is in Analytics."
+            />
           }
         >
+          {saved.secondary_objective && (
+            <Segmented
+              style={{ marginBottom: 16, maxWidth: "100%", overflowX: "auto" }}
+              value={view}
+              onChange={(v) => setView(v as "primary" | "secondary")}
+              options={[
+                { value: "primary", label: label(saved.primary_objective) },
+                { value: "secondary", label: label(saved.secondary_objective) },
+              ]}
+            />
+          )}
           <RankingTable
             key={current}
             objective={current}

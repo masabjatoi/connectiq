@@ -9,6 +9,7 @@ import { ApiError, api } from "../../api/client";
 import type { Resume, ResumeInput } from "../../api/types";
 import { localDate } from "../../lib/dates";
 import { share } from "../../lib/charts";
+import { PageHeader, SectionTitle } from "../../components/PageHeader";
 
 export function CareerPage() {
   const today = localDate();
@@ -20,21 +21,16 @@ export function CareerPage() {
 
   return (
     <Space direction="vertical" size="large" style={{ width: "100%" }}>
-      <Space style={{ width: "100%", justifyContent: "space-between" }} align="start" wrap>
-        <div>
-          <Typography.Title level={3} style={{ marginBottom: 4 }}>
-            Career and resume
-          </Typography.Title>
-          <Typography.Text type="secondary">
-            The resumes you send out, and how far the applications made with each one got.
-          </Typography.Text>
-        </div>
-        <Button type="primary" icon={<PlusOutlined />} onClick={() => setEditing("new")}>
-          Add resume
-        </Button>
-      </Space>
+      <PageHeader
+        path="/career"
+        extra={
+          <Button type="primary" icon={<PlusOutlined />} onClick={() => setEditing("new")}>
+            Add resume
+          </Button>
+        }
+      />
 
-      <Card title="Resume versions">
+      <Card className="section" title={<SectionTitle title={"Resume versions"} description="Each resume you send out. Pick one on an application to see how it does." />}>
         {resumes.isError ? (
           <Alert type="error" showIcon message="Resumes couldn't be loaded." description={resumes.error.message} />
         ) : resumes.data && resumes.data.length === 0 ? (
@@ -87,7 +83,7 @@ export function CareerPage() {
         )}
       </Card>
 
-      <Card title="How far applications got, by resume" extra={<Typography.Text type="secondary">Last two years</Typography.Text>}>
+      <Card className="section" title={<SectionTitle title={"How far applications got, by resume"} description="For each resume, the applications in the last two years that got a reply, an interview or an offer." />}>
         {stats.isError ? (
           <Alert type="error" showIcon message="These numbers couldn't be loaded." description={stats.error.message} />
         ) : stats.data && stats.data.resumes.length === 0 ? (

@@ -735,9 +735,43 @@ at the top while the page scrolls, nothing overflows sideways, and modals stay i
 **Removed.** `features/placeholder/ComingLater.tsx`, which nothing used. The per-upload CSV workspace stays: it is
 where a Connections CSV is imported and where the assistant chat lives.
 
-## 25. Next phases
+## 25. Phase 12: Content Studio
+
+Plan, write and review LinkedIn posts in ConnectIQ instead of a spreadsheet. Publishing stays manual: ConnectIQ never
+posts anything.
+
+- **Data.** Migration 0013 adds `content_posts` (title, body, category, status, planned date, notes, published date
+  and link, revision number) and `content_revisions` (every saved version and status change, numbered per post).
+  Statuses: idea, draft, planned, ready for review, approved, published, archived. Planned and approved need a date;
+  marking a post published stamps the date, and moving it back clears it.
+- **API.** `/content/options`, `/content/overview` (next post and this week's counts), `/content/calendar` (up to 62
+  days), `/content/posts` with filters, create, edit, delete, restore a revision, and `/content/posts/{id}/improve`.
+- **Improve with AI** returns a suggestion only. The original stays as it is until you choose "Use this version",
+  which saves a new revision marked as from the assistant, so it can be restored.
+- **Assistant.** A `linkedin_posts` tool answers "what is my next post", "this week's planned posts", "Friday's post"
+  and searches, quoting the saved text. It never writes a post of its own.
+- **Search.** Global search includes posts (title, body, notes).
+- **Page.** Content Studio: week board (each day plus a "Not scheduled" column), month calendar and a filterable list;
+  the editor has Write, Improve with AI and History tabs.
+
+## 26. Redesign: one layout and a description for every page
+
+- **Page registry.** `frontend/src/app/pages.tsx` lists every page once, with its title, a one-sentence description,
+  icon and menu group (Today, Network, Career, Content, Insights). The sidebar, the page headers and the menu tooltips
+  all read from it, so a page can't drift from its description.
+- **Headers and sections.** Every page opens with `PageHeader` (title, description, its actions on the right), and
+  every card has a title with one quiet line saying what it is for (`Section` / `SectionTitle`).
+- **Sidebar.** Grouped, tighter rows; Settings pinned at the bottom; nothing is highlighted on pages outside the menu
+  (Search).
+- **Dashboard.** Rebuilt around today: what is due or overdue (linked), shortcuts (people to contact, follow-ups,
+  drafts awaiting approval, next LinkedIn post), outreach and job-search numbers, your network and how sure its facts
+  are, LinkedIn messages and research, then imports. Every number that has a list behind it links to that list.
+- **Colour.** Count badges are grey; only overdue is red.
+- **Settings** describes what it holds: categories and rules, and the optional AI assistant.
+- Checked in the browser on every page at desktop, tablet and phone widths: no sideways overflow, the mobile menu
+  drawer works.
+
+## 27. Next phases
 
 - Phase 11 is done (activity log, My Work, global search, activity report; PR #8).
-- Phase 12: Content Studio for LinkedIn posts (weekly and monthly calendar, statuses from draft to published and
-  archived, revisions, publishing history) and an assistant that reads the saved posts and only saves changes when
-  asked. Publishing stays manual.
+- Phase 12 is done (Content Studio) with the redesign above.

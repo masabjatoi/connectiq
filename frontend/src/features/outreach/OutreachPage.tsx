@@ -6,6 +6,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../../api/client";
 import { localDate } from "../../lib/dates";
 import { OutreachDrawer, STATUS_COLOR } from "./OutreachDrawer";
+import { PageHeader } from "../../components/PageHeader";
 
 // The pipeline, in the order work moves through it.
 const PIPELINE = [
@@ -45,14 +46,10 @@ export function OutreachPage() {
   const counts = list.data?.counts ?? {};
   return (
     <Space direction="vertical" size="large" style={{ width: "100%" }}>
-      <div>
-        <Typography.Title level={3} style={{ marginBottom: 4 }}>
-          Outreach CRM
-        </Typography.Title>
-        <Typography.Text type="secondary">
-          Every conversation you start, with drafts you approve. ConnectIQ never sends anything: you send it yourself and mark it as sent.
-        </Typography.Text>
-      </div>
+      <PageHeader
+        path="/outreach"
+        description="Every conversation you start, with drafts you approve. ConnectIQ never sends anything: you send it yourself and mark it as sent."
+      />
 
       <Card size="small">
         <Space wrap>

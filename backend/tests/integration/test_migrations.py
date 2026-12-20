@@ -498,3 +498,35 @@ def test_0012_adds_activities_and_downgrades(scratch_url: str) -> None:
         assert not has_activities()
     finally:
         engine.dispose()
+
+
+def test_0013_adds_content_studio_and_downgrades(scratch_url: str) -> None:
+    config = Config("alembic.ini")
+    command.upgrade(config, "0001")
+    _insert_old_results(scratch_url)
+    command.upgrade(config, "0012")
+    engine = create_engine(scratch_url)
+    with engine.connect() as conn:
+        before = conn.execute(text("SELECT id, full_name, field_status FROM contacts ORDER BY id")).all()
+    command.upgrade(config, "0013")
+
+    def tables() -> set[str]:
+        with engine.connect() as conn:
+            rows = conn.execute(
+                text(
+                    "SELECT tablename FROM pg_tables WHERE tablename IN ('content_posts', 'content_revisions')"
+                )
+            )
+            return {r[0] for r in rows}
+
+    try:
+        with engine.connect() as conn:
+            assert (
+                conn.execute(text("SELECT id, full_name, field_status FROM contacts ORDER BY id")).all()
+                == before
+            )
+        assert tables() == {"content_posts", "content_revisions"}
+        command.downgrade(config, "0012")
+        assert tables() == set()
+    finally:
+        engine.dispose()

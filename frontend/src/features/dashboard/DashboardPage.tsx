@@ -1,74 +1,196 @@
+import { RightOutlined, UploadOutlined } from "@ant-design/icons";
 import { useQuery } from "@tanstack/react-query";
-import { UploadOutlined } from "@ant-design/icons";
-import { Alert, Button, Card, Col, Empty, Row, Skeleton, Space, Statistic, Table, Tag, Typography } from "antd";
+import { Alert, Button, Col, Empty, Row, Skeleton, Table, Tag, Typography } from "antd";
+import dayjs from "dayjs";
 import { Link, useNavigate } from "react-router-dom";
 
 import { api } from "../../api/client";
-import type { FieldName, FieldState } from "../../api/types";
-import { FIELD_LABEL, STATE_COLOR, STATE_LABEL } from "../../lib/provenance";
-import { ImportsSection } from "../imports/ImportsSection";
+import type { FieldName, FieldState, WorkItem } from "../../api/types";
+import { PageHeader, Section } from "../../components/PageHeader";
+import { StatGrid } from "../../components/Stats";
+import { localDate } from "../../lib/dates";
 import { count } from "../../lib/plural";
+import { FIELD_LABEL, STATE_COLOR, STATE_LABEL } from "../../lib/provenance";
+import { recordLink } from "../activity/links";
+import { ImportsSection } from "../imports/ImportsSection";
 
 const STATES: FieldState[] = ["manually_verified", "verified", "unverified", "inferred", "conflicting", "unknown"];
+const pct = (part: number, whole: number) => (whole ? `${Math.round((part / whole) * 100)}%` : "–");
+
+function DueList({ items, today }: { items: WorkItem[]; today: string }) {
+  if (items.length === 0) return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Nothing due today or overdue. Plan your next steps in My Work." />;
+  return (
+    <div className="today-list">
+      {items.map((it) => {
+        const overdue = !!it.date && it.date < today;
+        return (
+          <Link key={`${it.source}:${it.id}`} to={recordLink(it.source, it.id, it.contact_id)} className="today-row">
+            <span className={`today-when${overdue ? " is-overdue" : ""}`}>{it.date ? (overdue ? `${dayjs(today).diff(dayjs(it.date), "day")}d overdue` : "Today") : "No date"}</span>
+            <span style={{ minWidth: 0 }}>
+              <div className="today-title">{it.title}</div>
+              {(it.contact_name || it.company_name) && <div className="today-sub">{[it.contact_name, it.company_name].filter(Boolean).join(" · ")}</div>}
+            </span>
+            <span className="today-kind">{it.source === "opportunity" ? "Application" : it.kind_label}</span>
+          </Link>
+        );
+      })}
+    </div>
+  );
+}
+
+function Shortcut({ to, title, sub, value, warn }: { to: string; title: string; sub?: string; value?: number; warn?: boolean }) {
+  return (
+    <Link to={to} className="shortcut">
+      <span className="shortcut-text">
+        <div className="shortcut-title">{title}</div>
+        {sub && <div className="shortcut-sub">{sub}</div>}
+      </span>
+      {value !== undefined ? <span className={`shortcut-count${warn ? " is-warn" : ""}`}>{value.toLocaleString()}</span> : <RightOutlined style={{ color: "rgba(16,24,40,0.45)" }} />}
+    </Link>
+  );
+}
 
 export function DashboardPage() {
   const navigate = useNavigate();
+  const today = localDate();
   const board = useQuery({ queryKey: ["dashboard"], queryFn: api.dashboard });
+  const work = useQuery({ queryKey: ["work", today], queryFn: () => api.work(today) });
+  const content = useQuery({ queryKey: ["content", "overview", today], queryFn: () => api.contentOverview(today) });
+  const priorities = useQuery({ queryKey: ["priority-day", today], queryFn: () => api.priorityDay(today) });
+  const objectives = useQuery({ queryKey: ["priority-objectives"], queryFn: api.priorityObjectives, staleTime: 60_000 });
 
-  if (board.isPending) return <Skeleton active />;
-  if (board.isError) return <Alert type="error" showIcon message="The dashboard couldn't be loaded." description={board.error.message} />;
-  const d = board.data;
-  if (d.network.contacts === 0) {
-    return (
-      <Space direction="vertical" size="large" style={{ width: "100%" }}>
-        <Typography.Title level={3} style={{ margin: 0 }}>
-          Dashboard
-        </Typography.Title>
-        <Alert
-          type="info"
-          showIcon
-          message="No connections yet"
-          description="Import the archive LinkedIn sends you (it includes your connections and messages), or just your connections CSV."
-        />
-        <ImportsSection />
-      </Space>
-    );
-  }
-  const n = d.network;
-  const go = (params: Record<string, string>) => navigate(`/connections?${new URLSearchParams(params).toString()}`);
-
-  return (
-    <Space direction="vertical" size="large" style={{ width: "100%" }}>
-      <Space style={{ width: "100%", justifyContent: "space-between" }} wrap>
-        <Typography.Title level={3} style={{ margin: 0 }}>
-          Dashboard
-        </Typography.Title>
+  const header = (
+    <PageHeader
+      path="/"
+      extra={
         <Link to="?import=archive">
           <Button icon={<UploadOutlined />}>Import data</Button>
         </Link>
-      </Space>
+      }
+    />
+  );
+  if (board.isPending) return <div className="page-stack">{header}<Skeleton active /></div>;
+  if (board.isError) return <div className="page-stack">{header}<Alert type="error" showIcon message="The dashboard couldn't be loaded." description={board.error.message} /></div>;
+  const d = board.data;
+  if (d.network.contacts === 0) {
+    return (
+      <div className="page-stack">
+        {header}
+        <Alert
+          type="info"
+          showIcon
+          message="Start by importing your LinkedIn data"
+          description="Request your data from LinkedIn (Settings & Privacy, Data privacy, Get a copy of your data), then upload the archive below. Just the connections CSV works too."
+        />
+        <ImportsSection />
+      </div>
+    );
+  }
 
-      <Card title="Network">
-        <Row gutter={[16, 16]}>
-          <Col xs={12} md={6}><Statistic title="Connections" value={n.contacts} /></Col>
-          <Col xs={12} md={6}><Statistic title="In your latest export" value={n.in_latest_import} /></Col>
-          <Col xs={12} md={6}><Statistic title="New in your latest export" value={n.new_in_latest_import} /></Col>
-          <Col xs={12} md={6}><Statistic title="Companies" value={n.companies} /></Col>
-          <Col xs={12} md={6}><Statistic title="With an email" value={n.with_email} /></Col>
-          <Col xs={12} md={6}><Statistic title="With a known country" value={n.with_country} /></Col>
-          <Col xs={12} md={6}><Statistic title="With details you entered" value={n.with_your_details} /></Col>
-          <Col xs={12} md={6}>
-            <Statistic title="With conflicting information" value={n.with_conflicts} valueStyle={n.with_conflicts ? { color: "#cf1322" } : undefined} />
-          </Col>
-        </Row>
-      </Card>
+  const n = d.network;
+  const go = (params: Record<string, string>) => navigate(`/connections?${new URLSearchParams(params).toString()}`);
+  const sections = work.data?.sections ?? [];
+  const overdue = sections.find((s) => s.key === "overdue");
+  const dueToday = sections.find((s) => s.key === "today");
+  const due = [...(overdue?.items ?? []), ...(dueToday?.items ?? [])].slice(0, 8);
+  const dueTotal = (overdue?.total ?? 0) + (dueToday?.total ?? 0);
+  const objective = priorities.data?.objective;
+  const objectiveLabel = objective ? objectives.data?.find((o) => o.key === objective.primary_objective)?.label : null;
+  const nextPost = content.data?.next_post;
+  const followUps = d.outreach.outreach_follow_ups_due + d.outreach.follow_ups_due;
 
-      <Card title="What is known, and how sure it is" extra={<Typography.Text type="secondary">Click a number to see those people</Typography.Text>}>
+  return (
+    <div className="page-stack">
+      {header}
+
+      <Row gutter={[16, 16]}>
+        <Col xs={24} lg={15}>
+          <Section
+            title="Due today and overdue"
+            description="Tasks, follow-ups and application steps that need you now. Click one to open it."
+            extra={<Link to="/work">{dueTotal > due.length ? `All ${dueTotal} in My Work` : "My Work"}</Link>}
+            style={{ height: "100%" }}
+          >
+            {work.isPending ? <Skeleton active paragraph={{ rows: 3 }} /> : <DueList items={due} today={today} />}
+          </Section>
+        </Col>
+        <Col xs={24} lg={9}>
+          <Section title="Shortcuts" description="Where to go next." style={{ height: "100%" }}>
+            <div className="shortcut-list">
+              <Shortcut
+                to="/priorities"
+                title="People to contact today"
+                sub={objectiveLabel ? `Ranked for: ${objectiveLabel}` : "Choose today's goal to get a ranked list"}
+              />
+              <Shortcut to="/follow-ups" title="Follow-ups due" sub={d.outreach.follow_ups_overdue ? `${d.outreach.follow_ups_overdue} overdue` : "None overdue"} value={followUps} warn={d.outreach.follow_ups_overdue > 0} />
+              <Shortcut to="/outreach" title="Drafts waiting for your approval" sub="Nothing is sent without you" value={d.outreach.drafts_awaiting_approval} />
+              <Shortcut
+                to="/content"
+                title="Your next LinkedIn post"
+                sub={nextPost ? `${nextPost.title} · ${dayjs(nextPost.planned_for).format("ddd D MMM")}` : "Nothing planned from today on"}
+              />
+            </div>
+          </Section>
+        </Col>
+      </Row>
+
+      <Row gutter={[16, 16]}>
+        <Col xs={24} lg={12}>
+          <Section title="Outreach" description="Conversations you started in ConnectIQ and how people respond." extra={<Link to="/outreach">Outreach CRM</Link>} style={{ height: "100%" }}>
+            <StatGrid
+              min={140}
+              items={[
+                { label: "Open conversations", value: d.outreach.outreach_open, to: "/outreach" },
+                { label: "Messages you sent", value: d.outreach.outreach_messages_sent },
+                {
+                  label: "Response rate",
+                  value: d.outreach.response_rate === null ? "–" : `${Math.round(d.outreach.response_rate * 100)}%`,
+                  hint: `${d.outreach.outreach_people_replied} of ${count(d.outreach.outreach_people_contacted, "person", "people")} replied`,
+                },
+                { label: "Meetings scheduled", value: d.outreach.meetings_scheduled },
+              ]}
+            />
+          </Section>
+        </Col>
+        <Col xs={24} lg={12}>
+          <Section title="Job search" description="Opportunities you're tracking and where each stands." extra={<Link to="/opportunities">Opportunities</Link>} style={{ height: "100%" }}>
+            {d.career.opportunities ? (
+              <StatGrid
+                min={120}
+                items={[
+                  { label: "Open", value: d.career.open, to: "/opportunities" },
+                  { label: "Applied", value: d.career.applications, to: "/opportunities?applied=1" },
+                  { label: "Interviewing", value: d.career.interviewing },
+                  { label: "Offers", value: d.career.offers },
+                  { label: "Next steps due", value: d.career.next_actions_due, warn: d.career.next_actions_due > 0 },
+                ]}
+              />
+            ) : (
+              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No opportunities yet. Add one on Opportunities, or import your LinkedIn archive to bring in your applications." />
+            )}
+          </Section>
+        </Col>
+      </Row>
+
+      <Section title="Your network" description="Who you know, and how much of their information is filled in. Click a number to see those people.">
+        <StatGrid
+          items={[
+            { label: "Connections", value: n.contacts, to: "/connections" },
+            { label: "Companies", value: n.companies, to: "/companies" },
+            { label: "With a known country", value: n.with_country, hint: `${pct(n.with_country, n.contacts)} of your network` },
+            { label: "With an email", value: n.with_email, hint: `${pct(n.with_email, n.contacts)} of your network` },
+            { label: "New in the latest export", value: n.new_in_latest_import },
+            { label: "With conflicting facts", value: n.with_conflicts, warn: n.with_conflicts > 0, hint: n.with_conflicts ? "Check and pick the right one" : "None" },
+          ]}
+        />
+        <Typography.Paragraph type="secondary" style={{ margin: "16px 0 8px" }}>
+          How sure each fact is. Verified by you means you entered or confirmed it; inferred means ConnectIQ guessed it from other details.
+        </Typography.Paragraph>
         <Table
           size="small"
           pagination={false}
           rowKey="field"
-          scroll={{ x: true }}
+          scroll={{ x: 640 }}
           dataSource={(Object.keys(FIELD_LABEL) as FieldName[]).map((field) => ({ field, ...d.field_states[field] }))}
           columns={[
             { title: "Field", dataIndex: "field", render: (f: FieldName) => FIELD_LABEL[f] },
@@ -77,153 +199,63 @@ export function DashboardPage() {
               dataIndex: s,
               align: "right" as const,
               render: (value: number, record: { field: FieldName }) =>
-                value ? <a onClick={() => go({ field: record.field, state: s })}>{value}</a> : <Typography.Text type="secondary">0</Typography.Text>,
+                value ? <a onClick={() => go({ field: record.field, state: s })}>{value.toLocaleString()}</a> : <Typography.Text type="secondary">0</Typography.Text>,
             })),
           ]}
         />
-      </Card>
+      </Section>
 
       <Row gutter={[16, 16]}>
         <Col xs={24} lg={12}>
-          <Card title="Outreach" extra={<Link to="/outreach">Outreach CRM</Link>}>
-            <Row gutter={[16, 16]}>
-              <Col span={12}><Statistic title="Open outreach" value={d.outreach.outreach_open} /></Col>
-              <Col span={12}><Statistic title="Messages you sent" value={d.outreach.outreach_messages_sent} /></Col>
-              <Col span={12}><Statistic title="Replies received" value={d.outreach.outreach_replies} /></Col>
-              <Col span={12}>
-                <Statistic
-                  title="Response rate"
-                  value={d.outreach.response_rate === null ? "–" : `${Math.round(d.outreach.response_rate * 100)}%`}
-                />
-                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                  {d.outreach.outreach_people_replied} of {count(d.outreach.outreach_people_contacted, "person", "people")}
-                </Typography.Text>
-              </Col>
-              <Col span={12}>
-                <Statistic
-                  title="Follow-ups due"
-                  value={d.outreach.outreach_follow_ups_due + d.outreach.follow_ups_due}
-                  valueStyle={d.outreach.follow_ups_overdue ? { color: "#cf1322" } : undefined}
-                />
-                <Link to="/follow-ups">{d.outreach.follow_ups_overdue ? `${d.outreach.follow_ups_overdue} overdue` : "Follow-ups"}</Link>
-              </Col>
-              <Col span={12}><Statistic title="Drafts to approve" value={d.outreach.drafts_awaiting_approval} /></Col>
-              <Col span={12}><Statistic title="Meetings scheduled" value={d.outreach.meetings_scheduled} /></Col>
-              <Col span={12}><Statistic title="Opportunities found" value={d.outreach.opportunities_identified} /></Col>
-              <Col span={24}>
-                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                  Contact history (outreach and entries you add): {count(d.outreach.contacts_logged, "entry", "entries")}, {count(d.outreach.people_contacted, "person", "people")} contacted, {d.outreach.people_replied} replied.
-                </Typography.Text>
-              </Col>
-            </Row>
-          </Card>
-        </Col>
-        <Col xs={24} lg={12}>
-          <Card
+          <Section
             title="LinkedIn messages"
-            extra={<Link to="?import=archive">{d.messages.conversations ? "Archive imports" : "Import your archive"}</Link>}
+            description="From your imported LinkedIn archive: who you've talked to and who replied."
+            extra={<Link to="?import=archive">{d.messages.conversations ? "Import again" : "Import your archive"}</Link>}
+            style={{ height: "100%" }}
           >
             {d.messages.conversations ? (
-              <Row gutter={[16, 16]}>
-                <Col span={12}><Statistic title="Messages sent" value={d.messages.messages_sent} /></Col>
-                <Col span={12}><Statistic title="Messages received" value={d.messages.messages_received} /></Col>
-                <Col span={12}>
-                  <Statistic title="People messaged" value={d.messages.people_messaged} />
-                  <a onClick={() => go({ has_messages: "true" })}>Show them</a>
-                </Col>
-                <Col span={12}>
-                  <Statistic title="People who replied" value={d.messages.people_who_replied} />
-                  <a onClick={() => go({ replied: "true" })}>Show them</a>
-                </Col>
-                <Col span={12}><Statistic title="Invitations sent" value={d.messages.invitations_sent} /></Col>
-                <Col span={12}><Statistic title="Invitations received" value={d.messages.invitations_received} /></Col>
-              </Row>
+              <StatGrid
+                min={140}
+                items={[
+                  { label: "People messaged", value: d.messages.people_messaged, to: "/connections?has_messages=true" },
+                  { label: "People who replied", value: d.messages.people_who_replied, to: "/connections?replied=true" },
+                  { label: "Messages sent", value: d.messages.messages_sent },
+                  { label: "Messages received", value: d.messages.messages_received },
+                ]}
+              />
             ) : (
-              <Empty description="No archive imported yet" />
+              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No archive imported yet" />
             )}
             {d.messages.to_review > 0 && (
               <Alert
                 style={{ marginTop: 12 }}
                 type="info"
                 showIcon
-                message={<Link to="?import=review">{d.messages.to_review} people from your conversations are waiting for review</Link>}
+                message={<Link to="?import=review">{count(d.messages.to_review, "person", "people")} from your conversations need you to confirm who they are</Link>}
               />
             )}
-          </Card>
+          </Section>
         </Col>
         <Col xs={24} lg={12}>
-          <Card title="Applications" extra={<Link to="/opportunities">Opportunities</Link>}>
-            {d.career.opportunities ? (
-              <Row gutter={[16, 16]}>
-                <Col span={12}><Statistic title="Open" value={d.career.open} /></Col>
-                <Col span={12}>
-                  <Statistic title="Applications" value={d.career.applications} />
-                  <Link to="/opportunities?applied=1">Show them</Link>
-                </Col>
-                <Col span={12}><Statistic title="Interviewing" value={d.career.interviewing} /></Col>
-                <Col span={12}><Statistic title="Offers" value={d.career.offers} /></Col>
-                <Col span={12}>
-                  <Statistic
-                    title="Next actions due"
-                    value={d.career.next_actions_due}
-                    valueStyle={d.career.next_actions_due ? { color: "#cf1322" } : undefined}
-                  />
-                </Col>
-                <Col span={12}><Statistic title="Referrals" value={d.career.referrals} /></Col>
-                <Col span={24}>
-                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                    Open freelance, contract and consulting leads: {d.career.freelance_leads}. Open collaborations: {d.career.collaborations}.
-                  </Typography.Text>
-                </Col>
-              </Row>
-            ) : (
-              <Empty description="No opportunities yet. Add one, or import your LinkedIn archive to bring in your job applications." />
-            )}
-          </Card>
-        </Col>
-        <Col xs={24} lg={12}>
-          <Card title="Research and saved posts" extra={<Link to="/saved-posts">Saved posts</Link>}>
-            <Row gutter={[16, 16]}>
-              <Col span={12}><Statistic title="Saved posts" value={d.research.saved_posts} /></Col>
-              <Col span={12}><Statistic title="Saved, no notes yet" value={d.research.saved_unread} /></Col>
-              <Col span={12}><Statistic title="Research notes" value={d.research.research_notes} /></Col>
-              <Col span={12}><Statistic title="Companies with research" value={d.research.companies_researched} /></Col>
-              <Col span={24}>
-                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                  Last 30 days: {d.research.ai_calls_30d} AI calls, {d.research.searches_30d} web searches, {d.research.tokens_30d.toLocaleString()} tokens
-                  {d.research.estimated_cost_30d === null ? "" : `, about $${d.research.estimated_cost_30d.toFixed(2)}`}.{" "}
-                  <Link to="/analytics">Analytics</Link>
-                </Typography.Text>
-              </Col>
-            </Row>
-          </Card>
-        </Col>
-        <Col xs={24} lg={12}>
-          <Card title="Latest import" extra={<Link to="?import=history">All imports</Link>}>
-            {d.latest_import ? (
-              <Space direction="vertical">
-                <Typography.Text strong>{d.latest_import.source_filename ?? "Connections file"}</Typography.Text>
-                <Typography.Text type="secondary">
-                  {d.latest_import.uploaded_at ? new Date(d.latest_import.uploaded_at).toLocaleString() : ""}
-                </Typography.Text>
-                <Space wrap>
-                  <Tag>{d.latest_import.rows} rows</Tag>
-                  <Tag color="blue">{d.latest_import.contacts_new} new people</Tag>
-                  <Tag>{d.latest_import.contacts_existing} already known</Tag>
-                  {d.latest_import.rows_unlinked > 0 && <Tag color="orange">{d.latest_import.rows_unlinked} rows without a profile URL</Tag>}
-                </Space>
-                {n.not_in_latest_import > 0 && (
-                  <a onClick={() => go({ in_latest_import: "false" })}>{n.not_in_latest_import} people are not in this export</a>
-                )}
-              </Space>
-            ) : (
-              <Empty description="No import yet" />
-            )}
-          </Card>
+          <Section title="Research and saved posts" description="What you've saved and researched, and what the AI cost in the last 30 days." extra={<Link to="/saved-posts">Saved Posts</Link>} style={{ height: "100%" }}>
+            <StatGrid
+              min={140}
+              items={[
+                { label: "Saved posts", value: d.research.saved_posts, to: "/saved-posts" },
+                { label: "Saved, no notes yet", value: d.research.saved_unread },
+                { label: "Companies researched", value: d.research.companies_researched, to: "/companies" },
+                {
+                  label: "AI use, 30 days",
+                  value: d.research.ai_calls_30d,
+                  hint: `${d.research.searches_30d} web searches${d.research.estimated_cost_30d === null ? "" : `, about $${d.research.estimated_cost_30d.toFixed(2)}`}`,
+                },
+              ]}
+            />
+          </Section>
         </Col>
       </Row>
 
       <ImportsSection />
-    </Space>
+    </div>
   );
 }

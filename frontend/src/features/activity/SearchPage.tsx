@@ -7,6 +7,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../../api/client";
 import { localDate } from "../../lib/dates";
 import { recordLink } from "./links";
+import { PageHeader } from "../../components/PageHeader";
 
 const TYPES = [
   { value: "contact", label: "People" },
@@ -31,19 +32,17 @@ export function SearchPage() {
   });
   return (
     <Space direction="vertical" size="large" style={{ width: "100%" }}>
-      <Typography.Title level={3} style={{ margin: 0 }}>
-        Search
-      </Typography.Title>
+      <PageHeader path="/search" />
       <Space wrap>
         <Input.Search
           defaultValue={q}
           key={q}
           placeholder="People, companies, messages, notes, opportunities"
-          style={{ width: 380 }}
+          style={{ width: 380, maxWidth: "100%" }}
           onSearch={(v) => setParams(v.trim() ? { q: v.trim() } : {})}
           allowClear
         />
-        <Select mode="multiple" allowClear placeholder="Everything" style={{ minWidth: 240 }} value={types} onChange={setTypes} options={TYPES} />
+        <Select mode="multiple" allowClear placeholder="Everything" style={{ minWidth: 240, maxWidth: "100%" }} value={types} onChange={setTypes} options={TYPES} />
         <DatePicker.RangePicker value={range} onChange={(v) => setRange(v as [Dayjs | null, Dayjs | null] | null)} allowEmpty={[true, true]} />
       </Space>
       {q.trim().length < 2 ? (

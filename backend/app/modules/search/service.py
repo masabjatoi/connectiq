@@ -29,6 +29,8 @@ from app.modules.career.models import KINDS as OPPORTUNITY_KINDS
 from app.modules.career.models import Opportunity, SavedItem
 from app.modules.connections.filters import escape_like
 from app.modules.contacts.models import Company, Contact
+from app.modules.content.models import STATUS_LABELS as POST_STATUS_LABELS
+from app.modules.content.models import ContentPost
 from app.modules.outreach.models import PURPOSE_LABELS, Outreach, OutreachMessage
 
 TYPES: tuple[tuple[str, str], ...] = (
@@ -38,6 +40,7 @@ TYPES: tuple[tuple[str, str], ...] = (
     ("activity", "Activities and notes"),
     ("opportunity", "Opportunities"),
     ("saved", "Saved posts and research"),
+    ("post", "Your LinkedIn posts"),
 )
 TYPE_KEYS = tuple(k for k, _ in TYPES)
 # Kinds that have a work status; a status filter leaves the others out.
@@ -380,6 +383,36 @@ def search(
                 contact_id=it.contact_id,
             )
             for (it,) in rows
+        ]
+
+    if "post" in types:
+        day = func.coalesce(
+            func.date(ContentPost.published_at), ContentPost.planned_for, func.date(ContentPost.created_at)
+        )
+        rows = run(
+            "post",
+            select(ContentPost),
+            [
+                ContentPost.owner_id == owner_id,
+                or_(
+                    _like(ContentPost.title, like),
+                    _like(ContentPost.body, like),
+                    _like(ContentPost.notes, like),
+                ),
+                *window(day, False),
+            ],
+            [day.desc(), ContentPost.id],
+        )
+        groups[-1].hits = [
+            Hit(
+                "post",
+                p.id,
+                p.title,
+                POST_STATUS_LABELS[p.status],
+                _first_snippet(needle, p.body, p.notes),
+                p.published_at.date() if p.published_at else p.planned_for,
+            )
+            for (p,) in rows
         ]
 
     if not status:

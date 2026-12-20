@@ -1,57 +1,13 @@
-import {
-  ApartmentOutlined,
-  BarChartOutlined,
-  BookOutlined,
-  CheckSquareOutlined,
-  HistoryOutlined,
-  CalendarOutlined,
-  DashboardOutlined,
-  FlagOutlined,
-  MenuFoldOutlined,
-  MenuOutlined,
-  MenuUnfoldOutlined,
-  MessageOutlined,
-  ProfileOutlined,
-  SettingOutlined,
-  SolutionOutlined,
-  TeamOutlined,
-} from "@ant-design/icons";
-import { Button, Drawer, Grid, Menu, Space, Typography } from "antd";
-import type { ReactNode } from "react";
+import { MenuFoldOutlined, MenuOutlined, MenuUnfoldOutlined } from "@ant-design/icons";
+import { Button, Drawer, Grid, Menu, Space, Tooltip, Typography } from "antd";
+import type { MenuProps } from "antd";
 import { useEffect, useRef, useState } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 
 import { GlobalSearch } from "../features/activity/GlobalSearch";
+import { NAV, NAV_GROUPS, activeNav } from "./pages";
 
-export interface NavItem {
-  path: string;
-  label: string;
-  icon: ReactNode;
-}
-
-// The order of the product: what you do daily first, configuration last.
-export const NAV: NavItem[] = [
-  { path: "/", label: "Dashboard", icon: <DashboardOutlined /> },
-  { path: "/priorities", label: "Daily Priorities", icon: <FlagOutlined /> },
-  { path: "/work", label: "My Work", icon: <CheckSquareOutlined /> },
-  { path: "/connections", label: "Connections", icon: <TeamOutlined /> },
-  { path: "/companies", label: "Companies", icon: <ApartmentOutlined /> },
-  { path: "/opportunities", label: "Opportunities", icon: <SolutionOutlined /> },
-  { path: "/outreach", label: "Outreach CRM", icon: <MessageOutlined /> },
-  { path: "/follow-ups", label: "Follow-ups", icon: <CalendarOutlined /> },
-  { path: "/activity", label: "Activity", icon: <HistoryOutlined /> },
-  { path: "/saved-posts", label: "Saved Posts", icon: <BookOutlined /> },
-  { path: "/career", label: "Career & Resume", icon: <ProfileOutlined /> },
-  { path: "/analytics", label: "Analytics", icon: <BarChartOutlined /> },
-  { path: "/settings", label: "Settings", icon: <SettingOutlined /> },
-];
-
-/** The menu entry a path belongs to: the longest matching prefix ("/connections/123" is Connections). */
-export function activeNav(pathname: string): string {
-  const match = NAV.filter((n) => (n.path === "/" ? pathname === "/" : pathname === n.path || pathname.startsWith(`${n.path}/`)))
-    .sort((a, b) => b.path.length - a.path.length)[0];
-  return match?.path ?? "/";
-}
+export { activeNav, NAV } from "./pages";
 
 /** The element the page scrolls in (not the window): tables with sticky headers and popups attach to it. */
 export const MAIN_SCROLL_ID = "app-main";
@@ -73,6 +29,25 @@ function Brand({ short }: { short: boolean }) {
   );
 }
 
+// Grouped by what you're doing: today's work, your network, your career, your posts, looking back, your account.
+function navItems(collapsed: boolean): MenuProps["items"] {
+  return NAV_GROUPS.filter((g) => g !== "Account").map((group) => {
+    const pages = NAV.filter((n) => n.group === group);
+    const children = pages.map((n) => ({
+      key: n.path,
+      icon: n.icon,
+      label: collapsed ? (
+        n.title
+      ) : (
+        <Tooltip title={n.description} placement="right" mouseEnterDelay={0.6}>
+          <span>{n.title}</span>
+        </Tooltip>
+      ),
+    }));
+    return collapsed ? { type: "group" as const, key: group, label: null, children } : { type: "group" as const, key: group, label: group, children };
+  });
+}
+
 function Nav({ collapsed, onGo }: { collapsed?: boolean; onGo: (path: string) => void }) {
   const location = useLocation();
   return (
@@ -80,9 +55,24 @@ function Nav({ collapsed, onGo }: { collapsed?: boolean; onGo: (path: string) =>
       mode="inline"
       inlineCollapsed={collapsed}
       selectedKeys={[activeNav(location.pathname)]}
-      items={NAV.map((n) => ({ key: n.path, icon: n.icon, label: n.label }))}
+      items={navItems(!!collapsed)}
       onClick={({ key }) => onGo(key)}
       className="shell-menu"
+    />
+  );
+}
+
+/** Settings sits at the bottom of the sidebar, always in view. */
+function AccountNav({ collapsed, onGo }: { collapsed?: boolean; onGo: (path: string) => void }) {
+  const location = useLocation();
+  return (
+    <Menu
+      mode="inline"
+      inlineCollapsed={collapsed}
+      selectedKeys={[activeNav(location.pathname)]}
+      items={NAV.filter((n) => n.group === "Account").map((n) => ({ key: n.path, icon: n.icon, label: n.title }))}
+      onClick={({ key }) => onGo(key)}
+      className="shell-menu shell-account-nav"
     />
   );
 }
@@ -116,6 +106,7 @@ export function AppShell({ email, onSignOut, signingOut }: { email: string; onSi
           <nav className="shell-sider-scroll">
             <Nav collapsed={collapsed} onGo={navigate} />
           </nav>
+          <AccountNav collapsed={collapsed} onGo={navigate} />
           <button type="button" className="shell-collapse" onClick={toggle} aria-label={collapsed ? "Expand the menu" : "Collapse the menu"}>
             {collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
             {!collapsed && <span>Collapse</span>}
@@ -135,6 +126,7 @@ export function AppShell({ email, onSignOut, signingOut }: { email: string; onSi
           <nav className="shell-sider-scroll" aria-label="Main navigation">
             <Nav onGo={navigate} />
           </nav>
+          <AccountNav onGo={navigate} />
         </Drawer>
       )}
       <div className="shell-body">

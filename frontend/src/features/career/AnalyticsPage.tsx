@@ -9,6 +9,7 @@ import type { Analytics, AnalyticsWeek } from "../../api/types";
 import { columnPath, niceScale, share } from "../../lib/charts";
 import { localDate } from "../../lib/dates";
 import { HBarChart } from "../workspace/Charts";
+import { PageHeader, SectionTitle } from "../../components/PageHeader";
 
 const FMT = "YYYY-MM-DD";
 
@@ -48,16 +49,15 @@ export function AnalyticsPage() {
   const p = before.data?.totals;
   return (
     <Space direction="vertical" size="large" style={{ width: "100%" }}>
-      <Space style={{ width: "100%", justifyContent: "space-between" }} align="start" wrap>
-        <div>
-          <Typography.Title level={3} style={{ marginBottom: 4 }}>
-            Analytics
-          </Typography.Title>
-          <Typography.Text type="secondary">
-            {since.format("D MMM YYYY")} to {until.format("D MMM YYYY")}
-            {country ? `, people in ${country}` : ""}. Counted from your records.
-          </Typography.Text>
-        </div>
+      <PageHeader
+        path="/analytics"
+        description={
+          <>
+            How your outreach and job search are going, counted from your records: {since.format("D MMM YYYY")} to {until.format("D MMM YYYY")}
+            {country ? `, people in ${country}` : ""}.
+          </>
+        }
+        extra={
         <Space wrap>
           <DatePicker.RangePicker
             allowClear={false}
@@ -80,7 +80,8 @@ export function AnalyticsPage() {
             options={(a?.countries ?? []).map((c) => ({ value: c, label: c }))}
           />
         </Space>
-      </Space>
+        }
+      />
 
       {now.isError ? (
         <Alert type="error" showIcon message="Analytics couldn't be loaded." description={now.error.message} />
@@ -107,7 +108,8 @@ export function AnalyticsPage() {
           </Row>
 
           <Card
-            title="Messages by week"
+            className="section"
+            title={<SectionTitle title="Messages by week" description="What you sent and received each week in this period." />}
             extra={
               <span className="ciq-legend">
                 <span>
@@ -130,12 +132,12 @@ export function AnalyticsPage() {
 
           <Row gutter={[16, 16]}>
             <Col xs={24} lg={12}>
-              <Card title="Where opportunities stand" extra={<Link to="/opportunities">Opportunities</Link>} style={{ height: "100%" }}>
+              <Card className="section" title={<SectionTitle title={"Where opportunities stand"} description="How many opportunities reached each stage, from saved to offer." />} extra={<Link to="/opportunities">Opportunities</Link>} style={{ height: "100%" }}>
                 <Funnel a={a} />
               </Card>
             </Col>
             <Col xs={24} lg={12}>
-              <Card title="Outreach by purpose" extra={<Link to="/outreach">Outreach CRM</Link>} style={{ height: "100%" }}>
+              <Card className="section" title={<SectionTitle title={"Outreach by purpose"} description="Why you reached out, and how often people replied for each reason." />} extra={<Link to="/outreach">Outreach CRM</Link>} style={{ height: "100%" }}>
                 <Purposes a={a} />
               </Card>
             </Col>
@@ -297,7 +299,8 @@ function RankingQuality() {
   const pct = (v: number | null) => (v === null ? "–" : `${Math.round(v * 100)}%`);
   return (
     <Card
-      title="Suggestion quality"
+      className="section"
+      title={<SectionTitle title="Suggestion quality" description="Of the people you judged on Daily Priorities, how many of the top suggestions you marked worth contacting." />}
       style={{ height: "100%" }}
       extra={
         <Select
@@ -349,7 +352,7 @@ function Usage({ a }: { a: Analytics }) {
   const features = Object.entries(a.usage.features);
   const NAMES: Record<string, string> = { chat: "Chat", research: "Research", content: "Content" };
   return (
-    <Card title="AI and search usage" style={{ height: "100%" }}>
+    <Card className="section" title={<SectionTitle title={"AI and search usage"} description="How often the AI and web search ran, and their estimated cost." />} style={{ height: "100%" }}>
       <Row gutter={[16, 16]}>
         <Col span={8}>
           <Statistic title="Model calls" value={t.calls} />

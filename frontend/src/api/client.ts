@@ -2,6 +2,14 @@
 // on every call, and errors turned into ApiError with the server's code and plain message.
 
 import type {
+  ContentCalendar,
+  ContentOptions,
+  ContentOverview,
+  ContentPostDetail,
+  ContentPostInput,
+  ContentPostPage,
+  ContentQuery,
+  ContentSuggestion,
   Activity,
   ActivityInput,
   ActivityOptions,
@@ -217,6 +225,28 @@ export const api = {
   dashboard: () => request<Dashboard>("GET", "/dashboard"),
   contacts: (query: ContactQuery) => request<Page<ContactRow>>("GET", "/contacts", { params: contactParams(query) }),
   contactFacets: () => request<ContactFacets>("GET", "/contacts/facets"),
+  contentOptions: () => request<ContentOptions>("GET", "/content/options"),
+  contentOverview: (today: string) => request<ContentOverview>("GET", "/content/overview", { params: new URLSearchParams({ today }) }),
+  contentCalendar: (today: string, start: string, end: string) =>
+    request<ContentCalendar>("GET", "/content/calendar", { params: new URLSearchParams({ today, start, end }) }),
+  contentPosts: (today: string, q: ContentQuery) => {
+    const params = new URLSearchParams({ today });
+    for (const [k, v] of Object.entries(q)) {
+      if (Array.isArray(v)) v.forEach((item) => params.append(k, String(item)));
+      else if (v !== undefined && v !== null && v !== "" && v !== false) params.set(k, String(v));
+    }
+    return request<ContentPostPage>("GET", "/content/posts", { params });
+  },
+  contentPost: (id: string, today: string) => request<ContentPostDetail>("GET", `/content/posts/${id}`, { params: new URLSearchParams({ today }) }),
+  createContentPost: (today: string, body: ContentPostInput) =>
+    request<ContentPostDetail>("POST", "/content/posts", { json: body, params: new URLSearchParams({ today }) }),
+  updateContentPost: (id: string, today: string, body: ContentPostInput) =>
+    request<ContentPostDetail>("PATCH", `/content/posts/${id}`, { json: body, params: new URLSearchParams({ today }) }),
+  restoreContentPost: (id: string, revisionId: string, today: string) =>
+    request<ContentPostDetail>("POST", `/content/posts/${id}/restore/${revisionId}`, { params: new URLSearchParams({ today }) }),
+  improveContentPost: (id: string, instruction: string | null) =>
+    request<ContentSuggestion>("POST", `/content/posts/${id}/improve`, { json: { instruction } }),
+  deleteContentPost: (id: string) => request<void>("DELETE", `/content/posts/${id}`),
   countries: () => request<Country[]>("GET", "/countries"),
   contact: (id: string) => request<ContactDetail>("GET", `/contacts/${id}`),
   addFact: (id: string, body: FactInput) => request<ContactDetail>("POST", `/contacts/${id}/facts`, { json: body }),

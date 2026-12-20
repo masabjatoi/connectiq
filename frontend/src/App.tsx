@@ -6,6 +6,7 @@ import { ApiError, api } from "./api/client";
 import { AppShell } from "./app/AppShell";
 import { AuthPage } from "./features/auth/AuthPage";
 import { AnalyticsPage } from "./features/career/AnalyticsPage";
+import { ContentPage } from "./features/content/ContentPage";
 import { CareerPage } from "./features/career/CareerPage";
 import { OpportunitiesPage } from "./features/career/OpportunitiesPage";
 import { SavedPostsPage } from "./features/career/SavedPostsPage";
@@ -78,6 +79,7 @@ export function App() {
           <Route path="saved-posts" element={<SavedPostsPage />} />
           <Route path="career" element={<CareerPage />} />
           <Route path="analytics" element={<AnalyticsPage />} />
+          <Route path="content" element={<ContentPage />} />
           <Route path="*" element={<Result status="404" title="Page not found" extra={<Link to="/">Go to the dashboard</Link>} />} />
         </Route>
       </Routes>

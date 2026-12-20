@@ -13,6 +13,7 @@ import { ContactProfileLookup } from "../priorities/ProfileLookup";
 import { ScoresCard } from "../priorities/ScoresCard";
 import type { Candidate, ContactDetail, ContactField, FieldName } from "../../api/types";
 import { FIELD_LABEL, STATE_COLOR, STATE_HELP, STATE_LABEL, sourceLabel } from "../../lib/provenance";
+import { SectionTitle } from "../../components/PageHeader";
 
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString() : "");
 
@@ -242,7 +243,7 @@ export function ContactDetailPage() {
             <ScoresCard contactId={c.id} />
             <ContactCareerCard contactId={c.id} />
             <ConversationsCard contactId={c.id} />
-            <Card size="small" title="Saved details and contact history">
+            <Card size="small" className="section" title={<SectionTitle title={"Saved details and contact history"} description="Your notes and follow-up date, and every time you were in touch." />}>
               {saved.saved ? (
                 <Descriptions size="small" column={1}>
                   <Descriptions.Item label="Status">{saved.status.replace(/_/g, " ")}</Descriptions.Item>
@@ -264,7 +265,7 @@ export function ContactDetailPage() {
                 />
               )}
             </Card>
-            <Card size="small" title={`Imports (${c.imports.length})`}>
+            <Card size="small" className="section" title={<SectionTitle title={`Imports (${c.imports.length})`} description="The LinkedIn files this person appeared in." />}>
               {c.imports.length ? (
                 <Table
                   size="small"
@@ -283,7 +284,7 @@ export function ContactDetailPage() {
                 <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No import contains this person any more. The values above are the last known ones." />
               )}
             </Card>
-            <Card size="small" title="Change history">
+            <Card size="small" className="section" title={<SectionTitle title={"Change history"} description="Every change to this person's facts, and where it came from." />}>
               {c.audit.length ? (
                 <Timeline
                   items={c.audit.map((a) => {

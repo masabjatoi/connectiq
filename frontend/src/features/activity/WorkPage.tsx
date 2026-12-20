@@ -10,14 +10,17 @@ import { localDate } from "../../lib/dates";
 import { ActivityForm } from "./ActivityForm";
 import { LogMessageForm } from "./LogMessageForm";
 import { PRIORITY_COLOR, STATUS_COLOR, recordLink } from "./links";
+import { PageHeader, SectionTitle } from "../../components/PageHeader";
 
-const SECTION_COLOR: Record<string, string> = {
-  overdue: "#cf1322",
-  today: "#1677ff",
-  upcoming: "#8c8c8c",
-  in_progress: "#1677ff",
-  waiting: "#d48806",
-  planned: "#8c8c8c",
+// Only overdue is red; every other count is a quiet grey.
+const SECTION_COLOR: Record<string, string> = { overdue: "#b42318" };
+const SECTION_HELP: Record<string, string> = {
+  overdue: "Their date has passed. Do them, move the date or close them.",
+  today: "Due today.",
+  upcoming: "Coming up in the next days.",
+  in_progress: "Started and not finished, with no date.",
+  waiting: "Waiting on someone else: a reply, a decision.",
+  planned: "Planned, with no date yet.",
 };
 
 function Item({ item, onEdit }: { item: WorkItem; onEdit: (id: string) => void }) {
@@ -74,7 +77,21 @@ function Item({ item, onEdit }: { item: WorkItem; onEdit: (id: string) => void }
 
 function Section({ s, onEdit }: { s: WorkSection; onEdit: (id: string) => void }) {
   return (
-    <Card size="small" title={<Space>{s.label}<Badge count={s.total} showZero overflowCount={999} color={SECTION_COLOR[s.key] ?? "#8c8c8c"} /></Space>}>
+    <Card
+      size="small"
+      className="section"
+      title={
+        <SectionTitle
+          title={
+            <Space>
+              {s.label}
+              <Badge count={s.total} showZero overflowCount={999} color={SECTION_COLOR[s.key] ?? "#98a2b3"} />
+            </Space>
+          }
+          description={SECTION_HELP[s.key]}
+        />
+      }
+    >
       {s.items.length === 0 ? (
         <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Nothing here" />
       ) : (
@@ -104,22 +121,19 @@ export function WorkPage() {
 
   return (
     <Space direction="vertical" size="large" style={{ width: "100%" }}>
-      <Space style={{ width: "100%", justifyContent: "space-between" }} wrap>
-        <div>
-          <Typography.Title level={3} style={{ margin: 0 }}>
-            My work
-          </Typography.Title>
-          <Typography.Text type="secondary">Tasks, outreach and applications that need you, in one list</Typography.Text>
-        </div>
-        <Space>
-          <Button icon={<MailOutlined />} onClick={() => setLogging(true)}>
-            Log an email or DM
-          </Button>
-          <Button type="primary" icon={<PlusOutlined />} onClick={() => setAdding(true)}>
-            Add activity
-          </Button>
-        </Space>
-      </Space>
+      <PageHeader
+        path="/work"
+        extra={
+          <>
+            <Button icon={<MailOutlined />} onClick={() => setLogging(true)}>
+              Log an email or DM
+            </Button>
+            <Button type="primary" icon={<PlusOutlined />} onClick={() => setAdding(true)}>
+              Add a task
+            </Button>
+          </>
+        }
+      />
       {work.isPending ? (
         <Skeleton active />
       ) : work.isError ? (

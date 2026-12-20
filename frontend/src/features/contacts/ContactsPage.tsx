@@ -35,6 +35,7 @@ import {
   stateOf,
 } from "../../lib/provenance";
 import { useDebounced } from "../../lib/useDebounced";
+import { PageHeader } from "../../components/PageHeader";
 
 const PAGE_SIZE = 50;
 
@@ -248,9 +249,7 @@ export function ContactsPage() {
 
   return (
     <Space direction="vertical" size="middle" style={{ width: "100%" }}>
-      <Typography.Title level={3} style={{ margin: 0 }}>
-        Connections
-      </Typography.Title>
+      <PageHeader path="/connections" />
       <Card size="small">
         <Space wrap>
           <Input.Search

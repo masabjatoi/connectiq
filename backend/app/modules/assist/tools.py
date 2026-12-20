@@ -8,7 +8,7 @@ model can read and correct, never an exception.
 import json
 import uuid
 from dataclasses import dataclass, field
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field, ValidationError, field_validator
@@ -24,6 +24,9 @@ from app.modules.connections.filters import ConnectionFilters
 from app.modules.connections.models import Connection
 from app.modules.connections.repository import ConnectionRepository
 from app.modules.connections.rules import SENIORITY_KEYS, SENIORITY_LABELS
+from app.modules.content import models as content_models
+from app.modules.content import service as content
+from app.modules.content.models import ContentPost
 from app.modules.jobs.models import ProcessingJob
 
 MAX_COMPANIES = 10
@@ -81,6 +84,17 @@ class PersonArgs(BaseModel):
 
 class ActivityArgs(BaseModel):
     period: Literal["today", "this_week", "last_7_days", "this_month", "last_30_days"] = "this_week"
+
+
+Weekday = Literal["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
+WEEKDAYS: tuple[str, ...] = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+
+
+class PostsArgs(BaseModel):
+    which: Literal["next", "this_week", "next_week", "day", "search", "recently_published", "ideas"] = "next"
+    weekday: Weekday | None = None  # with "day": that day of this week (Monday to Sunday)
+    on_date: date | None = Field(default=None, alias="date")  # with "day": an exact date
+    text: str | None = Field(default=None, max_length=100)  # with "search"
 
 
 class CompanyArgs(BaseModel):
@@ -145,6 +159,33 @@ def definitions(labels: dict[str, str]) -> list[dict[str, Any]]:
                     "type": "string",
                     "enum": ["today", "this_week", "last_7_days", "this_month", "last_30_days"],
                 }
+            },
+        ),
+        fn(
+            "linkedin_posts",
+            "The user's own LinkedIn posts saved in ConnectIQ's Content Studio, with their full text: the next "
+            "planned post, this or next week's posts (Monday to Sunday), the post for one day (a weekday of this "
+            "week, or an exact date), a search in titles and text, recently published ones, or ideas not yet "
+            "planned. Answer from what this returns and quote the saved text; never write a different post and "
+            "present it as the saved one. You can suggest improvements in your answer, but you cannot save them: "
+            "the user keeps a version with Improve in Content Studio. Publishing on LinkedIn is always done by "
+            "the user.",
+            {
+                "which": {
+                    "type": "string",
+                    "enum": [
+                        "next",
+                        "this_week",
+                        "next_week",
+                        "day",
+                        "search",
+                        "recently_published",
+                        "ideas",
+                    ],
+                },
+                "weekday": {"type": "string", "enum": list(WEEKDAYS)},
+                "date": {"type": "string", "description": "YYYY-MM-DD, with which=day"},
+                "text": {"type": "string", "description": "Words to find, with which=search"},
             },
         ),
         fn(
@@ -233,6 +274,65 @@ def _companies(ctx: Context, args: CompanyArgs) -> dict[str, Any]:
     }
 
 
+def _post(p: ContentPost, today: date) -> dict[str, Any]:
+    return {
+        "id": str(p.id),
+        "title": p.title,
+        "status": content_models.STATUS_LABELS[p.status],
+        "category": content_models.CATEGORY_LABELS.get(p.category) if p.category else None,
+        "planned_for": p.planned_for.isoformat() if p.planned_for else None,
+        "weekday": p.planned_for.strftime("%A") if p.planned_for else None,
+        "published_on": p.published_at.date().isoformat() if p.published_at else None,
+        "overdue": bool(p.planned_for and p.planned_for < today and p.status in content_models.OPEN),
+        "text": (p.body or "")[: content_models.LINKEDIN_LIMIT + 200] or None,
+        "notes": (p.notes or "")[:500] or None,
+        "version": p.revision,
+    }
+
+
+def _posts(ctx: Context, args: PostsArgs) -> dict[str, Any]:
+    """The user's saved posts, as stored. Read-only."""
+    today = ctx.today or datetime.now(UTC).date()
+    db, owner = ctx.session, ctx.owner_id
+    start, end = content.week_of(today)
+    if args.which == "next":
+        nxt = content.next_post(db, owner, today)
+        overdue = content.overview(db, owner, today).overdue
+        return {
+            "today": today.isoformat(),
+            "next_post": _post(nxt, today) if nxt else None,
+            "overdue_not_posted": [_post(p, today) for p in overdue[:5]],
+        }
+    if args.which in ("this_week", "next_week"):
+        if args.which == "next_week":
+            start, end = start + timedelta(days=7), end + timedelta(days=7)
+        posts = content.in_range(db, owner, start, end)
+        return {"from": start.isoformat(), "to": end.isoformat(), "posts": [_post(p, today) for p in posts]}
+    if args.which == "day":
+        if args.on_date:
+            day = args.on_date
+        elif args.weekday:
+            day = start + timedelta(days=WEEKDAYS.index(args.weekday))
+        else:
+            return {"error": "Say which day: a weekday or a date."}
+        posts = content.in_range(db, owner, day, day)
+        return {
+            "day": day.isoformat(),
+            "weekday": day.strftime("%A"),
+            "posts": [_post(p, today) for p in posts],
+        }
+    if args.which == "search":
+        if not args.text or len(args.text.strip()) < 2:
+            return {"error": "Give at least two letters to search for."}
+        f = content.PostFilters(q=args.text.strip())
+    elif args.which == "recently_published":
+        f = content.PostFilters(statuses=("published",))
+    else:
+        f = content.PostFilters(statuses=("idea", "draft"), unscheduled=True)
+    posts, total = content.list_posts(db, owner, f, 1, 5)
+    return {"total": total, "shown": len(posts), "posts": [_post(p, today) for p in posts]}
+
+
 def _activity(ctx: Context, args: ActivityArgs) -> dict[str, Any]:
     """The same report the Activity page shows, cut to what answers the question. No bodies or notes."""
     today = ctx.today or datetime.now(UTC).date()
@@ -309,6 +409,8 @@ def _summary(name: str, args: BaseModel | None, result: dict[str, Any], labels: 
         return f"Read your activity ({activity.PERIOD_LABELS.get(args.period, args.period)})"
     if isinstance(args, CompanyArgs):
         return f"Top companies: {len(result['companies'])} of {result['companies_in_total']}"
+    if isinstance(args, PostsArgs):
+        return f"Read your LinkedIn posts ({args.which.replace('_', ' ')})"
     return "Read the overview counts"
 
 
@@ -334,6 +436,9 @@ def run(ctx: Context, name: str, raw_arguments: str) -> tuple[dict[str, Any], St
         elif name == "my_activity":
             args = ActivityArgs.model_validate(data)
             result = _activity(ctx, args)
+        elif name == "linkedin_posts":
+            args = PostsArgs.model_validate(data)
+            result = _posts(ctx, args)
         elif name == "top_companies":
             args = CompanyArgs.model_validate(data)
             result = _companies(ctx, args)

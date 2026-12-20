@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { ApiError, api } from "../../api/client";
 import type { ArchiveImport } from "../../api/types";
+import { SectionTitle } from "../../components/PageHeader";
 
 const day = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString() : "");
 const n = (v: number | undefined) => (v ?? 0).toLocaleString();
@@ -170,7 +171,7 @@ export function ArchiveImportPanel() {
         </Card>
       )}
 
-      <Card size="small" title="Archive imports">
+      <Card size="small" className="section" title={<SectionTitle title={"Archive imports"} description="Each archive you uploaded and what it added." />}>
         <Table<ArchiveImport>
           rowKey="id"
           size="small"

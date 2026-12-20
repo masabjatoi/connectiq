@@ -31,7 +31,7 @@ createRoot(document.getElementById("root")!).render(
           fontSize: 14,
         },
         components: {
-          Menu: { itemHeight: 36, itemMarginBlock: 2, itemMarginInline: 8, itemBorderRadius: 8, itemSelectedBg: "#eaf1fb", iconSize: 16 },
+          Menu: { itemHeight: 34, itemMarginBlock: 1, itemMarginInline: 8, itemBorderRadius: 8, itemSelectedBg: "#eaf1fb", iconSize: 16 },
           Card: { headerFontSize: 15 },
           Table: { headerBg: "#f8f9fb", headerColor: "rgba(16, 24, 40, 0.62)", rowHoverBg: "#f7f9fc" },
           Typography: { titleMarginBottom: 0 },

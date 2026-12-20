@@ -6,6 +6,7 @@ import { useState } from "react";
 import { ApiError, api } from "../../api/client";
 import type { CompanyFact, CompanyField, FieldState } from "../../api/types";
 import { STATE_COLOR, STATE_HELP, STATE_LABEL, sourceLabel } from "../../lib/provenance";
+import { SectionTitle } from "../../components/PageHeader";
 
 const FIELDS: { key: CompanyField; label: string }[] = [
   { key: "industry", label: "Industry" },
@@ -77,7 +78,7 @@ export function CompanyFieldsCard({ companyId }: { companyId: string }) {
   const editingLabel = FIELDS.find((f) => f.key === editing)?.label ?? "";
 
   return (
-    <Card size="small" title="Company details" loading={facts.isPending}>
+    <Card size="small" className="section" title={<SectionTitle title={"Company details"} description="Industry, size and headquarters, each with where it came from." />} loading={facts.isPending}>
       {data && (
         <List
           dataSource={FIELDS}

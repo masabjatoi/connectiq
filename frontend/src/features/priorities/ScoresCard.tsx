@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 
 import { api } from "../../api/client";
 import { CONFIDENCE_COLOR, ScoreExplanation, scoreColor } from "./ScoreExplanation";
+import { SectionTitle } from "../../components/PageHeader";
 
 /** This person's current score for each objective you've ranked, explained, plus earlier scores. */
 export function ScoresCard({ contactId }: { contactId: string }) {
@@ -11,7 +12,7 @@ export function ScoresCard({ contactId }: { contactId: string }) {
   const objectives = useQuery({ queryKey: ["priority-objectives"], queryFn: api.priorityObjectives, staleTime: 60_000 });
   const label = (key: string) => objectives.data?.find((o) => o.key === key)?.label ?? key;
   return (
-    <Card title="Priority scores" extra={<Link to="/priorities">Daily Priorities</Link>}>
+    <Card className="section" title={<SectionTitle title={"Priority scores"} description="How this person ranks for each of your goals, and why." />} extra={<Link to="/priorities">Daily Priorities</Link>}>
       {scores.isPending ? (
         <Skeleton active />
       ) : !scores.data?.current.length ? (
