@@ -164,6 +164,15 @@ def preferences(day: DailyObjective | None) -> engine.Preferences:
 # --- Stage 1: candidates --------------------------------------------------------------------------------------
 
 
+def _suggestable() -> Any:
+    """Not someone you marked as off limits, and not someone who never answered you (engine.never_answered)."""
+    status = func.coalesce(Person.status, "not_contacted")
+    return and_(
+        status.not_in(engine.EXCLUDED_STATUSES),
+        or_(Contact.messages_received > 0, and_(Contact.messages_sent == 0, status != "contacted")),
+    )
+
+
 def _candidate_rows(db: Session, owner_id: uuid.UUID, weights: dict[str, Any]) -> list[Any]:
     c = weights.get("candidates", {})
     talked = (Contact.messages_sent + Contact.messages_received) > 0
@@ -181,7 +190,7 @@ def _candidate_rows(db: Session, owner_id: uuid.UUID, weights: dict[str, Any]) -
         conditions.append(talked)
     if c.get("require_no_conversation"):
         conditions.append(~talked)
-    conditions.append(or_(Person.status.is_(None), Person.status.not_in(engine.EXCLUDED_STATUSES)))
+    conditions.append(_suggestable())
     stmt = (
         select(
             Contact.id,
@@ -388,8 +397,8 @@ def ranking(
     if countries:
         in_place = Contact.country.in_(countries)
         conditions.append(or_(in_place, Contact.country.is_(None)) if unknown_country else in_place)
-    # A model's scores don't include anyone marked do-not-contact since; check the current status too.
-    conditions.append(or_(Person.status.is_(None), Person.status.not_in(engine.EXCLUDED_STATUSES)))
+    # Someone may have been marked do-not-contact, or messaged, since the scores were made: check again.
+    conditions.append(_suggestable())
     base = (
         select(ContactScore, Contact, Person.status)
         .join(Contact, Contact.id == ContactScore.contact_id)

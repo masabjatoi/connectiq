@@ -5,6 +5,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, field_validator
 
 from app.modules.contacts.models import Contact
+from app.modules.outreach.inbox import Opened, Thread
 from app.modules.outreach.models import (
     CHANNELS,
     PURPOSE_KEYS,
@@ -21,6 +22,7 @@ from app.modules.outreach.service import (
     effective_status,
     next_step,
     reply_detected,
+    unanswered,
 )
 
 Purpose = Literal[PURPOSE_KEYS]  # type: ignore[valid-type]
@@ -44,8 +46,9 @@ class OutreachIn(BaseModel):
     notes: str | None = Field(default=None, max_length=4000)
     with_draft: bool = True
     opportunity_id: uuid.UUID | None = None
+    reason: str | None = Field(default=None, max_length=500)  # needed when they never answered you
 
-    _clean = field_validator("notes")(_text)
+    _clean = field_validator("notes", "reason")(_text)
 
 
 class OutreachUpdate(BaseModel):
@@ -53,15 +56,16 @@ class OutreachUpdate(BaseModel):
     purpose: Purpose | None = None
     channel: Channel | None = None
     next_follow_up_on: date | None = None
+    follow_up_reason: str | None = Field(default=None, max_length=500)
     clear_follow_up: bool = False
     notes: str | None = Field(default=None, max_length=4000)
     opportunity_id: uuid.UUID | None = None
 
-    _clean = field_validator("notes")(_text)
+    _clean = field_validator("notes", "follow_up_reason")(_text)
 
 
 class DraftIn(BaseModel):
-    """Leave body empty for a template (a follow-up template once something was sent)."""
+    """Leave body empty for a starting point to edit."""
 
     body: str | None = Field(default=None, max_length=MAX_BODY)
     subject: str | None = Field(default=None, max_length=300)
@@ -163,6 +167,8 @@ class OutreachOut(BaseModel):
     effective_status: str  # with "follow_up_due" when the date has come
     status_label: str
     next_follow_up_on: date | None
+    follow_up_reason: str | None
+    unanswered: bool  # you wrote last; writing again needs a reason
     follow_up_count: int
     last_contacted_at: datetime | None
     last_response_at: datetime | None
@@ -198,6 +204,8 @@ class OutreachOut(BaseModel):
             effective_status=eff,
             status_label=STATUS_LABELS.get(eff, eff),
             next_follow_up_on=o.next_follow_up_on,
+            follow_up_reason=o.follow_up_reason,
+            unanswered=unanswered(o),
             follow_up_count=o.follow_up_count,
             last_contacted_at=o.last_contacted_at,
             last_response_at=o.last_response_at,
@@ -257,3 +265,69 @@ class FollowUpsOut(BaseModel):
     upcoming: list[FollowUpOut]
     reply_detected: list[FollowUpOut]
     needs_reply: list[FollowUpOut]
+
+
+class ThreadOut(BaseModel):
+    """One conversation in the inbox: a person, a group, or someone not matched to a contact."""
+
+    key: uuid.UUID
+    name: str
+    contact_id: uuid.UUID | None
+    headline: str | None
+    group: bool
+    last_at: datetime | None
+    last_direction: str
+    snippet: str
+    sent: int
+    received: int
+
+    @classmethod
+    def build(cls, t: Thread) -> "ThreadOut":
+        c = t.contact
+        return cls(
+            key=t.key,
+            name=t.name,
+            contact_id=c.id if c else None,
+            headline=" · ".join(x for x in (c.position, c.company_name) if x) or None if c else None,
+            group=t.group,
+            last_at=t.last_at,
+            last_direction=t.last_direction,
+            snippet=t.snippet,
+            sent=t.sent,
+            received=t.received,
+        )
+
+
+class ThreadPage(BaseModel):
+    items: list[ThreadOut]
+    total: int
+    page: int
+    page_size: int
+    counts: dict[str, int]
+
+
+class LineOut(BaseModel):
+    id: uuid.UUID
+    direction: str
+    sender: str | None
+    at: datetime | None
+    subject: str | None
+    body: str | None
+    has_attachments: bool
+    source: str  # linkedin (your archive) | outreach (sent or logged here)
+    channel: str
+
+
+class ThreadDetail(ThreadOut):
+    linkedin_url: str | None
+    outreach_id: uuid.UUID | None
+    messages: list[LineOut]
+
+    @classmethod
+    def opened(cls, o: Opened) -> "ThreadDetail":
+        return cls(
+            **ThreadOut.build(o.thread).model_dump(),
+            linkedin_url=o.linkedin_url,
+            outreach_id=o.outreach_id,
+            messages=[LineOut(**line.__dict__) for line in o.lines],
+        )

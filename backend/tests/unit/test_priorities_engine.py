@@ -128,9 +128,9 @@ def test_relationship_and_recommended_action() -> None:
         **{**RECRUITER.__dict__, "messages_sent": 2, "last_message_at": datetime(2026, 10, 1, tzinfo=UTC)}
     )
     r = _score("recruiters_hiring_managers", sent_long_ago)
-    assert r.recommended_action.startswith("Follow up once")
+    assert r.recommended_action.startswith("Don't write again") and engine.never_answered(sent_long_ago)
     recent = Signals(**{**sent_long_ago.__dict__, "last_message_at": datetime(2026, 12, 15, tzinfo=UTC)})
-    assert _score("recruiters_hiring_managers", recent).recommended_action.startswith("Wait")
+    assert _score("recruiters_hiring_managers", recent).recommended_action.startswith("Don't write")
     replied = Signals(
         **{
             **recent.__dict__,
@@ -141,6 +141,9 @@ def test_relationship_and_recommended_action() -> None:
     )
     rr = _score("recruiters_hiring_managers", replied)
     assert rr.recommended_action.startswith("Reply")
+    you_last = Signals(**{**replied.__dict__, "last_message_at": datetime(2026, 12, 17, tzinfo=UTC)})
+    assert _score("recruiters_hiring_managers", you_last).recommended_action.startswith("You wrote last")
+    assert not engine.never_answered(you_last) and not engine.never_answered(RECRUITER)
     assert rr.dimensions["relationship"] > r.dimensions["relationship"]
     assert _score("recruiters_hiring_managers", RECRUITER).recommended_action.startswith("Reach out")
 

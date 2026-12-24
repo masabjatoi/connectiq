@@ -1,5 +1,7 @@
 """Migration 0002 on a database that already holds results from before Phase 2."""
 
+import os
+import subprocess
 import uuid
 from collections.abc import Callable, Iterator
 from typing import Any
@@ -530,3 +532,98 @@ def test_0013_adds_content_studio_and_downgrades(scratch_url: str) -> None:
         assert tables() == set()
     finally:
         engine.dispose()
+
+
+def test_0014_adds_the_linkedin_workspace_and_downgrades(scratch_url: str) -> None:
+    config = Config("alembic.ini")
+    command.upgrade(config, "0013")
+    new = {
+        "app_events",
+        "linkedin_accounts",
+        "linkedin_publications",
+        "linkedin_publication_events",
+        "extension_installations",
+    }
+    engine = create_engine(scratch_url)
+
+    def tables() -> set[str]:
+        with engine.connect() as conn:
+            return {
+                r[0]
+                for r in conn.execute(text("SELECT tablename FROM pg_tables WHERE schemaname = 'public'"))
+            }
+
+    try:
+        before = tables()
+        command.upgrade(config, "0014")
+        assert tables() - before == new
+        command.downgrade(config, "0013")
+        assert tables() == before
+        command.upgrade(config, "0014")  # and it can go forward again
+        assert tables() - before == new
+    finally:
+        engine.dispose()
+
+
+def test_0015_adds_saved_feed_and_follow_up_reason_and_downgrades(scratch_url: str) -> None:
+    config = Config("alembic.ini")
+    command.upgrade(config, "0014")
+    engine = create_engine(scratch_url)
+    user, item, run = (str(uuid.uuid4()) for _ in range(3))
+
+    def columns(table: str) -> set[str]:
+        with engine.connect() as conn:
+            return set(
+                conn.scalars(
+                    text("SELECT column_name FROM information_schema.columns WHERE table_name = :t"),
+                    {"t": table},
+                )
+            )
+
+    try:
+        items_before, outreach_before = columns("saved_items"), columns("outreach_records")
+        with engine.begin() as conn:
+            conn.execute(
+                text("INSERT INTO users (id, email, password_hash) VALUES (:u, 'a@example.com', 'x')"),
+                {"u": user},
+            )
+            conn.execute(
+                text(
+                    "INSERT INTO saved_items (id, owner_id, kind, url, source, data)"
+                    " VALUES (:i, :u, 'post', 'https://x.example', 'manual', '{}')"
+                ),
+                {"i": item, "u": user},
+            )
+        command.upgrade(config, "0015")
+        assert columns("saved_items") - items_before == {"body", "content_status", "content_checked_at"}
+        assert columns("outreach_records") - outreach_before == {"follow_up_reason"}
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    "INSERT INTO enrichment_runs (id, owner_id, kind, item_ids, total)"
+                    " VALUES (:r, :u, 'saved_posts', '[]', 0)"
+                ),
+                {"r": run, "u": user},
+            )
+            conn.execute(
+                text(
+                    "INSERT INTO saved_media (id, owner_id, item_id, role, content_type, content)"
+                    " VALUES (:r, :u, :i, 'image', 'image/png', 'x')"
+                ),
+                {"r": run, "u": user, "i": item},
+            )
+        command.downgrade(config, "0014")
+        assert columns("saved_items") == items_before and columns("saved_media") == set()
+        with engine.connect() as conn:
+            assert conn.scalar(text("SELECT url FROM saved_items")) == "https://x.example"
+        command.upgrade(config, "0015")
+    finally:
+        engine.dispose()
+
+
+def test_models_and_migrations_agree(scratch_url: str) -> None:
+    """In a fresh process, as Alembic runs: a module missing from app.db.models would look like a table to drop."""
+    env = {**os.environ, "DATABASE_URL": scratch_url}
+    for args in (["upgrade", "head"], ["check"]):
+        done = subprocess.run(["alembic", *args], env=env, capture_output=True, text=True, timeout=120)
+        assert done.returncode == 0, (done.stdout + done.stderr)[-2000:]

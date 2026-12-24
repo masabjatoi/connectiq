@@ -43,7 +43,7 @@ export function OpportunitiesPage() {
     <Space direction="vertical" size="large" style={{ width: "100%" }}>
       <PageHeader
         path="/opportunities"
-        description=""
+        description="Click a stage to see what's in it, or a row to open it. Closed ones stay hidden until you turn off Hide closed."
         extra={
           <Button type="primary" icon={<PlusOutlined />} onClick={() => setOpen("new")}>
             Add opportunity

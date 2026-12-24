@@ -149,7 +149,10 @@ def _create_tables() -> None:
         *_timestamps(),
         _owner("contacts"),
         sa.ForeignKeyConstraint(
-            ["company_id"], ["companies.id"], name=op.f("fk_contacts_company_id_companies"), ondelete="SET NULL"
+            ["company_id"],
+            ["companies.id"],
+            name=op.f("fk_contacts_company_id_companies"),
+            ondelete="SET NULL",
         ),
         sa.ForeignKeyConstraint(
             ["first_seen_batch_id"],
@@ -190,7 +193,9 @@ def _create_tables() -> None:
         sa.Column("kind", sa.Text(), nullable=False),
         sa.Column("url", sa.Text(), nullable=True),
         sa.Column("excerpt", sa.Text(), nullable=True),
-        sa.Column("retrieved_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
+        sa.Column(
+            "retrieved_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False
+        ),
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
         sa.CheckConstraint(_in("kind", EVIDENCE_KINDS), name=op.f("ck_evidence_kind")),
         _owner("evidence"),
@@ -218,7 +223,8 @@ def _create_tables() -> None:
         sa.CheckConstraint(_in("status", FACT_STATUSES), name=op.f("ck_contact_facts_status")),
         sa.CheckConstraint(_in("source", SOURCES), name=op.f("ck_contact_facts_source")),
         sa.CheckConstraint(
-            "confidence is null or (confidence >= 0 and confidence <= 1)", name=op.f("ck_contact_facts_confidence")
+            "confidence is null or (confidence >= 0 and confidence <= 1)",
+            name=op.f("ck_contact_facts_confidence"),
         ),
         sa.CheckConstraint(
             "source not in ('inference', 'llm') or status = 'inferred'",
@@ -227,10 +233,16 @@ def _create_tables() -> None:
         sa.CheckConstraint("status = 'unknown' or value is not null", name=op.f("ck_contact_facts_value")),
         _owner("contact_facts"),
         sa.ForeignKeyConstraint(
-            ["contact_id"], ["contacts.id"], name=op.f("fk_contact_facts_contact_id_contacts"), ondelete="CASCADE"
+            ["contact_id"],
+            ["contacts.id"],
+            name=op.f("fk_contact_facts_contact_id_contacts"),
+            ondelete="CASCADE",
         ),
         sa.ForeignKeyConstraint(
-            ["evidence_id"], ["evidence.id"], name=op.f("fk_contact_facts_evidence_id_evidence"), ondelete="SET NULL"
+            ["evidence_id"],
+            ["evidence.id"],
+            name=op.f("fk_contact_facts_evidence_id_evidence"),
+            ondelete="SET NULL",
         ),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_contact_facts")),
     )
@@ -256,7 +268,9 @@ def _create_tables() -> None:
         _owner("audit_logs"),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_audit_logs")),
     )
-    op.create_index("ix_audit_logs_entity", "audit_logs", ["owner_id", "entity_type", "entity_id", "created_at"])
+    op.create_index(
+        "ix_audit_logs_entity", "audit_logs", ["owner_id", "entity_type", "entity_id", "created_at"]
+    )
 
     op.add_column("connections", sa.Column("contact_id", sa.Uuid(), nullable=True))
     op.create_foreign_key(
@@ -376,7 +390,9 @@ def _backfill() -> None:
     ]
     if companies:
         conn.execute(
-            sa.text("INSERT INTO companies (id, owner_id, company_key, name) VALUES (:id, :owner_id, :key, :name)"),
+            sa.text(
+                "INSERT INTO companies (id, owner_id, company_key, name) VALUES (:id, :owner_id, :key, :name)"
+            ),
             companies,
         )
 
@@ -470,7 +486,12 @@ def upgrade() -> None:
     for table in ("people", "contact_events"):
         op.alter_column(table, "contact_id", nullable=False)
         op.create_foreign_key(
-            op.f(f"fk_{table}_contact_id_contacts"), table, "contacts", ["contact_id"], ["id"], ondelete="CASCADE"
+            op.f(f"fk_{table}_contact_id_contacts"),
+            table,
+            "contacts",
+            ["contact_id"],
+            ["id"],
+            ondelete="CASCADE",
         )
     op.create_unique_constraint(op.f("uq_people_contact_id"), "people", ["contact_id"])
     op.create_index(op.f("ix_contact_events_contact_id"), "contact_events", ["contact_id"])

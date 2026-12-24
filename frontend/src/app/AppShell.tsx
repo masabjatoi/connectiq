@@ -1,10 +1,12 @@
 import { DownOutlined, LogoutOutlined, MenuFoldOutlined, MenuOutlined, MenuUnfoldOutlined, SettingOutlined, UserOutlined } from "@ant-design/icons";
+import { ApiOutlined } from "@ant-design/icons";
 import { Button, Drawer, Dropdown, Grid, Menu, Tooltip, Typography } from "antd";
 import type { MenuProps } from "antd";
 import { useEffect, useRef, useState } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 
 import { GlobalSearch } from "../features/activity/GlobalSearch";
+import { LiveUpdates } from "./LiveUpdates";
 import { NAV, NAV_GROUPS, activeNav } from "./pages";
 
 export { activeNav, NAV } from "./pages";
@@ -62,7 +64,7 @@ function Nav({ collapsed, onGo }: { collapsed?: boolean; onGo: (path: string) =>
   );
 }
 
-export function AppShell({ email, onSignOut, signingOut }: { email: string; onSignOut: () => void; signingOut: boolean }) {
+export function AppShell({ userId, email, onSignOut, signingOut }: { userId: string; email: string; onSignOut: () => void; signingOut: boolean }) {
   const navigate = useNavigate();
   const location = useLocation();
   const screens = Grid.useBreakpoint();
@@ -85,6 +87,7 @@ export function AppShell({ email, onSignOut, signingOut }: { email: string; onSi
 
   return (
     <div className="shell">
+      <LiveUpdates userId={userId} />
       {desktop && (
         <aside className="shell-sider" style={{ width: collapsed ? SIDER_COLLAPSED : SIDER_WIDTH }} aria-label="Main navigation">
           <Brand short={collapsed} />
@@ -126,6 +129,7 @@ export function AppShell({ email, onSignOut, signingOut }: { email: string; onSi
                 { key: "email", label: <Typography.Text type="secondary">{email}</Typography.Text>, disabled: true },
                 { type: "divider" },
                 { key: "/settings", icon: <SettingOutlined />, label: "Settings and imports" },
+                { key: "/integrations", icon: <ApiOutlined />, label: "Integrations" },
                 { key: "signout", icon: <LogoutOutlined />, label: "Sign out", disabled: signingOut },
               ],
               onClick: ({ key }) => (key === "signout" ? onSignOut() : navigate(key)),

@@ -36,7 +36,7 @@ describe("pages", () => {
   });
 
   it("keeps the pages that became tabs registered, so their line still shows in the tab", () => {
-    for (const path of ["/work", "/follow-ups", "/career", "/activity", "/settings"]) {
+    for (const path of ["/work", "/inbox", "/outreach-drafts", "/career", "/activity", "/settings"]) {
       expect(page(path).description.length).toBeGreaterThan(20);
     }
   });

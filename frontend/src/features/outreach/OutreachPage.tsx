@@ -33,8 +33,7 @@ export function OutreachPage() {
   return (
     <Space direction="vertical" size="large" style={{ width: "100%" }}>
       <PageHeader
-        path="/outreach"
-        description="Every conversation you start, with drafts you approve. ConnectIQ never sends anything: you send it yourself and mark it as sent."
+        path="/outreach-drafts"
       />
 
       <Space wrap>
@@ -110,16 +109,6 @@ export function OutreachPage() {
                   {r.reply_detected_at && <Typography.Text type="success" style={{ fontSize: 12 }}>Reply in archive</Typography.Text>}
                 </Space>
               ),
-            },
-            {
-              title: "Follow-up",
-              width: 130,
-              render: (_, r) =>
-                r.next_follow_up_on ? (
-                  <Typography.Text type={r.next_follow_up_on < today ? "danger" : undefined}>{r.next_follow_up_on}</Typography.Text>
-                ) : (
-                  "–"
-                ),
             },
             { title: "Next step", render: (_, r) => <Typography.Text style={{ fontSize: 13 }}>{r.next_step}</Typography.Text> },
           ]}

@@ -16,7 +16,7 @@ UNIFIED: tuple[tuple[str, str], ...] = (
     ("planned", "Planned"),
     ("in_progress", "In progress"),
     ("waiting", "Waiting for response"),
-    ("follow_up_due", "Follow-up due"),
+    ("follow_up_due", "Reminder due"),
     ("completed", "Completed"),
     ("rejected", "Rejected"),
     ("archived", "Archived"),

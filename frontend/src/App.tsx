@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button, Result, Spin } from "antd";
-import { BrowserRouter, Link, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Link, Navigate, Route, Routes } from "react-router-dom";
 
 import { ApiError, api } from "./api/client";
 import { AppShell } from "./app/AppShell";
@@ -12,6 +12,7 @@ import { CompaniesPage, CompanyDetailPage } from "./features/companies/Companies
 import { ContactDetailPage } from "./features/contacts/ContactDetailPage";
 import { ContactsPage } from "./features/contacts/ContactsPage";
 import { PrioritiesPage } from "./features/priorities/PrioritiesPage";
+import { IntegrationsPage } from "./features/integrations/IntegrationsPage";
 import { SearchPage } from "./features/activity/SearchPage";
 import { SettingsPage } from "./features/settings/SettingsPage";
 
@@ -55,7 +56,7 @@ export function App() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route element={<AppShell email={me.data.email} onSignOut={() => logout.mutate()} signingOut={logout.isPending} />}>
+        <Route element={<AppShell userId={me.data.id} email={me.data.email} onSignOut={() => logout.mutate()} signingOut={logout.isPending} />}>
           <Route index element={<TodayPage />} />
           <Route path="connections" element={<ContactsPage />} />
           <Route path="connections/:id" element={<ContactDetailPage />} />
@@ -63,8 +64,9 @@ export function App() {
           <Route path="companies/:id" element={<CompanyDetailPage />} />
           <Route path="priorities" element={<PrioritiesPage />} />
           <Route path="outreach" element={<ConversationsPage />} />
-          <Route path="follow-ups" element={<MovedTo to="/outreach" tab="follow-ups" />} />
+          <Route path="follow-ups" element={<Navigate to="/outreach?show=theirs" replace />} />
           <Route path="settings" element={<SettingsPage />} />
+          <Route path="integrations" element={<IntegrationsPage />} />
           <Route path="work" element={<MovedTo to="/" tab="tasks" />} />
           <Route path="activity" element={<MovedTo to="/analytics" tab="history" />} />
           <Route path="search" element={<SearchPage />} />

@@ -6,7 +6,8 @@
   ever overwritten: a new message is a new row. A draft must be approved before it can be marked as sent, and
   ConnectIQ never sends anything itself: "sent" means you sent it and told the app.
 
-The follow-up date lives on the record; "follow-up due" is computed from it, so no background job is needed.
+A follow-up exists only when you set one, with your reason for writing again. "Follow-up due" is computed from its
+date, so no background job is needed.
 """
 
 import uuid
@@ -27,7 +28,7 @@ STATUSES: tuple[tuple[str, str], ...] = (
     ("replied", "Replied"),
     ("interested", "Interested"),
     ("not_interested", "Not interested"),
-    ("follow_up_due", "Follow-up due"),
+    ("follow_up_due", "Time to write again"),
     ("meeting_scheduled", "Meeting scheduled"),
     ("opportunity_identified", "Opportunity identified"),
     ("closed", "Closed"),
@@ -45,7 +46,7 @@ PURPOSES: tuple[tuple[str, str], ...] = (
     ("consulting", "Consulting"),
     ("collaboration", "Startup collaboration"),
     ("networking", "Networking"),
-    ("follow_up", "Following up"),
+    ("follow_up", "Continuing a conversation"),
     ("other", "Other"),
 )
 PURPOSE_KEYS = tuple(k for k, _ in PURPOSES)
@@ -85,6 +86,7 @@ class Outreach(IdMixin, TimestampMixin, Base):
     channel: Mapped[str] = mapped_column(Text, default="linkedin", server_default="linkedin")
     status: Mapped[str] = mapped_column(Text, default="researching", server_default="researching")
     next_follow_up_on: Mapped[date | None] = mapped_column(Date)
+    follow_up_reason: Mapped[str | None] = mapped_column(Text)  # why write again; yours, never suggested
     follow_up_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     last_contacted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_response_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

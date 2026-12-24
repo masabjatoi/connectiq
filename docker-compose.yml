@@ -37,6 +37,13 @@ x-backend-env: &backend-env
   # Read-only MCP connector (python -m app.mcp_server): your ConnectIQ login email and local time zone.
   MCP_OWNER_EMAIL: ${MCP_OWNER_EMAIL:-}
   MCP_TIMEZONE: ${MCP_TIMEZONE:-UTC}
+  # LinkedIn's official API (off until you create a LinkedIn developer app; see docs/linkedin-setup.md).
+  LINKEDIN_CLIENT_ID: ${LINKEDIN_CLIENT_ID:-}
+  LINKEDIN_CLIENT_SECRET: ${LINKEDIN_CLIENT_SECRET:-}
+  LINKEDIN_REDIRECT_URI: ${LINKEDIN_REDIRECT_URI:-http://localhost:8080/api/v1/integrations/linkedin/callback}
+  TOKEN_ENCRYPTION_KEY: ${TOKEN_ENCRYPTION_KEY:-}
+  APP_BASE_URL: ${APP_BASE_URL:-http://localhost:8080}
+  CORS_ORIGINS: ${CORS_ORIGINS:-}
 
 x-backend-build: &backend-build
   context: ./backend
@@ -118,6 +125,31 @@ services:
       retries: 5
       start_period: 20s
     # Celery finishes the running job on a normal stop; unfinished jobs are redelivered (acks_late).
+    stop_grace_period: 60s
+    restart: unless-stopped
+
+  # The clock and the publishing queue in one process, apart from the main worker so a long research job never
+  # delays a scheduled post. Run exactly one (two clocks are harmless: the sweep skips rows already claimed).
+  publisher:
+    build: *backend-build
+    image: connectiq-backend:local
+    environment: *backend-env
+    command:
+      ["celery", "-A", "app.worker", "worker", "-B", "-s", "/tmp/celerybeat-schedule", "-Q", "publishing",
+       "-n", "publisher@%h", "-l", "info", "--concurrency", "1"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A app.worker inspect ping -d publisher@$$HOSTNAME --timeout 10 | grep -q pong"]
+      interval: 30s
+      timeout: 20s
+      retries: 5
+      start_period: 20s
     stop_grace_period: 60s
     restart: unless-stopped
 

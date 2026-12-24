@@ -1,6 +1,8 @@
-# Runs on every push and pull request. Three independent jobs:
+# Runs on every push and pull request. Independent jobs:
 #   backend  - lint, strict type check and the full test suite against real PostgreSQL 16 and Redis 7
 #   frontend - type check, unit tests and the production build
+#   extension - lint, type check, unit tests and the build of the Chrome extension
+#   e2e      - a throwaway copy of the whole app, driven in a real browser, with a stand-in for LinkedIn
 #   docker   - builds every image and starts the whole stack with Compose, then checks it answers
 name: CI
 
@@ -77,8 +79,43 @@ jobs:
         run: npm ci
       - name: Tests
         run: npm test
+      - name: Lint
+        run: npm run lint && npm run format:check
       - name: Type check and build
         run: npm run build
+
+  extension:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: extension
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: extension/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm ci
+        working-directory: extension
+      - run: npm ci && npx playwright install --with-deps chromium
+        working-directory: e2e
+      - run: npm test
+        working-directory: e2e
 
   docker:
     runs-on: ubuntu-latest
@@ -109,7 +146,7 @@ jobs:
           migrate_exit=$(docker inspect -f '{{.State.ExitCode}}' "$(docker compose ps -aq migrate)")
           test "$migrate_exit" = "0"
           # Health checks run on an interval, so a service that just started reports "starting" for a while.
-          for service in db redis api worker web; do
+          for service in db redis api worker publisher web; do
             for i in $(seq 1 60); do
               status=$(docker inspect -f '{{.State.Health.Status}}' "$(docker compose ps -q "$service")")
               [ "$status" = "healthy" ] && break

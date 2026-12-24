@@ -16,6 +16,7 @@ from app.modules.career.models import (
     Opportunity,
     ResumeVersion,
     SavedItem,
+    SavedMedia,
 )
 from app.modules.connections.filters import escape_like
 from app.modules.connections.normalize import company_key
@@ -341,6 +342,7 @@ class ItemFilters:
     company_id: uuid.UUID | None = None
     opportunity_id: uuid.UUID | None = None
     unread: bool = False  # no summary or notes yet
+    hiring: bool = False  # posts offering work
 
 
 def list_items(
@@ -358,6 +360,8 @@ def list_items(
             c.append(col == v)
     if f.unread:
         c += [SavedItem.summary.is_(None), SavedItem.notes.is_(None)]
+    if f.hiring:
+        c.append(SavedItem.data["post"]["hiring"].astext == "true")
     if f.q and f.q.strip():
         like = f"%{escape_like(f.q.strip().lower())}%"
         c.append(
@@ -366,10 +370,13 @@ def list_items(
                     func.lower(func.coalesce(col, "")).like(like, escape="\\")
                     for col in (
                         SavedItem.title,
+                        SavedItem.body,
                         SavedItem.summary,
                         SavedItem.notes,
                         SavedItem.author,
                         SavedItem.url,
+                        SavedItem.data["post"]["author_headline"].astext,
+                        SavedItem.data["post"]["repost"]["text"].astext,
                     )
                 )
             )
@@ -417,6 +424,23 @@ def save_item(
         raise UnprocessableError("career.empty_item", "Add a link, a title or a note.")
     db.commit()
     return it
+
+
+def media_for(db: Session, rows: list[SavedItem]) -> dict[uuid.UUID, list[tuple[uuid.UUID, str]]]:
+    """The pictures of these items, in order (ids and roles only; the bytes are served one by one)."""
+    out: dict[uuid.UUID, list[tuple[uuid.UUID, str]]] = {}
+    for item_id, media_id, role in db.execute(
+        select(SavedMedia.item_id, SavedMedia.id, SavedMedia.role)
+        .where(SavedMedia.item_id.in_([i.id for i in rows]))
+        .order_by(SavedMedia.item_id, SavedMedia.position)
+    ):
+        out.setdefault(item_id, []).append((media_id, role))
+    return out
+
+
+def get_media(db: Session, owner_id: uuid.UUID, media_id: uuid.UUID) -> SavedMedia:
+    m: SavedMedia = _owned(db, SavedMedia, owner_id, media_id)
+    return m
 
 
 def delete_item(db: Session, owner_id: uuid.UUID, item_id: uuid.UUID) -> None:

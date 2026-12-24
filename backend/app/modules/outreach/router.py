@@ -12,7 +12,7 @@ from app.db.session import get_session
 from app.modules.auth.deps import current_user
 from app.modules.auth.models import User
 from app.modules.contacts.models import Contact
-from app.modules.outreach import service
+from app.modules.outreach import inbox, service
 from app.modules.outreach.models import CHANNELS, PURPOSES, STATUSES, OutreachMessage
 from app.modules.outreach.schemas import (
     DraftEdit,
@@ -29,6 +29,9 @@ from app.modules.outreach.schemas import (
     OutreachUpdate,
     ReplyIn,
     SentIn,
+    ThreadDetail,
+    ThreadOut,
+    ThreadPage,
 )
 
 router = APIRouter(prefix="/api/v1", tags=["outreach"])
@@ -116,6 +119,7 @@ def create(
         with_draft=body.with_draft,
         today=today,
         opportunity_id=body.opportunity_id,
+        reason=body.reason,
     )
     return _full(db, user.id, o.id, today)
 
@@ -255,3 +259,29 @@ def follow_ups(
 ) -> FollowUpsOut:
     groups = service.follow_ups(db, user.id, today)
     return FollowUpsOut(date=today, **{k: [FollowUpOut.build(f) for f in v] for k, v in groups.items()})
+
+
+@router.get("/inbox", response_model=ThreadPage)
+def inbox_threads(
+    show: inbox.Show = "all",
+    q: str | None = Query(None, max_length=200),
+    pg: PageParams = Depends(page_params(30)),
+    user: User = Depends(current_user),
+    db: Session = Depends(get_session),
+) -> ThreadPage:
+    """Your conversations, latest first: imported LinkedIn chats and messages sent or logged through outreach."""
+    rows, total, counts = inbox.listing(db, user.id, show, q, pg.offset, pg.page_size)
+    return ThreadPage(
+        items=[ThreadOut.build(t) for t in rows],
+        total=total,
+        page=pg.page,
+        page_size=pg.page_size,
+        counts=counts,
+    )
+
+
+@router.get("/inbox/{key}", response_model=ThreadDetail)
+def inbox_thread(
+    key: uuid.UUID, user: User = Depends(current_user), db: Session = Depends(get_session)
+) -> ThreadDetail:
+    return ThreadDetail.opened(inbox.open_thread(db, user.id, key))

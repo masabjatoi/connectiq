@@ -125,13 +125,13 @@ function Report() {
               </Card>
             </Col>
             <Col xs={24} xl={12}>
-              <Card size="small" className="section" title={<SectionTitle title={"Overdue follow-ups and tasks"} description="Their date has passed: do them, move the date or close them." />}>
+              <Card size="small" className="section" title={<SectionTitle title={"Overdue"} description="Their date has passed: do them, move the date or close them." />}>
                 <Items items={r.data.overdue} empty="Nothing overdue" />
               </Card>
             </Col>
             <Col xs={24} xl={12}>
               <Card size="small" className="section" title={<SectionTitle title={"What to do next"} description="The next steps coming up, soonest first." />}>
-                <Items items={r.data.next_steps} empty="Nothing planned. Add a task or set a follow-up date." />
+                <Items items={r.data.next_steps} empty="Nothing planned. Add a task or a reminder." />
               </Card>
             </Col>
             <Col xs={24} xl={12}>

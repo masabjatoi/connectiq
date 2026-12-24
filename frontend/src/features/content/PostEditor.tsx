@@ -20,11 +20,12 @@ import {
   Typography,
 } from "antd";
 import dayjs, { type Dayjs } from "dayjs";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { ApiError, api } from "../../api/client";
 import type { ContentOptions, ContentPostDetail, ContentPostInput, ContentRevision, ContentSuggestion, PostStatus } from "../../api/types";
 import { localDate } from "../../lib/dates";
+import { PublishPanel } from "../integrations/PublishPanel";
 import { StatusDot } from "./status";
 
 export type EditorTarget = { id: string } | { newOn: string | null };
@@ -99,9 +100,12 @@ export function PostEditor({ target, options, onClose }: { target: EditorTarget 
 
   // Fill the form when the drawer opens on a post, or on a new one (with the day you clicked, if any).
   const loadedKey = post.data ? `${post.data.id}:${post.data.revision}:${post.data.status}` : null;
+  // Text you're typing is never replaced: a change made elsewhere (another tab, or publishing) only says so.
+  const typing = useRef(false);
   useEffect(() => {
     if (!open) return;
-    if (post.data) form.setFieldsValue(toForm(post.data));
+    if (post.data && typing.current) message.warning("This post was changed elsewhere. Your unsaved text is still here; saving it makes a new version.");
+    else if (post.data) form.setFieldsValue(toForm(post.data));
     else if (target && "newOn" in target && !createdId) {
       form.resetFields();
       form.setFieldsValue({ status: target.newOn ? "planned" : "idea", planned_for: target.newOn ? dayjs(target.newOn) : null });
@@ -110,6 +114,7 @@ export function PostEditor({ target, options, onClose }: { target: EditorTarget 
 
   useEffect(() => {
     if (!open) {
+      typing.current = false;
       setTab("write");
       setSuggestion(null);
       setInstruction("");
@@ -118,6 +123,7 @@ export function PostEditor({ target, options, onClose }: { target: EditorTarget 
   }, [open]);
 
   const refresh = (detail?: ContentPostDetail) => {
+    typing.current = false; // your own save, or a version you chose
     if (detail) queryClient.setQueryData(["content-post", detail.id], detail);
     void queryClient.invalidateQueries({ queryKey: ["content"] });
   };
@@ -180,7 +186,7 @@ export function PostEditor({ target, options, onClose }: { target: EditorTarget 
 
   const history = post.data?.history ?? [];
   const write = (
-    <Form form={form} layout="vertical" requiredMark={false} onFinish={(v) => save.mutate(toInput(v))} initialValues={{ status: "idea" }}>
+    <Form form={form} layout="vertical" requiredMark={false} onValuesChange={() => (typing.current = true)} onFinish={(v) => save.mutate(toInput(v))} initialValues={{ status: "idea" }}>
       <Form.Item name="title" label="Topic or working title" extra="Only for you; it isn't posted." rules={[{ required: true, message: "Give the post a topic" }, { max: 300 }]}>
         <Input placeholder="For example: what I learned moving to remote work" />
       </Form.Item>
@@ -359,6 +365,7 @@ export function PostEditor({ target, options, onClose }: { target: EditorTarget 
           items={[
             { key: "write", label: "Write", children: write },
             { key: "improve", label: "Improve with AI", children: improveTab },
+            { key: "publish", label: "Publish", children: post.data ? <PublishPanel post={post.data} unsaved={dirty} /> : <Empty description="Create the post first" /> },
             { key: "history", label: `History${history.length ? ` (${history.length})` : ""}`, children: id ? historyTab : <Empty description="No history yet" /> },
           ]}
         />

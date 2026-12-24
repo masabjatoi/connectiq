@@ -255,6 +255,7 @@ def person_details(person_id: str) -> dict[str, Any]:
                     "response": o.response,
                     "last_contacted": o.last_contacted_at.date().isoformat() if o.last_contacted_at else None,
                     "next_follow_up": o.next_follow_up_on.isoformat() if o.next_follow_up_on else None,
+                    "follow_up_reason": o.follow_up_reason,
                 }
                 for o in threads
             ],

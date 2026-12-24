@@ -1,0 +1,24 @@
+# Laid over the normal Compose file to run a throwaway copy for end-to-end tests: its own project name, database
+# volume and ports, a stand-in for LinkedIn, and none of your .env (see e2e/run.mjs).
+services:
+  fake-linkedin:
+    image: node:22-alpine
+    command: ["node", "/srv/fake-linkedin.mjs"]
+    volumes: ["./e2e/fake-linkedin.mjs:/srv/fake-linkedin.mjs:ro"]
+    ports: ["127.0.0.1:8099:8099"]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8099/health"]
+      interval: 2s
+      retries: 15
+  api:
+    environment: &fake
+      LINKEDIN_AUTHORIZE_URL: http://localhost:8099/oauth/v2/authorization
+      LINKEDIN_TOKEN_URL: http://fake-linkedin:8099/oauth/v2/accessToken
+      LINKEDIN_API_URL: http://fake-linkedin:8099
+  worker:
+    environment: *fake
+  publisher:
+    environment: *fake
+    depends_on:
+      fake-linkedin:
+        condition: service_healthy

@@ -21,6 +21,7 @@ from app.modules.connections import normalize, overrides, transform
 from app.modules.connections.models import Connection, RowIssue
 from app.modules.connections.ruleset import Ruleset
 from app.modules.contacts import sync as contacts_sync
+from app.modules.events.service import emit
 from app.modules.jobs.models import ProcessingJob
 from app.modules.rules.service import load_ruleset
 from app.modules.uploads import reader
@@ -88,6 +89,7 @@ def fail(job_id: uuid.UUID, code: str, message: str) -> None:
         if job is None or job.status == "completed":
             return
         job.status, job.error_code, job.error_message, job.finished_at = "failed", code, message, now()
+        emit(session, job.owner_id, "import.failed", {"job_id": str(job_id), "message": message})
     log.info("job.failed", job_id=str(job_id), error_code=code)
 
 
@@ -147,6 +149,8 @@ def run(job_id: uuid.UUID) -> Outcome:
     )
     with unit_of_work() as session:
         finished = _finish(session, job_id, job.owner_id, job.upload_id, result, ruleset)
+        if finished:
+            emit(session, job.owner_id, "import.completed", {"job_id": str(job_id), "rows": result.processed})
     if finished:
         log.info("job.completed", job_id=str(job_id), rows=result.processed)
         return Outcome.COMPLETED

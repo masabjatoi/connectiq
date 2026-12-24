@@ -50,7 +50,7 @@ export function OutreachBar({ job, filters, setFilters, options, version, onImpo
           onChange={() => setFilters({ ...filters, follow_up_due: dueActive ? undefined : true })}
           style={{ border: "1px solid #d9d9d9", padding: "2px 10px" }}
         >
-          <CalendarOutlined /> Follow-ups due: <b>{(s?.follow_ups_due ?? 0).toLocaleString()}</b>
+          <CalendarOutlined /> Reminders due: <b>{(s?.follow_ups_due ?? 0).toLocaleString()}</b>
         </Tag.CheckableTag>
         <Button size="small" icon={<UploadOutlined />} onClick={() => setImporting(true)}>
           Import details

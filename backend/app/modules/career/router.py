@@ -19,6 +19,7 @@ from app.modules.career.models import (
     METHODS,
     STAGE_OUTCOMES,
     STATUSES,
+    SavedItem,
 )
 from app.modules.career.schemas import (
     CareerOptions,
@@ -26,11 +27,13 @@ from app.modules.career.schemas import (
     ItemOut,
     ItemPage,
     ItemUpdate,
+    MediaRef,
     OpportunityIn,
     OpportunityOut,
     OpportunityPage,
     OpportunityUpdate,
     OptionOut,
+    PostsStatus,
     ResumeIn,
     ResumeOut,
     ResumeUpdate,
@@ -39,6 +42,7 @@ from app.modules.career.schemas import (
     StageUpdate,
     opportunity_out,
 )
+from app.modules.enrichment import saved_posts
 
 router = APIRouter(prefix="/api/v1", tags=["career"])
 
@@ -221,6 +225,39 @@ def delete_stage(
 # --- Saved items ---
 
 
+def _items_out(db: Session, owner_id: uuid.UUID, rows: list[SavedItem]) -> list[ItemOut]:
+    refs = service.names_for_items(db, owner_id, rows)
+    media = {
+        k: [MediaRef(id=id_, role=role) for id_, role in v] for k, v in service.media_for(db, rows).items()
+    }
+    return [ItemOut.build(i, refs, media) for i in rows]
+
+
+@router.get("/saved-items/posts/status", response_model=PostsStatus)
+def posts_status(user: User = Depends(current_user), db: Session = Depends(get_session)) -> PostsStatus:
+    return PostsStatus(**saved_posts.status(db, user.id))
+
+
+@router.post("/saved-items/posts/collect", response_model=PostsStatus, status_code=status.HTTP_201_CREATED)
+def collect_posts(user: User = Depends(current_user), db: Session = Depends(get_session)) -> PostsStatus:
+    """Fill in the text and pictures of every saved post not looked up yet. Only the links are sent."""
+    saved_posts.start(db, user.id)
+    return PostsStatus(**saved_posts.status(db, user.id))
+
+
+@router.get("/saved-items/media/{media_id}", response_class=Response)
+def item_media(
+    media_id: uuid.UUID, user: User = Depends(current_user), db: Session = Depends(get_session)
+) -> Response:
+    m = service.get_media(db, user.id, media_id)
+    # The type comes from the bytes themselves when stored, so this is always one of four plain picture types.
+    return Response(
+        m.content,
+        media_type=m.content_type,
+        headers={"Cache-Control": "private, max-age=31536000, immutable"},
+    )
+
+
 @router.get("/saved-items", response_model=ItemPage)
 def list_items(
     kind: str | None = Query(None, max_length=40),
@@ -229,16 +266,14 @@ def list_items(
     company_id: uuid.UUID | None = None,
     opportunity_id: uuid.UUID | None = None,
     unread: bool = False,
+    hiring: bool = False,
     pg: PageParams = Depends(page_params(50)),
     user: User = Depends(current_user),
     db: Session = Depends(get_session),
 ) -> ItemPage:
-    f = service.ItemFilters(kind, q, contact_id, company_id, opportunity_id, unread)
+    f = service.ItemFilters(kind, q, contact_id, company_id, opportunity_id, unread, hiring)
     rows, total = service.list_items(db, user.id, f, pg.offset, pg.page_size)
-    refs = service.names_for_items(db, user.id, rows)
-    return ItemPage(
-        items=[ItemOut.build(i, refs) for i in rows], total=total, page=pg.page, page_size=pg.page_size
-    )
+    return ItemPage(items=_items_out(db, user.id, rows), total=total, page=pg.page, page_size=pg.page_size)
 
 
 @router.post("/saved-items", response_model=ItemOut, status_code=status.HTTP_201_CREATED)
@@ -246,7 +281,8 @@ def create_item(
     body: ItemIn, user: User = Depends(current_user), db: Session = Depends(get_session)
 ) -> ItemOut:
     it = service.save_item(db, user.id, body.model_dump(exclude_unset=True) | {"kind": body.kind})
-    return ItemOut.build(it, service.names_for_items(db, user.id, [it]))
+    saved_posts.start_for_new(db, user.id, it)
+    return _items_out(db, user.id, [it])[0]
 
 
 @router.patch("/saved-items/{item_id}", response_model=ItemOut)
@@ -257,7 +293,7 @@ def update_item(
     db: Session = Depends(get_session),
 ) -> ItemOut:
     it = service.save_item(db, user.id, body.model_dump(exclude_unset=True), item_id)
-    return ItemOut.build(it, service.names_for_items(db, user.id, [it]))
+    return _items_out(db, user.id, [it])[0]
 
 
 @router.delete("/saved-items/{item_id}", status_code=status.HTTP_204_NO_CONTENT)

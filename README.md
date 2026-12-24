@@ -12,10 +12,13 @@ with each resume got; Analytics shows what you did over any period, what AI use 
 suggestions are against your own "worth contacting" judgments.
 
 Since Phase 9, the Outreach CRM keeps every conversation you start with a person: drafts you edit and approve, the
-messages you sent (you send them yourself; ConnectIQ never does), their replies, and when to follow up (5, then 7, then
-14 days). The Follow-ups page gathers what is overdue, due today and coming up, replies your LinkedIn archive shows that
-you haven't logged, and conversations where they wrote last. Starting a second open outreach with the same person for
-the same purpose opens the existing one instead.
+messages you sent (you send them yourself; ConnectIQ never does) and their replies. ConnectIQ never schedules or suggests
+a follow-up: writing again to someone who hasn't answered needs a reason you type in. Conversations shows your real
+LinkedIn chats, one per person, together with the messages you logged. Starting a second open outreach with the same
+person for the same purpose opens the existing one instead.
+
+Saved shows your saved LinkedIn posts as a feed: author, text, pictures and link previews. LinkedIn's export holds only
+their links; with a Bright Data key, ConnectIQ looks up what each public post says and keeps its own copy of the pictures.
 
 Since Phase 8, Daily Priorities asks what you want to achieve today (for example remote jobs in Pakistan, founders, or
 recruiters) and ranks your contacts for it, with the reasons for each score, what is missing, how sure it is and a
@@ -173,6 +176,13 @@ browsing LinkedIn: people by country, city, company or industry, one person's de
 is, network breakdowns, Daily Priorities, your activity and your LinkedIn posts. It never writes and never
 returns emails. Set `MCP_OWNER_EMAIL` in `.env`, then see [docs/mcp-connector.md](docs/mcp-connector.md).
 
+## LinkedIn and the Chrome extension (optional)
+
+ConnectIQ can publish your approved posts through LinkedIn's official API, at a time you choose
+([docs/linkedin-setup.md](docs/linkedin-setup.md)), and a small Chrome extension shows what you already know about a person
+([extension/README.md](extension/README.md)). Neither reads LinkedIn's pages. How it is built:
+[docs/architecture.md](docs/architecture.md). Deploying, rolling back and fixing problems: [docs/runbook.md](docs/runbook.md).
+
 ## Configuration
 
 Everything has a working default; copy `.env.example` to `.env` to change values.
@@ -243,9 +253,14 @@ backend/    FastAPI app, Celery worker, Alembic migrations, tests
                            results, export, person fixes (overrides.py), companies/changes/charts (insights.py)
   app/modules/rules        the user's own rules and categories, re-classification task
   app/modules/people       saved details per person, contact history, the details import (importer.py)
+  app/modules/linkedin     official LinkedIn sign-in, scheduled publishing, what LinkedIn allows
+  app/modules/events       live updates for open pages and the extension
+  app/modules/extension    pairing the Chrome extension, and what its token can do
   app/modules/assist       the optional chat: model client (provider.py), read-only tools (tools.py),
                            web search (search.py), the tool loop and research (service.py), check command
 frontend/   React + TypeScript + Ant Design, served by nginx (which also proxies /api)
+extension/  the Chrome extension (Manifest V3, TypeScript)
+e2e/        browser tests on a throwaway copy of the app, and the speed check
 data/       your own exports (git-ignored, never committed)
 .github/    CI: tests, builds and a full Docker start on every push
 PLAN.md     the single, current project plan

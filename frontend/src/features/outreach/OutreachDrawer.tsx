@@ -76,7 +76,7 @@ function DraftEditor({ o, m, onChanged }: { o: OutreachRecord; m: OutreachMessag
   const sent = useMutation({
     mutationFn: () => api.markSent(o.id, m.id, sentAt ? sentAt.toISOString() : null),
     onSuccess: () => {
-      message.success("Recorded as sent. The follow-up date is set.");
+      message.success("Recorded as sent.");
       onChanged();
     },
     onError: (e) => message.error(errorText(e, "Couldn't record it as sent.")),
@@ -197,16 +197,59 @@ function ReplyModal({ o, open, onClose, onDone }: { o: OutreachRecord; open: boo
   );
 }
 
+/** They haven't answered: writing again needs a real reason, and optionally a day to do it. */
+function WriteAgainModal({
+  o,
+  open,
+  onClose,
+  onSave,
+}: {
+  o: OutreachRecord;
+  open: boolean;
+  onClose: () => void;
+  onSave: (body: { follow_up_reason: string; next_follow_up_on?: string }) => void;
+}) {
+  const [form] = Form.useForm<{ reason: string; on?: Dayjs | null }>();
+  return (
+    <Modal open={open} title="Why write again?" okText="Save" onOk={() => form.submit()} onCancel={onClose} destroyOnClose>
+      <Form
+        form={form}
+        layout="vertical"
+        preserve={false}
+        requiredMark={false}
+        initialValues={{ reason: o.follow_up_reason ?? "", on: o.next_follow_up_on ? dayjs(o.next_follow_up_on) : null }}
+        onFinish={(v) => {
+          onSave({ follow_up_reason: v.reason.trim(), ...(v.on ? { next_follow_up_on: v.on.format("YYYY-MM-DD") } : {}) });
+          onClose();
+        }}
+      >
+        <Form.Item
+          name="reason"
+          label="Your reason"
+          extra="Something new for them, such as an opening they mentioned. No answer yet isn't a reason."
+          rules={[{ required: true, whitespace: true, message: "Say why you'd write to them again." }]}
+        >
+          <Input.TextArea rows={3} maxLength={500} />
+        </Form.Item>
+        <Form.Item name="on" label="On a certain day (optional)">
+          <DatePicker disabledDate={(d) => d.isBefore(dayjs().startOf("day"))} />
+        </Form.Item>
+      </Form>
+    </Modal>
+  );
+}
+
 export function OutreachDrawer({ id, onClose }: { id: string | null; onClose: () => void }) {
   const today = localDate();
   const queryClient = useQueryClient();
   const { message } = AntApp.useApp();
   const [replyOpen, setReplyOpen] = useState(false);
+  const [againOpen, setAgainOpen] = useState(false);
   const record = useQuery({ queryKey: ["outreach", "one", id], queryFn: () => api.outreach(today, id!), enabled: !!id });
   const options = useQuery({ queryKey: ["outreach-options"], queryFn: api.outreachOptions, staleTime: Infinity });
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ["outreach"] });
-    void queryClient.invalidateQueries({ queryKey: ["follow-ups"] });
+    void queryClient.invalidateQueries({ queryKey: ["inbox"] });
     void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
     if (record.data) void queryClient.invalidateQueries({ queryKey: ["contact-outreach", record.data.contact.id] });
   };
@@ -256,19 +299,22 @@ export function OutreachDrawer({ id, onClose }: { id: string | null; onClose: ()
               </Space>
             </Descriptions.Item>
             <Descriptions.Item label="Channel">{o.channel === "linkedin" ? "LinkedIn" : o.channel}</Descriptions.Item>
-            <Descriptions.Item label="Next follow-up">
-              <Space wrap>
-                <DatePicker
-                  size="small"
-                  value={o.next_follow_up_on ? dayjs(o.next_follow_up_on) : null}
-                  onChange={(d) => update.mutate(d ? { next_follow_up_on: d.format("YYYY-MM-DD") } : { clear_follow_up: true })}
-                  disabled={finished}
-                />
-                <Typography.Text type="secondary">
-                  {o.follow_up_count ? `${o.follow_up_count} follow-up${o.follow_up_count === 1 ? "" : "s"} sent` : ""}
-                </Typography.Text>
-              </Space>
-            </Descriptions.Item>
+            {o.follow_up_reason && (
+              <Descriptions.Item label="Writing again">
+                <Space direction="vertical" size={4}>
+                  <Typography.Text>{o.follow_up_reason}</Typography.Text>
+                  <Space wrap>
+                    {o.next_follow_up_on && <Typography.Text type="secondary">On {showDate(o.next_follow_up_on)}</Typography.Text>}
+                    <Button size="small" onClick={() => setAgainOpen(true)}>
+                      Change
+                    </Button>
+                    <Button size="small" type="text" onClick={() => update.mutate({ clear_follow_up: true })}>
+                      Don't write again
+                    </Button>
+                  </Space>
+                </Space>
+              </Descriptions.Item>
+            )}
           </Descriptions>
 
           <Alert type="info" showIcon message="Suggested next step" description={o.next_step} />
@@ -317,9 +363,13 @@ export function OutreachDrawer({ id, onClose }: { id: string | null; onClose: ()
 
           {!finished && (
             <Space wrap>
-              <Button icon={<PlusOutlined />} loading={draft.isPending} onClick={() => draft.mutate(null)}>
-                {o.last_contacted_at ? "Draft a follow-up" : "Draft from a template"}
-              </Button>
+              {o.unanswered && !o.follow_up_reason ? (
+                <Button onClick={() => setAgainOpen(true)}>I have a reason to write again</Button>
+              ) : (
+                <Button icon={<PlusOutlined />} loading={draft.isPending} onClick={() => draft.mutate(null)}>
+                  {o.follow_up_reason ? "Draft the message" : o.last_contacted_at ? "Draft an answer" : "Draft from a template"}
+                </Button>
+              )}
               <Button onClick={() => setReplyOpen(true)} disabled={!o.last_contacted_at}>
                 Log their reply
               </Button>
@@ -344,6 +394,7 @@ export function OutreachDrawer({ id, onClose }: { id: string | null; onClose: ()
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>
             ConnectIQ never sends messages. You approve a draft, send it yourself, then mark it as sent here.
           </Typography.Text>
+          <WriteAgainModal o={o} open={againOpen} onClose={() => setAgainOpen(false)} onSave={(body) => update.mutate(body)} />
           <ReplyModal o={o} open={replyOpen} onClose={() => setReplyOpen(false)} onDone={refresh} />
         </Space>
       )}

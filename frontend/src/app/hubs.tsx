@@ -1,4 +1,4 @@
-import { Navigate, useLocation } from "react-router-dom";
+import { Navigate, useLocation, useSearchParams } from "react-router-dom";
 
 import { TabbedPage } from "../components/TabbedPage";
 import { ActivityPage } from "../features/activity/ActivityPage";
@@ -7,7 +7,7 @@ import { AnalyticsPage } from "../features/career/AnalyticsPage";
 import { CareerPage } from "../features/career/CareerPage";
 import { OpportunitiesPage } from "../features/career/OpportunitiesPage";
 import { DashboardPage } from "../features/dashboard/DashboardPage";
-import { FollowUpsPage } from "../features/outreach/FollowUpsPage";
+import { InboxPage } from "../features/outreach/InboxPage";
 import { OutreachPage } from "../features/outreach/OutreachPage";
 
 // Pages that bring several views together. Each view is the page it used to be, shown as a tab.
@@ -25,12 +25,15 @@ export function TodayPage() {
 }
 
 export function ConversationsPage() {
+  const [params] = useSearchParams();
+  // A link to one outreach, or to outreach with a status, opens the outreach tab.
+  if (!params.get("tab") && (params.get("open") || params.get("status"))) return <MovedTo to="/outreach" tab="outreach" />;
   return (
     <TabbedPage
       path="/outreach"
       tabs={[
-        { key: "all", label: "All conversations", content: <OutreachPage /> },
-        { key: "follow-ups", label: "Needs a follow-up", content: <FollowUpsPage /> },
+        { key: "chats", label: "Chats", content: <InboxPage /> },
+        { key: "outreach", label: "Outreach", content: <OutreachPage /> },
       ]}
     />
   );

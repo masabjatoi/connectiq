@@ -2,31 +2,9 @@ import { useQuery } from "@tanstack/react-query";
 import { Card, Collapse, Empty, Space, Tag, Typography } from "antd";
 
 import { api } from "../../api/client";
-import type { HistoryMessage } from "../../api/types";
 import { SectionTitle } from "../../components/PageHeader";
-import { showDate, showDateTime } from "../../lib/dates";
-
-const when = (iso: string | null) => (iso ? showDateTime(iso) : "date unknown");
-
-function Bubble({ m }: { m: HistoryMessage }) {
-  const mine = m.direction === "outbound";
-  return (
-    <div style={{ display: "flex", justifyContent: mine ? "flex-end" : "flex-start" }}>
-      <div style={{ maxWidth: "85%", background: mine ? "#eef5ff" : "#fafafa", border: "1px solid #f0f0f0", borderRadius: 8, padding: "6px 10px" }}>
-        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-          {mine ? "You" : (m.sender_name ?? "Them")} · {when(m.sent_at)}
-          {m.has_attachments ? " · attachment" : ""}
-        </Typography.Text>
-        {m.subject && (
-          <div>
-            <Typography.Text strong>{m.subject}</Typography.Text>
-          </div>
-        )}
-        <div style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}>{m.body ?? <Typography.Text type="secondary">(no text)</Typography.Text>}</div>
-      </div>
-    </div>
-  );
-}
+import { showDate } from "../../lib/dates";
+import { Bubble } from "./Bubble";
 
 /** Messages and invitations with this person, from an imported LinkedIn archive. */
 export function ConversationsCard({ contactId }: { contactId: string }) {

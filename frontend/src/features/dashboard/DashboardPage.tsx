@@ -109,7 +109,7 @@ export function DashboardPage() {
         <Col xs={24} lg={15}>
           <Section
             title="Due today and overdue"
-            description="Tasks, follow-ups and application steps that need you now. Click one to open it."
+            description="Your tasks, reminders and application steps that need you now. Click one to open it."
             extra={<Link to="/?tab=tasks">{dueTotal > due.length ? `All ${dueTotal} tasks` : "All tasks"}</Link>}
             style={{ height: "100%" }}
           >
@@ -131,7 +131,7 @@ export function DashboardPage() {
                 value={work.isPending ? undefined : dueTotal}
                 warn={overdueTotal > 0}
               />
-              <Shortcut to="/outreach" title="Drafts waiting for your approval" sub="Nothing is sent without you" value={d.outreach.drafts_awaiting_approval} />
+              <Shortcut to="/outreach?tab=outreach&status=awaiting_approval" title="Drafts waiting for your approval" sub="Nothing is sent without you" value={d.outreach.drafts_awaiting_approval} />
               <Shortcut
                 to="/content"
                 title="Your next LinkedIn post"
@@ -144,11 +144,11 @@ export function DashboardPage() {
 
       <Row gutter={[16, 16]}>
         <Col xs={24} lg={12}>
-          <Section title="Outreach" description="Conversations you started in ConnectIQ and how people respond." extra={<Link to="/outreach">Conversations</Link>} style={{ height: "100%" }}>
+          <Section title="Outreach" description="Messages you prepared in ConnectIQ and how people respond." extra={<Link to="/outreach?tab=outreach">Outreach</Link>} style={{ height: "100%" }}>
             <StatGrid
               min={140}
               items={[
-                { label: "Open conversations", value: d.outreach.outreach_open, to: "/outreach" },
+                { label: "Open conversations", value: d.outreach.outreach_open, to: "/outreach?tab=outreach" },
                 { label: "Sent from Outreach", value: d.outreach.outreach_messages_sent, hint: "All time, messages you marked sent" },
                 {
                   label: "Response rate",
@@ -218,7 +218,7 @@ export function DashboardPage() {
           <Section
             title="LinkedIn messages"
             description="From your imported LinkedIn archive: who you've talked to and who replied."
-            extra={<Link to="/settings?tab=imports&import=archive">{d.messages.conversations ? "Import again" : "Import your archive"}</Link>}
+            extra={d.messages.conversations ? <Link to="/outreach">Read your chats</Link> : <Link to="/settings?tab=imports&import=archive">Import your archive</Link>}
             style={{ height: "100%" }}
           >
             {d.messages.conversations ? (

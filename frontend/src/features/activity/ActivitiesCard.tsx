@@ -60,7 +60,7 @@ export function ActivitiesCard({ contact, company }: { contact?: Ref; company?: 
                 description={
                   <Space direction="vertical" size={0} style={{ fontSize: 12 }}>
                     <Typography.Text type="secondary">
-                      {[a.due_on && `due ${a.due_on}`, a.follow_up_on && `follow up ${a.follow_up_on}`, showDate(a.occurred_at ?? a.created_at)]
+                      {[a.due_on && `due ${a.due_on}`, a.follow_up_on && `reminder ${a.follow_up_on}`, showDate(a.occurred_at ?? a.created_at)]
                         .filter(Boolean)
                         .join(" · ")}
                     </Typography.Text>
