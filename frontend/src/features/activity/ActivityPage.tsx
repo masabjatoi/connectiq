@@ -240,7 +240,8 @@ function Log() {
   );
 }
 
-export function ActivityPage() {
+/** The record of what you did. Inside Insights it shows only the log: its report repeated figures shown there. */
+export function ActivityPage({ logOnly = false }: { logOnly?: boolean }) {
   const today = localDate();
   const [params, setParams] = useSearchParams();
   const openId = params.get("open");
@@ -260,12 +261,16 @@ export function ActivityPage() {
           </Button>
         }
       />
-      <Tabs
-        items={[
-          { key: "report", label: "Report", children: <Report /> },
-          { key: "log", label: "Log", children: <Log /> },
-        ]}
-      />
+      {logOnly ? (
+        <Log />
+      ) : (
+        <Tabs
+          items={[
+            { key: "report", label: "Report", children: <Report /> },
+            { key: "log", label: "Log", children: <Log /> },
+          ]}
+        />
+      )}
       <ActivityForm open={adding} onClose={() => setAdding(false)} />
       <ActivityForm open={!!openId && !!one.data} activity={one.data ?? null} onClose={close} />
     </Space>

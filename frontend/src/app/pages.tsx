@@ -26,42 +26,37 @@ export interface PageInfo {
   group: NavGroup | null; // null: not in the menu (reached another way)
 }
 
-export type NavGroup = "Today" | "Network" | "Career" | "Content" | "Insights" | "Account";
-export const NAV_GROUPS: NavGroup[] = ["Today", "Network", "Career", "Content", "Insights", "Account"];
+export type NavGroup = "Today" | "Network" | "Career and content" | "Looking back" | "Account";
+export const NAV_GROUPS: NavGroup[] = ["Today", "Network", "Career and content", "Looking back", "Account"];
 
 // The one place pages are named and described; the menu and every page header read from here.
+// Pages with group null are not in the menu: they are tabs of another page (their line shows inside the tab) or
+// reached another way (Search). Their old addresses redirect to the tab.
 export const PAGES: PageInfo[] = [
   {
     path: "/",
-    title: "Dashboard",
-    description: "Where things stand today: what's due, what's moving and how your network looks.",
+    title: "Today",
+    description: "What needs you today: what's due, drafts to approve and where things stand.",
     icon: <DashboardOutlined />,
     group: "Today",
   },
   {
     path: "/priorities",
-    title: "Daily Priorities",
+    title: "Priorities",
     description: "Pick today's goal. ConnectIQ ranks the people most worth contacting for it and shows why.",
     icon: <FlagOutlined />,
     group: "Today",
   },
   {
-    path: "/work",
-    title: "My Work",
-    description: "Your tasks and follow-ups in one list: overdue, due today and coming up.",
-    icon: <CheckSquareOutlined />,
-    group: "Today",
-  },
-  {
-    path: "/follow-ups",
-    title: "Follow-ups",
-    description: "Conversations that need a next step from you, by the day it's due.",
-    icon: <CalendarOutlined />,
+    path: "/outreach",
+    title: "Conversations",
+    description: "Every conversation you've started: with whom, why, what was said and what happens next.",
+    icon: <MessageOutlined />,
     group: "Today",
   },
   {
     path: "/connections",
-    title: "Connections",
+    title: "People",
     description: "Everyone in your LinkedIn network, what's known about them and where each fact came from.",
     icon: <TeamOutlined />,
     group: "Network",
@@ -74,60 +69,68 @@ export const PAGES: PageInfo[] = [
     group: "Network",
   },
   {
-    path: "/outreach",
-    title: "Outreach CRM",
-    description: "Every conversation you've started: with whom, why, what was said and what happens next.",
-    icon: <MessageOutlined />,
-    group: "Network",
-  },
-  {
     path: "/opportunities",
     title: "Opportunities",
-    description: "Jobs, referrals and leads you're tracking, from saved to applied to offer.",
+    description: "Jobs, referrals and leads you're tracking, from saved to applied to offer, and the resumes you send.",
     icon: <SolutionOutlined />,
-    group: "Career",
-  },
-  {
-    path: "/career",
-    title: "Career & Resume",
-    description: "Your resume versions and the applications each one went to.",
-    icon: <ProfileOutlined />,
-    group: "Career",
+    group: "Career and content",
   },
   {
     path: "/saved-posts",
-    title: "Saved Posts",
+    title: "Saved",
     description: "LinkedIn posts, articles and research you saved, with your notes.",
     icon: <BookOutlined />,
-    group: "Career",
+    group: "Career and content",
   },
   {
     path: "/content",
-    title: "Content Studio",
+    title: "Content",
     description: "Plan, write and review your own LinkedIn posts week by week. You publish them yourself.",
     icon: <EditOutlined />,
-    group: "Content",
-  },
-  {
-    path: "/activity",
-    title: "Activity",
-    description: "A dated record of everything you've done: messages, calls, applications and notes.",
-    icon: <HistoryOutlined />,
-    group: "Insights",
+    group: "Career and content",
   },
   {
     path: "/analytics",
-    title: "Analytics",
-    description: "How your outreach and job search are going over time.",
+    title: "Insights",
+    description: "How your outreach and job search are going over time, and a dated record of what you did.",
     icon: <BarChartOutlined />,
-    group: "Insights",
+    group: "Looking back",
   },
   {
     path: "/settings",
     title: "Settings",
-    description: "How ConnectIQ sorts people into categories, and the optional AI assistant and web research.",
+    description: "Imports, how ConnectIQ sorts people into categories, and the optional AI assistant and web research.",
     icon: <SettingOutlined />,
-    group: "Account",
+    group: null,
+  },
+  // Tabs of the pages above: their line shows at the top of the tab.
+  {
+    path: "/work",
+    title: "All tasks",
+    description: "Your tasks, follow-ups and application steps in one list: overdue, due today and coming up.",
+    icon: <CheckSquareOutlined />,
+    group: null,
+  },
+  {
+    path: "/follow-ups",
+    title: "Needs a follow-up",
+    description: "Who to get back to, from your outreach, follow-up dates you saved and your LinkedIn conversations, by the day it's due.",
+    icon: <CalendarOutlined />,
+    group: null,
+  },
+  {
+    path: "/career",
+    title: "Resumes",
+    description: "Your resume versions and the applications each one went to.",
+    icon: <ProfileOutlined />,
+    group: null,
+  },
+  {
+    path: "/activity",
+    title: "History",
+    description: "A dated record of everything you've done: messages, calls, applications and notes.",
+    icon: <HistoryOutlined />,
+    group: null,
   },
   {
     path: "/search",

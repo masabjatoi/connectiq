@@ -24,7 +24,7 @@ import { Link } from "react-router-dom";
 
 import { ApiError, api } from "../../api/client";
 import type { OutreachMessage, OutreachRecord } from "../../api/types";
-import { localDate } from "../../lib/dates";
+import { localDate, showDate, showDateTime } from "../../lib/dates";
 
 export const STATUS_COLOR: Record<string, string> = {
   researching: "default",
@@ -276,7 +276,7 @@ export function OutreachDrawer({ id, onClose }: { id: string | null; onClose: ()
             <Alert
               type="success"
               showIcon
-              message={`Your LinkedIn archive shows a message from them on ${new Date(o.reply_detected_at).toLocaleDateString()}.`}
+              message={`Your LinkedIn archive shows a message from them on ${showDate(o.reply_detected_at)}.`}
               action={<Button size="small" onClick={() => setReplyOpen(true)}>Log it as their reply</Button>}
             />
           )}
@@ -300,7 +300,7 @@ export function OutreachDrawer({ id, onClose }: { id: string | null; onClose: ()
                     <Space style={{ marginBottom: 8 }} wrap>
                       <Tag>{STATE_LABEL[m.state]}</Tag>
                       <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                        {new Date(m.occurred_at ?? m.created_at).toLocaleString()}
+                        {showDateTime(m.occurred_at ?? m.created_at)}
                         {m.source === "template" && m.state !== "sent" ? " · from a template" : ""}
                       </Typography.Text>
                     </Space>

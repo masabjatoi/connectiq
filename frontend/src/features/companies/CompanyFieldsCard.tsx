@@ -7,6 +7,7 @@ import { ApiError, api } from "../../api/client";
 import type { CompanyFact, CompanyField, FieldState } from "../../api/types";
 import { STATE_COLOR, STATE_HELP, STATE_LABEL, sourceLabel } from "../../lib/provenance";
 import { SectionTitle } from "../../components/PageHeader";
+import { showDate } from "../../lib/dates";
 
 const FIELDS: { key: CompanyField; label: string }[] = [
   { key: "industry", label: "Industry" },
@@ -22,7 +23,7 @@ function FactLine({ f }: { f: CompanyFact }) {
       <Space wrap size={4}>
         <Typography.Text>{f.value ?? "Not known"}</Typography.Text>
         <Typography.Text type="secondary">
-          · {sourceLabel(f.source)}, {new Date(f.observed_at).toLocaleDateString()}
+          · {sourceLabel(f.source)}, {showDate(f.observed_at)}
           {f.current ? "" : " (replaced)"}
         </Typography.Text>
       </Space>

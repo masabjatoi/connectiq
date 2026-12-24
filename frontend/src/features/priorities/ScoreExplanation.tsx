@@ -1,6 +1,7 @@
 import { Col, Progress, Row, Space, Tag, Typography } from "antd";
 
 import type { Confidence, ContactScore, Dimension, ScoreFactor } from "../../api/types";
+import { showDateTime } from "../../lib/dates";
 
 export const DIMENSION_LABEL: Record<Dimension, string> = {
   fit: "Objective fit",
@@ -83,7 +84,7 @@ export function ScoreExplanation({ score }: { score: ContactScore }) {
         <Typography.Text strong>Suggested next step:</Typography.Text> {score.recommended_action}
       </Typography.Text>
       <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-        Model version {score.model_version} · scored {new Date(score.computed_at).toLocaleString()} · confidence {score.confidence}. A score
+        Model version {score.model_version} · scored {showDateTime(score.computed_at)} · confidence {score.confidence}. A score
         ranks people for this objective; it is not the chance of a reply, a job or a referral.
       </Typography.Text>
     </Space>

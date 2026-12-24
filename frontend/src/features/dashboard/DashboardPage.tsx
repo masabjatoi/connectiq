@@ -18,7 +18,7 @@ const STATES: FieldState[] = ["manually_verified", "verified", "unverified", "in
 const pct = (part: number, whole: number) => (whole ? `${Math.round((part / whole) * 100)}%` : "–");
 
 function DueList({ items, today }: { items: WorkItem[]; today: string }) {
-  if (items.length === 0) return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Nothing due today or overdue. Plan your next steps in My Work." />;
+  if (items.length === 0) return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Nothing due today or overdue. Plan your next steps under All tasks." />;
   return (
     <div className="today-list">
       {items.map((it) => {
@@ -62,8 +62,9 @@ export function DashboardPage() {
   const header = (
     <PageHeader
       path="/"
+      description=""
       extra={
-        <Link to="?import=archive">
+        <Link to="/settings?tab=imports&import=archive">
           <Button icon={<UploadOutlined />}>Import data</Button>
         </Link>
       }
@@ -97,7 +98,8 @@ export function DashboardPage() {
   const objective = priorities.data?.objective;
   const objectiveLabel = objective ? objectives.data?.find((o) => o.key === objective.primary_objective)?.label : null;
   const nextPost = content.data?.next_post;
-  const followUps = d.outreach.outreach_follow_ups_due + d.outreach.follow_ups_due;
+  // Same source as the "Due today and overdue" list beside it, so the two never disagree.
+  const overdueTotal = overdue?.total ?? 0;
 
   return (
     <div className="page-stack">
@@ -108,7 +110,7 @@ export function DashboardPage() {
           <Section
             title="Due today and overdue"
             description="Tasks, follow-ups and application steps that need you now. Click one to open it."
-            extra={<Link to="/work">{dueTotal > due.length ? `All ${dueTotal} in My Work` : "My Work"}</Link>}
+            extra={<Link to="/?tab=tasks">{dueTotal > due.length ? `All ${dueTotal} tasks` : "All tasks"}</Link>}
             style={{ height: "100%" }}
           >
             {work.isPending ? <Skeleton active paragraph={{ rows: 3 }} /> : <DueList items={due} today={today} />}
@@ -122,7 +124,13 @@ export function DashboardPage() {
                 title="People to contact today"
                 sub={objectiveLabel ? `Ranked for: ${objectiveLabel}` : "Choose today's goal to get a ranked list"}
               />
-              <Shortcut to="/follow-ups" title="Follow-ups due" sub={d.outreach.follow_ups_overdue ? `${d.outreach.follow_ups_overdue} overdue` : "None overdue"} value={followUps} warn={d.outreach.follow_ups_overdue > 0} />
+              <Shortcut
+                to="/?tab=tasks"
+                title="Due now"
+                sub={overdueTotal ? `${overdueTotal} overdue` : "None overdue"}
+                value={work.isPending ? undefined : dueTotal}
+                warn={overdueTotal > 0}
+              />
               <Shortcut to="/outreach" title="Drafts waiting for your approval" sub="Nothing is sent without you" value={d.outreach.drafts_awaiting_approval} />
               <Shortcut
                 to="/content"
@@ -136,12 +144,12 @@ export function DashboardPage() {
 
       <Row gutter={[16, 16]}>
         <Col xs={24} lg={12}>
-          <Section title="Outreach" description="Conversations you started in ConnectIQ and how people respond." extra={<Link to="/outreach">Outreach CRM</Link>} style={{ height: "100%" }}>
+          <Section title="Outreach" description="Conversations you started in ConnectIQ and how people respond." extra={<Link to="/outreach">Conversations</Link>} style={{ height: "100%" }}>
             <StatGrid
               min={140}
               items={[
                 { label: "Open conversations", value: d.outreach.outreach_open, to: "/outreach" },
-                { label: "Messages you sent", value: d.outreach.outreach_messages_sent },
+                { label: "Sent from Outreach", value: d.outreach.outreach_messages_sent, hint: "All time, messages you marked sent" },
                 {
                   label: "Response rate",
                   value: d.outreach.response_rate === null ? "–" : `${Math.round(d.outreach.response_rate * 100)}%`,
@@ -175,7 +183,7 @@ export function DashboardPage() {
       <Section title="Your network" description="Who you know, and how much of their information is filled in. Click a number to see those people.">
         <StatGrid
           items={[
-            { label: "Connections", value: n.contacts, to: "/connections" },
+            { label: "People", value: n.contacts, to: "/connections" },
             { label: "Companies", value: n.companies, to: "/companies" },
             { label: "With a known country", value: n.with_country, hint: `${pct(n.with_country, n.contacts)} of your network` },
             { label: "With an email", value: n.with_email, hint: `${pct(n.with_email, n.contacts)} of your network` },
@@ -210,7 +218,7 @@ export function DashboardPage() {
           <Section
             title="LinkedIn messages"
             description="From your imported LinkedIn archive: who you've talked to and who replied."
-            extra={<Link to="?import=archive">{d.messages.conversations ? "Import again" : "Import your archive"}</Link>}
+            extra={<Link to="/settings?tab=imports&import=archive">{d.messages.conversations ? "Import again" : "Import your archive"}</Link>}
             style={{ height: "100%" }}
           >
             {d.messages.conversations ? (
@@ -231,13 +239,13 @@ export function DashboardPage() {
                 style={{ marginTop: 12 }}
                 type="info"
                 showIcon
-                message={<Link to="?import=review">{count(d.messages.to_review, "person", "people")} from your conversations need you to confirm who they are</Link>}
+                message={<Link to="/settings?tab=imports&import=review">{count(d.messages.to_review, "person", "people")} from your conversations need you to confirm who they are</Link>}
               />
             )}
           </Section>
         </Col>
         <Col xs={24} lg={12}>
-          <Section title="Research and saved posts" description="What you've saved and researched, and what the AI cost in the last 30 days." extra={<Link to="/saved-posts">Saved Posts</Link>} style={{ height: "100%" }}>
+          <Section title="Research and saved posts" description="What you've saved and researched, and what the AI cost in the last 30 days." extra={<Link to="/saved-posts">Saved</Link>} style={{ height: "100%" }}>
             <StatGrid
               min={140}
               items={[
@@ -255,7 +263,6 @@ export function DashboardPage() {
         </Col>
       </Row>
 
-      <ImportsSection />
     </div>
   );
 }

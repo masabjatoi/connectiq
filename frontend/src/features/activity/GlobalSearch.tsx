@@ -1,8 +1,8 @@
 import { SearchOutlined } from "@ant-design/icons";
 import { useQuery } from "@tanstack/react-query";
 import { AutoComplete, Input, Space, Tag, Typography } from "antd";
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 
 import { api } from "../../api/client";
 import { localDate } from "../../lib/dates";
@@ -12,8 +12,14 @@ import { recordLink } from "./links";
 /** The search box in the header: people, companies, conversations, notes, opportunities and saved posts. */
 export function GlobalSearch() {
   const navigate = useNavigate();
+  const location = useLocation();
   const today = localDate();
   const [text, setText] = useState("");
+  // On the results page the box shows what was searched, so it can be refined in place.
+  const searched = location.pathname === "/search" ? (new URLSearchParams(location.search).get("q") ?? "") : null;
+  useEffect(() => {
+    if (searched !== null) setText(searched);
+  }, [searched]);
   const q = useDebounced(text.trim(), 250);
   const res = useQuery({ queryKey: ["search", "quick", q], queryFn: () => api.search(today, q, 4), enabled: q.length >= 2 });
   const options = (res.data?.groups ?? [])

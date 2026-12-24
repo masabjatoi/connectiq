@@ -1,21 +1,23 @@
-import { ArrowLeftOutlined, EditOutlined, LinkOutlined } from "@ant-design/icons";
+import { ArrowLeftOutlined, EditOutlined, EnvironmentOutlined, LinkOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, App as AntApp, Button, Card, Col, Descriptions, Empty, Form, Input, List, Modal, Popconfirm, Row, Skeleton, Space, Table, Tag, Timeline, Tooltip, Typography } from "antd";
+import { Alert, App as AntApp, Button, Card, Col, Empty, Form, Input, List, Modal, Popconfirm, Row, Skeleton, Space, Table, Tabs, Tag, Timeline, Tooltip, Typography } from "antd";
 import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 
 import { ActivitiesCard } from "../activity/ActivitiesCard";
 import { ApiError, api } from "../../api/client";
 import { ConversationsCard } from "../archive/ConversationsCard";
 import { ContactCareerCard } from "../career/ContactCareerCard";
 import { ContactOutreachCard } from "../outreach/ContactOutreachCard";
+import { StartOutreachButton } from "../outreach/StartOutreachButton";
 import { ContactProfileLookup } from "../priorities/ProfileLookup";
 import { ScoresCard } from "../priorities/ScoresCard";
 import type { Candidate, ContactDetail, ContactField, FieldName } from "../../api/types";
 import { FIELD_LABEL, STATE_COLOR, STATE_HELP, STATE_LABEL, sourceLabel } from "../../lib/provenance";
 import { SectionTitle } from "../../components/PageHeader";
+import { showDate, showDateTime } from "../../lib/dates";
 
-const when = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString() : "");
+const when = (iso: string | null) => (iso ? showDate(iso) : "");
 
 function CandidateLine({ c, onUse, busy }: { c: Candidate; onUse?: () => void; busy?: boolean }) {
   return (
@@ -175,8 +177,13 @@ const AUDIT_LABEL: Record<string, string> = {
   "contact.created": "Contact created",
 };
 
+const TABS = ["overview", "conversations", "opportunities", "history"] as const;
+type Tab = (typeof TABS)[number];
+
+/** One person: who they are and how each fact is known, then their conversations, opportunities and history. */
 export function ContactDetailPage() {
   const { id = "" } = useParams();
+  const [params, setParams] = useSearchParams();
   const contact = useQuery({ queryKey: ["contact", id], queryFn: () => api.contact(id), enabled: !!id });
   const categories = useQuery({ queryKey: ["categories"], queryFn: api.categories, staleTime: Infinity });
   const levels = useQuery({ queryKey: ["seniority-levels"], queryFn: api.seniorityLevels, staleTime: Infinity });
@@ -188,84 +195,154 @@ export function ContactDetailPage() {
         type={contact.error instanceof ApiError && contact.error.status === 404 ? "warning" : "error"}
         showIcon
         message={contact.error instanceof ApiError && contact.error.status === 404 ? "This contact doesn't exist." : "The contact couldn't be loaded."}
-        action={<Link to="/connections">Back to connections</Link>}
+        action={<Link to="/connections">Back to People</Link>}
       />
     );
   const c = contact.data;
   const label = (key: string) => categories.data?.find((x) => x.key === key)?.label ?? key;
   const level = levels.data?.find((x) => x.key === c.seniority)?.label ?? c.seniority;
   const saved = c.saved;
+  const fact = (name: FieldName) => c.fields.find((f) => f.field === name);
+  const position = fact("position")?.value;
+  const country = fact("country");
+  const place = [fact("city")?.value, country?.value].filter(Boolean).join(", ");
+  const tab = TABS.some((t) => t === params.get("tab")) ? (params.get("tab") as Tab) : "overview";
+  const openTab = (key: string) => {
+    const next = new URLSearchParams(params);
+    if (key === "overview") next.delete("tab");
+    else next.set("tab", key);
+    setParams(next, { replace: true });
+  };
 
   return (
-    <Space direction="vertical" size="large" style={{ width: "100%" }}>
-      <Link to="/connections">
-        <ArrowLeftOutlined /> Connections
-      </Link>
-      <Card>
-        <Space direction="vertical" size={4}>
-          <Typography.Title level={3} style={{ margin: 0 }}>
-            {c.full_name ?? "(no name yet)"}
-          </Typography.Title>
-          <Space wrap>
-            {c.categories.map((k) => (
-              <Tag key={k}>{label(k)}</Tag>
-            ))}
-            <Tag color="purple">{level}</Tag>
-            {c.company && <Link to={`/companies/${c.company.id}`}>{c.company.name}</Link>}
-            {c.profile_url && (
-              <a href={c.profile_url} target="_blank" rel="noreferrer noopener">
-                <LinkOutlined /> LinkedIn profile
-              </a>
-            )}
-            <ContactProfileLookup contactId={c.id} hasProfile={!!c.profile_url} />
-          </Space>
-          <Typography.Text type="secondary">
-            Connected {c.connected_on ?? "date unknown"} · {c.in_latest_import ? "in your latest export" : "not in your latest export"}
-          </Typography.Text>
-        </Space>
+    <div className="page-stack">
+      <Card className="person-header">
+        <div className="person-header-row">
+          <div className="person-header-text">
+            <Link to="/connections" className="page-back">
+              <ArrowLeftOutlined /> People
+            </Link>
+            <h1 className="page-title">{c.full_name ?? "(no name yet)"}</h1>
+            <div className="person-role">
+              {position ?? <Typography.Text type="secondary">Position unknown</Typography.Text>}
+              {c.company && (
+                <>
+                  {" · "}
+                  <Link to={`/companies/${c.company.id}`}>{c.company.name}</Link>
+                </>
+              )}
+            </div>
+            <div className="person-meta">
+              <span>
+                <EnvironmentOutlined /> {place || "Location unknown"}
+                {country?.value && (
+                  <Tooltip title={STATE_HELP[country.state]}>
+                    <Tag color={STATE_COLOR[country.state]} className="person-state">
+                      {STATE_LABEL[country.state]}
+                    </Tag>
+                  </Tooltip>
+                )}
+              </span>
+              <span>Connected {showDate(c.connected_on) || "date unknown"}</span>
+              <span>{c.in_latest_import ? "In your latest export" : "Not in your latest export"}</span>
+            </div>
+            <Space wrap size={[8, 8]} className="person-tags">
+              {c.categories.map((k) => (
+                <Tag key={k}>{label(k)}</Tag>
+              ))}
+              <Tag>{level}</Tag>
+              {c.profile_url && (
+                <a href={c.profile_url} target="_blank" rel="noreferrer noopener">
+                  <LinkOutlined /> LinkedIn profile
+                </a>
+              )}
+              <ContactProfileLookup contactId={c.id} hasProfile={!!c.profile_url} />
+            </Space>
+          </div>
+          <div className="page-actions">
+            <StartOutreachButton contactId={c.id} name={c.full_name} type="primary" />
+          </div>
+        </div>
       </Card>
 
-      <Row gutter={[16, 16]}>
-        <Col xs={24} xl={14}>
-          <Space direction="vertical" style={{ width: "100%" }}>
-            <Typography.Title level={5} style={{ margin: 0 }}>
-              Profile, with where each value comes from
-            </Typography.Title>
-            {c.fields.map((f) => (
-              <FieldCard key={f.field} contact={c} f={f} />
-            ))}
-          </Space>
-        </Col>
-        <Col xs={24} xl={10}>
-          <Space direction="vertical" style={{ width: "100%" }}>
-            <ContactOutreachCard contactId={c.id} name={c.full_name} />
-            <ActivitiesCard contact={{ id: c.id, name: c.full_name ?? "(no name)" }} />
-            <ScoresCard contactId={c.id} />
-            <ContactCareerCard contactId={c.id} />
-            <ConversationsCard contactId={c.id} />
-            <Card size="small" className="section" title={<SectionTitle title={"Saved details and contact history"} description="Your notes and follow-up date, and every time you were in touch." />}>
-              {saved.saved ? (
-                <Descriptions size="small" column={1}>
-                  <Descriptions.Item label="Status">{saved.status.replace(/_/g, " ")}</Descriptions.Item>
-                  <Descriptions.Item label="Score">{saved.score ?? "-"}</Descriptions.Item>
-                  <Descriptions.Item label="Tags">{saved.tags.length ? saved.tags.map((t) => <Tag key={t}>{t}</Tag>) : "-"}</Descriptions.Item>
-                  <Descriptions.Item label="Next follow-up">{saved.next_follow_up ?? "-"}</Descriptions.Item>
-                  <Descriptions.Item label="Last contacted">{saved.last_contacted_on ?? "-"}</Descriptions.Item>
-                  <Descriptions.Item label="Notes">{saved.notes ?? "-"}</Descriptions.Item>
-                </Descriptions>
-              ) : (
-                <Typography.Text type="secondary">Nothing saved yet.</Typography.Text>
-              )}
-              {saved.events.length > 0 && (
-                <Timeline
-                  style={{ marginTop: 16 }}
-                  items={saved.events.map((e) => ({
-                    children: `${e.occurred_on} · ${e.direction === "outbound" ? "You contacted them" : "They replied"} · ${e.channel}${e.summary ? ` · ${e.summary}` : ""}`,
-                  }))}
-                />
-              )}
-            </Card>
-            <Card size="small" className="section" title={<SectionTitle title={`Imports (${c.imports.length})`} description="The LinkedIn files this person appeared in." />}>
+      <Tabs
+        className="page-tabs"
+        activeKey={tab}
+        onChange={openTab}
+        items={[
+          {
+            key: "overview",
+            label: "Overview",
+            children: (
+              <Row gutter={[16, 16]}>
+                <Col xs={24} xl={14}>
+                  <Space direction="vertical" style={{ width: "100%" }}>
+                    <SectionTitle title="Profile" description="What's known about them, and where each value comes from." />
+                    {c.fields.map((f) => (
+                      <FieldCard key={f.field} contact={c} f={f} />
+                    ))}
+                  </Space>
+                </Col>
+                <Col xs={24} xl={10}>
+                  <Space direction="vertical" style={{ width: "100%" }}>
+                    <ScoresCard contactId={c.id} />
+                    <ActivitiesCard contact={{ id: c.id, name: c.full_name ?? "(no name)" }} />
+                  </Space>
+                </Col>
+              </Row>
+            ),
+          },
+          {
+            key: "conversations",
+            label: "Conversations",
+            children: (
+              <Row gutter={[16, 16]}>
+                <Col xs={24} xl={12}>
+                  <ContactOutreachCard contactId={c.id} name={c.full_name} />
+                </Col>
+                <Col xs={24} xl={12}>
+                  <ConversationsCard contactId={c.id} />
+                </Col>
+              </Row>
+            ),
+          },
+          { key: "opportunities", label: "Opportunities and saved", children: <ContactCareerCard contactId={c.id} /> },
+          {
+            key: "history",
+            label: "History",
+            children: (
+              <Row gutter={[16, 16]}>
+                <Col xs={24} xl={12}>
+      <Card size="small" className="section" title={<SectionTitle title={"Change history"} description="Every change to this person's facts, and where it came from." />}>
+            {c.audit.length ? (
+              <Timeline
+                items={c.audit.map((a) => {
+                  const ch = a.changes as { field?: FieldName; value?: string | null; source?: string };
+                  return {
+                    children: (
+                      <Space direction="vertical" size={0}>
+                        <span>
+                          {AUDIT_LABEL[a.action] ?? a.action}
+                          {ch.field ? `: ${FIELD_LABEL[ch.field] ?? ch.field}` : ""}
+                          {ch.value !== undefined ? ` = ${ch.value ?? "not known"}` : ""}
+                        </span>
+                        <Typography.Text type="secondary">
+                          {showDateTime(a.created_at)} · {a.actor === "system" ? "ConnectIQ" : "you"}
+                          {ch.source ? ` · ${sourceLabel(ch.source)}` : ""}
+                        </Typography.Text>
+                      </Space>
+                    ),
+                  };
+                })}
+              />
+            ) : (
+              <Typography.Text type="secondary">No changes recorded yet.</Typography.Text>
+            )}
+          </Card>
+                </Col>
+                <Col xs={24} xl={12}>
+                  <Space direction="vertical" style={{ width: "100%" }}>
+      <Card size="small" className="section" title={<SectionTitle title={`Imports (${c.imports.length})`} description="The LinkedIn files this person appeared in." />}>
               {c.imports.length ? (
                 <Table
                   size="small"
@@ -284,35 +361,18 @@ export function ContactDetailPage() {
                 <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No import contains this person any more. The values above are the last known ones." />
               )}
             </Card>
-            <Card size="small" className="section" title={<SectionTitle title={"Change history"} description="Every change to this person's facts, and where it came from." />}>
-              {c.audit.length ? (
-                <Timeline
-                  items={c.audit.map((a) => {
-                    const ch = a.changes as { field?: FieldName; value?: string | null; source?: string };
-                    return {
-                      children: (
-                        <Space direction="vertical" size={0}>
-                          <span>
-                            {AUDIT_LABEL[a.action] ?? a.action}
-                            {ch.field ? `: ${FIELD_LABEL[ch.field] ?? ch.field}` : ""}
-                            {ch.value !== undefined ? ` = ${ch.value ?? "not known"}` : ""}
-                          </span>
-                          <Typography.Text type="secondary">
-                            {new Date(a.created_at).toLocaleString()} · {a.actor === "system" ? "ConnectIQ" : "you"}
-                            {ch.source ? ` · ${sourceLabel(ch.source)}` : ""}
-                          </Typography.Text>
-                        </Space>
-                      ),
-                    };
-                  })}
-                />
-              ) : (
-                <Typography.Text type="secondary">No changes recorded yet.</Typography.Text>
-              )}
-            </Card>
-          </Space>
-        </Col>
-      </Row>
-    </Space>
+                    {saved.notes && (
+                      <Card size="small" className="section" title={<SectionTitle title="Notes from before Outreach" description="Saved on this person before conversations were tracked in Outreach." />}>
+                        <Typography.Paragraph style={{ marginBottom: 0, whiteSpace: "pre-wrap" }}>{saved.notes}</Typography.Paragraph>
+                      </Card>
+                    )}
+                  </Space>
+                </Col>
+              </Row>
+            ),
+          },
+        ]}
+      />
+    </div>
   );
 }

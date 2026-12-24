@@ -1,6 +1,7 @@
 import { ArrowLeftOutlined } from "@ant-design/icons";
 import { Card } from "antd";
 import type { CardProps } from "antd";
+import { createContext, useContext } from "react";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 
@@ -17,9 +18,23 @@ interface HeaderProps {
   back?: { to: string; label: string };
 }
 
+/** True inside a tab of another page: that page already shows the title, so a header here keeps only its line and actions. */
+export const InTabContext = createContext(false);
+
 /** Every page starts the same way: what it is, one line on what it's for, and its main actions. */
 export function PageHeader({ path, title, description, extra, back }: HeaderProps) {
+  const inTab = useContext(InTabContext);
   const info = path ? page(path) : null;
+  if (inTab) {
+    const line = description ?? info?.description;
+    if (!line && !extra) return null;
+    return (
+      <div className="tab-header">
+        {line && <p className="page-description">{line}</p>}
+        {extra && <div className="page-actions">{extra}</div>}
+      </div>
+    );
+  }
   return (
     <header className="page-header">
       <div className="page-header-text">

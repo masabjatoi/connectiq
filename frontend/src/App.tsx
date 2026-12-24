@@ -4,22 +4,15 @@ import { BrowserRouter, Link, Route, Routes } from "react-router-dom";
 
 import { ApiError, api } from "./api/client";
 import { AppShell } from "./app/AppShell";
+import { ConversationsPage, InsightsPage, MovedTo, OpportunitiesHub, TodayPage } from "./app/hubs";
 import { AuthPage } from "./features/auth/AuthPage";
-import { AnalyticsPage } from "./features/career/AnalyticsPage";
 import { ContentPage } from "./features/content/ContentPage";
-import { CareerPage } from "./features/career/CareerPage";
-import { OpportunitiesPage } from "./features/career/OpportunitiesPage";
 import { SavedPostsPage } from "./features/career/SavedPostsPage";
 import { CompaniesPage, CompanyDetailPage } from "./features/companies/CompaniesPage";
 import { ContactDetailPage } from "./features/contacts/ContactDetailPage";
 import { ContactsPage } from "./features/contacts/ContactsPage";
-import { DashboardPage } from "./features/dashboard/DashboardPage";
-import { FollowUpsPage } from "./features/outreach/FollowUpsPage";
-import { OutreachPage } from "./features/outreach/OutreachPage";
 import { PrioritiesPage } from "./features/priorities/PrioritiesPage";
-import { ActivityPage } from "./features/activity/ActivityPage";
 import { SearchPage } from "./features/activity/SearchPage";
-import { WorkPage } from "./features/activity/WorkPage";
 import { SettingsPage } from "./features/settings/SettingsPage";
 
 export function App() {
@@ -63,24 +56,24 @@ export function App() {
     <BrowserRouter>
       <Routes>
         <Route element={<AppShell email={me.data.email} onSignOut={() => logout.mutate()} signingOut={logout.isPending} />}>
-          <Route index element={<DashboardPage />} />
+          <Route index element={<TodayPage />} />
           <Route path="connections" element={<ContactsPage />} />
           <Route path="connections/:id" element={<ContactDetailPage />} />
           <Route path="companies" element={<CompaniesPage />} />
           <Route path="companies/:id" element={<CompanyDetailPage />} />
           <Route path="priorities" element={<PrioritiesPage />} />
-          <Route path="outreach" element={<OutreachPage />} />
-          <Route path="follow-ups" element={<FollowUpsPage />} />
+          <Route path="outreach" element={<ConversationsPage />} />
+          <Route path="follow-ups" element={<MovedTo to="/outreach" tab="follow-ups" />} />
           <Route path="settings" element={<SettingsPage />} />
-          <Route path="work" element={<WorkPage />} />
-          <Route path="activity" element={<ActivityPage />} />
+          <Route path="work" element={<MovedTo to="/" tab="tasks" />} />
+          <Route path="activity" element={<MovedTo to="/analytics" tab="history" />} />
           <Route path="search" element={<SearchPage />} />
-          <Route path="opportunities" element={<OpportunitiesPage />} />
+          <Route path="opportunities" element={<OpportunitiesHub />} />
           <Route path="saved-posts" element={<SavedPostsPage />} />
-          <Route path="career" element={<CareerPage />} />
-          <Route path="analytics" element={<AnalyticsPage />} />
+          <Route path="career" element={<MovedTo to="/opportunities" tab="resumes" />} />
+          <Route path="analytics" element={<InsightsPage />} />
           <Route path="content" element={<ContentPage />} />
-          <Route path="*" element={<Result status="404" title="Page not found" extra={<Link to="/">Go to the dashboard</Link>} />} />
+          <Route path="*" element={<Result status="404" title="Page not found" extra={<Link to="/">Go to Today</Link>} />} />
         </Route>
       </Routes>
     </BrowserRouter>

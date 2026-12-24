@@ -4,8 +4,9 @@ import { Card, Collapse, Empty, Space, Tag, Typography } from "antd";
 import { api } from "../../api/client";
 import type { HistoryMessage } from "../../api/types";
 import { SectionTitle } from "../../components/PageHeader";
+import { showDate, showDateTime } from "../../lib/dates";
 
-const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : "date unknown");
+const when = (iso: string | null) => (iso ? showDateTime(iso) : "date unknown");
 
 function Bubble({ m }: { m: HistoryMessage }) {
   const mine = m.direction === "outbound";
@@ -40,8 +41,8 @@ export function ConversationsCard({ contactId }: { contactId: string }) {
           <Space wrap>
             <Tag>{h.messages_sent} sent</Tag>
             <Tag color={h.messages_received ? "green" : undefined}>{h.messages_received} received</Tag>
-            {h.last_message_at && <Typography.Text type="secondary">Last message {new Date(h.last_message_at).toLocaleDateString()}</Typography.Text>}
-            {h.last_reply_at && <Typography.Text type="secondary">· last reply {new Date(h.last_reply_at).toLocaleDateString()}</Typography.Text>}
+            {h.last_message_at && <Typography.Text type="secondary">Last message {showDate(h.last_message_at)}</Typography.Text>}
+            {h.last_reply_at && <Typography.Text type="secondary">· last reply {showDate(h.last_reply_at)}</Typography.Text>}
           </Space>
           {h.conversations.length > 0 && (
             <Collapse
@@ -49,7 +50,7 @@ export function ConversationsCard({ contactId }: { contactId: string }) {
               defaultActiveKey={h.conversations.length === 1 ? h.conversations.map((c) => c.id) : []}
               items={h.conversations.map((c) => ({
                 key: c.id,
-                label: `${c.title ?? "Conversation"} · ${c.message_count} message${c.message_count === 1 ? "" : "s"}${c.last_message_at ? ` · ${new Date(c.last_message_at).toLocaleDateString()}` : ""}`,
+                label: `${c.title ?? "Conversation"} · ${c.message_count} message${c.message_count === 1 ? "" : "s"}${c.last_message_at ? ` · ${showDate(c.last_message_at)}` : ""}`,
                 children: (
                   <Space direction="vertical" style={{ width: "100%" }}>
                     {c.messages.map((m) => (
@@ -63,7 +64,7 @@ export function ConversationsCard({ contactId }: { contactId: string }) {
           {h.invitations.map((i) => (
             <Typography.Text key={i.id} type="secondary">
               {i.direction === "outgoing" ? "You sent an invitation" : "They sent you an invitation"}
-              {i.sent_at ? ` on ${new Date(i.sent_at).toLocaleDateString()}` : ""}
+              {i.sent_at ? ` on ${showDate(i.sent_at)}` : ""}
               {i.message ? `: “${i.message}”` : ""}
             </Typography.Text>
           ))}

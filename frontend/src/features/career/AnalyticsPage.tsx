@@ -137,7 +137,7 @@ export function AnalyticsPage() {
               </Card>
             </Col>
             <Col xs={24} lg={12}>
-              <Card className="section" title={<SectionTitle title={"Outreach by purpose"} description="Why you reached out, and how often people replied for each reason." />} extra={<Link to="/outreach">Outreach CRM</Link>} style={{ height: "100%" }}>
+              <Card className="section" title={<SectionTitle title={"Outreach by purpose"} description="Why you reached out, and how often people replied for each reason." />} extra={<Link to="/outreach">Conversations</Link>} style={{ height: "100%" }}>
                 <Purposes a={a} />
               </Card>
             </Col>
@@ -300,7 +300,7 @@ function RankingQuality() {
   return (
     <Card
       className="section"
-      title={<SectionTitle title="Suggestion quality" description="Of the people you judged on Daily Priorities, how many of the top suggestions you marked worth contacting." />}
+      title={<SectionTitle title="Suggestion quality" description="Of the people you judged on Priorities, how many of the top suggestions you marked worth contacting." />}
       style={{ height: "100%" }}
       extra={
         <Select
@@ -314,14 +314,14 @@ function RankingQuality() {
       }
     >
       {!key ? (
-        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={<span>No rankings yet. Run one from <Link to="/priorities">Daily Priorities</Link>.</span>} />
+        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={<span>No rankings yet. Run one from <Link to="/priorities">Priorities</Link>.</span>} />
       ) : !ev.data ? (
         <Skeleton active paragraph={{ rows: 3 }} />
       ) : (
         <Space direction="vertical" size="middle" style={{ width: "100%" }}>
           <Typography.Text type="secondary">
             Measured against your own judgments: mark suggestions as worth contacting or not in{" "}
-            <Link to="/priorities">Daily Priorities</Link>. You judged {ev.data.judged} of {ev.data.ranked.toLocaleString()} ranked people.
+            <Link to="/priorities">Priorities</Link>. You judged {ev.data.judged} of {ev.data.ranked.toLocaleString()} ranked people.
             {!ev.data.enough && ` Judge at least ${ev.data.min_judged} for these numbers to mean much.`}
           </Typography.Text>
           <Table

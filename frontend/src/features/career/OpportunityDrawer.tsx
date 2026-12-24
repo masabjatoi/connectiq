@@ -240,7 +240,7 @@ export function OpportunityDrawer({ id, onClose, onCreated }: { id: string | nul
                 </Form.Item>
               </Col>
               <Col span={12}>
-                <Form.Item name="resume_version_id" label="Resume" extra={<Link to="/career">Manage resumes</Link>}>
+                <Form.Item name="resume_version_id" label="Resume" extra={<Link to="/opportunities?tab=resumes">Manage resumes</Link>}>
                   <Select allowClear placeholder="None recorded" options={(resumes.data ?? []).map((r) => ({ value: r.id, label: r.name }))} />
                 </Form.Item>
               </Col>

@@ -129,6 +129,31 @@ def test_a_newer_export_reuses_contacts_and_records_what_changed(
     assert detail["company"]["name"] == "Analytical Engines"
 
 
+def test_a_blank_in_a_newer_export_never_erases_an_older_value(
+    user_client: TestClient, sent: list[Any]
+) -> None:
+    completed_job(
+        user_client, [row("Kim", "Lee", "kim-lee", "kim@example.com", "QA Corp", "Engineer", "01 Dec 2026")]
+    )
+    completed_job(user_client, [row("Kim", "Lee", "kim-lee", "", "", "Staff Engineer", "01 Dec 2026")])
+    (kim,) = _contacts(user_client, q="Kim")
+    assert kim["position"] == "Staff Engineer"  # a new value replaces the old one
+    assert kim["company_name"] == "QA Corp" and kim["company_id"] is not None  # a blank does not
+    assert kim["email"] == "kim@example.com"
+    assert kim["field_status"]["company"] == "unverified"
+    company = _field(_detail(user_client, kim["id"]), "company")
+    assert company["value"] == "QA Corp" and company["source"] == "import"
+    # The value keeps the date of the import it came from, so its age stays visible.
+    position = _field(_detail(user_client, kim["id"]), "position")
+    assert company["observed_at"] < position["observed_at"]
+
+    completed_job(
+        user_client, [row("Kim", "Lee", "kim-lee", "", "Beta Systems", "Staff Engineer", "01 Dec 2026")]
+    )
+    (kim,) = _contacts(user_client, q="Kim")
+    assert kim["company_name"] == "Beta Systems"  # a newer real value still wins
+
+
 def test_rows_without_a_profile_url_are_never_merged_by_name(
     user_client: TestClient, sent: list[Any]
 ) -> None:

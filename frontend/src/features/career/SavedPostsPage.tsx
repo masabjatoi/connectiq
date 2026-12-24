@@ -72,7 +72,7 @@ export function SavedPostsPage() {
       {list.isError ? (
         <Alert type="error" showIcon message="Saved items couldn't be loaded." description={list.error.message} />
       ) : list.data && list.data.total === 0 && !filtered ? (
-        <Empty description="Nothing saved yet. Add a link or a note, import your LinkedIn archive from the Dashboard to bring in your saved posts, or research a person from their page." />
+        <Empty description="Nothing saved yet. Add a link or a note, import your LinkedIn archive (Settings, Imports) to bring in your saved posts, or research a person from their page." />
       ) : (
         <List
           loading={list.isFetching && !list.data}

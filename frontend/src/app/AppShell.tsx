@@ -1,5 +1,5 @@
-import { MenuFoldOutlined, MenuOutlined, MenuUnfoldOutlined } from "@ant-design/icons";
-import { Button, Drawer, Grid, Menu, Space, Tooltip, Typography } from "antd";
+import { DownOutlined, LogoutOutlined, MenuFoldOutlined, MenuOutlined, MenuUnfoldOutlined, SettingOutlined, UserOutlined } from "@ant-design/icons";
+import { Button, Drawer, Dropdown, Grid, Menu, Tooltip, Typography } from "antd";
 import type { MenuProps } from "antd";
 import { useEffect, useRef, useState } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
@@ -29,7 +29,7 @@ function Brand({ short }: { short: boolean }) {
   );
 }
 
-// Grouped by what you're doing: today's work, your network, your career, your posts, looking back, your account.
+// Grouped by what you're doing: today's work, your network, your career and posts, looking back. Settings is in the account menu.
 function navItems(collapsed: boolean): MenuProps["items"] {
   return NAV_GROUPS.filter((g) => g !== "Account").map((group) => {
     const pages = NAV.filter((n) => n.group === group);
@@ -58,21 +58,6 @@ function Nav({ collapsed, onGo }: { collapsed?: boolean; onGo: (path: string) =>
       items={navItems(!!collapsed)}
       onClick={({ key }) => onGo(key)}
       className="shell-menu"
-    />
-  );
-}
-
-/** Settings sits at the bottom of the sidebar, always in view. */
-function AccountNav({ collapsed, onGo }: { collapsed?: boolean; onGo: (path: string) => void }) {
-  const location = useLocation();
-  return (
-    <Menu
-      mode="inline"
-      inlineCollapsed={collapsed}
-      selectedKeys={[activeNav(location.pathname)]}
-      items={NAV.filter((n) => n.group === "Account").map((n) => ({ key: n.path, icon: n.icon, label: n.title }))}
-      onClick={({ key }) => onGo(key)}
-      className="shell-menu shell-account-nav"
     />
   );
 }
@@ -106,7 +91,6 @@ export function AppShell({ email, onSignOut, signingOut }: { email: string; onSi
           <nav className="shell-sider-scroll">
             <Nav collapsed={collapsed} onGo={navigate} />
           </nav>
-          <AccountNav collapsed={collapsed} onGo={navigate} />
           <button type="button" className="shell-collapse" onClick={toggle} aria-label={collapsed ? "Expand the menu" : "Collapse the menu"}>
             {collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
             {!collapsed && <span>Collapse</span>}
@@ -126,7 +110,6 @@ export function AppShell({ email, onSignOut, signingOut }: { email: string; onSi
           <nav className="shell-sider-scroll" aria-label="Main navigation">
             <Nav onGo={navigate} />
           </nav>
-          <AccountNav onGo={navigate} />
         </Drawer>
       )}
       <div className="shell-body">
@@ -135,16 +118,27 @@ export function AppShell({ email, onSignOut, signingOut }: { email: string; onSi
           <div className="shell-search">
             <GlobalSearch />
           </div>
-          <Space size={12} className="shell-account">
-            {screens.md && (
-              <Typography.Text type="secondary" ellipsis style={{ maxWidth: 220 }}>
-                {email}
-              </Typography.Text>
-            )}
-            <Button onClick={onSignOut} loading={signingOut}>
-              Sign out
+          <Dropdown
+            trigger={["click"]}
+            placement="bottomRight"
+            menu={{
+              items: [
+                { key: "email", label: <Typography.Text type="secondary">{email}</Typography.Text>, disabled: true },
+                { type: "divider" },
+                { key: "/settings", icon: <SettingOutlined />, label: "Settings and imports" },
+                { key: "signout", icon: <LogoutOutlined />, label: "Sign out", disabled: signingOut },
+              ],
+              onClick: ({ key }) => (key === "signout" ? onSignOut() : navigate(key)),
+            }}
+          >
+            <Button className="shell-account" icon={<UserOutlined />} loading={signingOut} aria-label="Account and settings">
+              {screens.md && (
+                <span className="shell-account-email">
+                  {email} <DownOutlined style={{ fontSize: 10 }} />
+                </span>
+              )}
             </Button>
-          </Space>
+          </Dropdown>
         </header>
         <main id={MAIN_SCROLL_ID} ref={main} className="shell-main">
           <div className="shell-content" style={{ padding: desktop ? 24 : 12 }}>

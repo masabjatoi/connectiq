@@ -282,8 +282,7 @@ def contact_detail(db: Session, owner_id: uuid.UUID, contact_id: uuid.UUID) -> C
         .order_by(ImportBatch.uploaded_at.desc().nulls_last(), Connection.id.desc())
     ).all()
     latest_row = next((r for r, *_ in imports if r.id == contact.latest_connection_id), None)
-    observed = resolve.latest_rows(db, [latest_row.id]).get(latest_row.id) if latest_row else None
-    imported = resolve.import_candidates(latest_row, observed[1]) if latest_row and observed else {}
+    imported = resolve.imported_for(db, owner_id, [contact])[contact.id].candidates
 
     all_facts = list(
         db.scalars(

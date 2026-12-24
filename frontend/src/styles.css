@@ -150,6 +150,7 @@ body { background: var(--ciq-bg); }
 }
 .shell-search { flex: 1 1 auto; min-width: 0; max-width: 560px; }
 .shell-account { flex: none; margin-left: auto; }
+.shell-account-email { display: inline-block; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; color: var(--ciq-text-2); }
 .shell-main { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable; }
 .shell-content { max-width: 1440px; margin: 0 auto; min-width: 0; }
 @media (max-width: 991px) {
@@ -167,6 +168,11 @@ body { background: var(--ciq-bg); }
 .page-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 /* A page is a column of sections 16px apart. */
 .page-stack { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+/* A page made of tabs: the tab bar sits under the page header; each tab's own line and buttons come first. */
+.page-tabs > .ant-tabs-nav { margin-bottom: 16px; }
+.page-tabs .ant-tabs-tabpane > .page-stack { gap: 16px; }
+.tab-header { display: flex; align-items: center; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap; }
+.tab-header .page-description { margin: 0; flex: 1 1 320px; }
 .section .ant-card-head { padding-top: 12px; padding-bottom: 12px; min-height: 0; }
 .section-head { display: flex; flex-direction: column; gap: 2px; white-space: normal; }
 .section-title { font-size: 15px; line-height: 22px; font-weight: 600; color: var(--ciq-text); }
@@ -178,6 +184,7 @@ body { background: var(--ciq-bg); }
 /* Status dots: colour that means something, small. */
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; background: #98a2b3; }
 .muted-count { color: var(--ciq-text-2); font-variant-numeric: tabular-nums; font-size: 12px; }
+.option-with-count { display: flex; justify-content: space-between; gap: 12px; width: 100%; }
 @media (max-width: 991px) {
   .page-title { font-size: 20px; line-height: 28px; }
   .page-header { margin-bottom: 12px; }
@@ -247,7 +254,6 @@ body { background: var(--ciq-bg); }
 .compare-text { white-space: pre-wrap; word-break: break-word; font-size: 14px; line-height: 22px; color: var(--ciq-text); margin: 8px 0; }
 .revision-text summary { cursor: pointer; color: var(--ciq-accent); font-size: 13px; }
 
-.shell-account-nav.ant-menu { flex: none; padding: 4px 0; border-top: 1px solid var(--ciq-line); }
 
 /* ---- Stat grid: equal cells, hairline dividers; a linked cell opens what it counts. ---- */
 .stat-grid { display: grid; gap: 0; background: var(--ciq-surface); border: 1px solid var(--ciq-line); border-radius: 10px; overflow: hidden; }
@@ -280,3 +286,13 @@ a.today-row:hover .today-title { color: var(--ciq-accent); }
   .today-row { grid-template-columns: 72px minmax(0, 1fr); }
   .today-kind { display: none; }
 }
+
+/* The person page header: who they are, how their location is known, and the one main action. */
+.person-header .ant-card-body { padding: 20px 24px; }
+.person-header-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.person-header-text { min-width: 0; flex: 1 1 420px; display: flex; flex-direction: column; gap: 4px; }
+.person-role { font-size: 15px; color: var(--ciq-text); }
+.person-meta { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--ciq-text-2); font-size: 13px; }
+.person-state { margin-left: 8px; }
+.person-tags { margin-top: 8px; }
+@media (max-width: 767px) { .person-header .ant-card-body { padding: 16px; } }

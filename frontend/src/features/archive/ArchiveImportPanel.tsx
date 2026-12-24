@@ -6,8 +6,9 @@ import { useState } from "react";
 import { ApiError, api } from "../../api/client";
 import type { ArchiveImport } from "../../api/types";
 import { SectionTitle } from "../../components/PageHeader";
+import { showDate, showDateTime } from "../../lib/dates";
 
-const day = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString() : "");
+const day = (iso: string | null | undefined) => (iso ? showDate(iso) : "");
 const n = (v: number | undefined) => (v ?? 0).toLocaleString();
 
 /** What applying would do, counted from the archive and your contacts. Nothing has been written yet. */
@@ -182,7 +183,7 @@ export function ArchiveImportPanel() {
           locale={{ emptyText: "No archive imported yet." }}
           columns={[
             { title: "File", dataIndex: "filename" },
-            { title: "Uploaded", render: (_, i) => new Date(i.created_at).toLocaleString() },
+            { title: "Uploaded", render: (_, i) => showDateTime(i.created_at) },
             {
               title: "Status",
               render: (_, i) => <Tag color={i.status === "applied" ? "green" : i.status === "previewed" ? "gold" : "default"}>{i.status}</Tag>,

@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Alert, Card, Empty, Input, Select, Space, Switch, Table, Tag, Typography } from "antd";
+import { Alert, Empty, Input, Select, Space, Switch, Table, Tag, Typography } from "antd";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
@@ -7,19 +7,6 @@ import { api } from "../../api/client";
 import { localDate } from "../../lib/dates";
 import { OutreachDrawer, STATUS_COLOR } from "./OutreachDrawer";
 import { PageHeader } from "../../components/PageHeader";
-
-// The pipeline, in the order work moves through it.
-const PIPELINE = [
-  "researching",
-  "awaiting_approval",
-  "draft_ready",
-  "awaiting_response",
-  "follow_up_due",
-  "replied",
-  "interested",
-  "meeting_scheduled",
-  "opportunity_identified",
-];
 
 export function OutreachPage() {
   const today = localDate();
@@ -36,7 +23,6 @@ export function OutreachPage() {
     queryFn: () => api.outreachList(today, { status, purpose, q: q || undefined, open_only: openOnly && !status, page, page_size: 25 }),
     placeholderData: (prev) => prev,
   });
-  const label = (k: string) => options.data?.statuses.find((s) => s.key === k)?.label ?? k;
   const setOpen = (id: string | null) => {
     const next = new URLSearchParams(params);
     if (id) next.set("open", id);
@@ -51,33 +37,23 @@ export function OutreachPage() {
         description="Every conversation you start, with drafts you approve. ConnectIQ never sends anything: you send it yourself and mark it as sent."
       />
 
-      <Card size="small">
-        <Space wrap>
-          {PIPELINE.map((s) => (
-            <Tag.CheckableTag
-              key={s}
-              checked={status === s}
-              onChange={(on) => {
-                setStatus(on ? s : undefined);
-                setPage(1);
-              }}
-              style={{ padding: "4px 10px", border: "1px solid #f0f0f0" }}
-            >
-              {label(s)} <Typography.Text strong>{counts[s] ?? 0}</Typography.Text>
-            </Tag.CheckableTag>
-          ))}
-        </Space>
-      </Card>
-
       <Space wrap>
         <Input.Search placeholder="Search by name, company or position" allowClear style={{ width: 320 }} onSearch={(v) => { setQ(v.trim()); setPage(1); }} />
         <Select
           allowClear
           placeholder="Any status"
-          style={{ width: 200 }}
+          style={{ width: 240 }}
           value={status}
           onChange={(v) => { setStatus(v); setPage(1); }}
-          options={(options.data?.statuses ?? []).map((s) => ({ value: s.key, label: s.label }))}
+          options={(options.data?.statuses ?? []).map((s) => ({
+            value: s.key,
+            label: (
+              <span className="option-with-count">
+                {s.label}
+                <span className="muted-count">{counts[s.key] ?? 0}</span>
+              </span>
+            ),
+          }))}
         />
         <Select
           allowClear
@@ -99,7 +75,7 @@ export function OutreachPage() {
         <Empty
           description={
             <span>
-              No outreach yet. Start one from <Link to="/priorities">Daily Priorities</Link> or a person's page.
+              No outreach yet. Start one from <Link to="/priorities">Priorities</Link> or a person's page.
             </span>
           }
         />

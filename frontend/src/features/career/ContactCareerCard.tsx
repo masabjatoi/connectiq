@@ -29,7 +29,7 @@ export function ContactCareerCard({ contactId }: { contactId: string }) {
       ) : none ? (
         <Empty
           image={Empty.PRESENTED_IMAGE_SIMPLE}
-          description="Nothing linked to this person yet. Link them on an opportunity, or research them from the Connections workspace."
+          description="Nothing linked to this person yet. To link them, open an opportunity or a saved post and choose them as the contact."
         />
       ) : (
         <Space direction="vertical" size="middle" style={{ width: "100%" }}>
