@@ -74,7 +74,7 @@ for (const width of [1280, 375]) {
     page.on("pageerror", (e) => errors.push(e.message));
     await register(page);
     await page.setViewportSize({ width, height: 800 });
-    for (const path of ["/", "/priorities", "/outreach", "/connections", "/companies", "/opportunities", "/saved-posts", "/content", "/analytics", "/integrations", "/settings"]) {
+    for (const path of ["/", "/priorities", "/outreach", "/connections", "/companies", "/opportunities", "/saved-posts", "/content", "/analytics", "/integrations", "/settings", "/settings?tab=account", "/setup"]) {
       await page.goto(path);
       await expect(page.locator("h1").first()).toBeVisible();
       const over = await page.evaluate(() => {

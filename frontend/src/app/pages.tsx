@@ -1,6 +1,7 @@
 import {
   ApartmentOutlined,
   ApiOutlined,
+  CompassOutlined,
   BarChartOutlined,
   BookOutlined,
   CheckSquareOutlined,
@@ -101,7 +102,7 @@ export const PAGES: PageInfo[] = [
   {
     path: "/settings",
     title: "Settings",
-    description: "Imports, how ConnectIQ sorts people into categories, and the optional AI assistant and web research.",
+    description: "Imports, how ConnectIQ sorts people into categories, the optional AI assistant, and your account.",
     icon: <SettingOutlined />,
     group: null,
   },
@@ -110,6 +111,13 @@ export const PAGES: PageInfo[] = [
     title: "Integrations",
     description: "What ConnectIQ is connected to, whether it's working, and what each connection can and can't do.",
     icon: <ApiOutlined />,
+    group: null,
+  },
+  {
+    path: "/setup",
+    title: "Setup guide",
+    description: "Bring in your LinkedIn data and fill in what LinkedIn leaves out, one step at a time.",
+    icon: <CompassOutlined />,
     group: null,
   },
   // Tabs of the pages above: their line shows at the top of the tab.

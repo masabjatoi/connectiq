@@ -39,14 +39,14 @@ def _hash_token(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def _normalize_email(email: str) -> str:
+def normalize_email(email: str) -> str:
     return email.strip().lower()
 
 
 def register(session: Session, email: str, password: str) -> NewSession:
     if not get_settings().allow_registration:
         raise PermissionDeniedError("auth.registration_closed", "New accounts can't be created here.")
-    email = _normalize_email(email)
+    email = normalize_email(email)
     if session.scalars(select(User).where(User.email == email)).first() is not None:
         raise ConflictError("auth.email_taken", "An account with that email already exists.")
     user = User(email=email, password_hash=_hasher.hash(password))
@@ -55,7 +55,27 @@ def register(session: Session, email: str, password: str) -> NewSession:
         session.flush()
     except IntegrityError:
         raise ConflictError("auth.email_taken", "An account with that email already exists.") from None
-    return _open_session(session, user)
+    return open_session(session, user)
+
+
+def limit(redis: Redis, what: str, most: int, window_seconds: int) -> None:
+    """Count one use of `what` and refuse it past `most` in the window. The key holds a hash, never an address."""
+    key = "limit:" + hashlib.sha256(what.encode()).hexdigest()
+    try:
+        pipe = redis.pipeline()
+        pipe.incr(key)
+        pipe.expire(key, window_seconds, nx=True)  # counted from the first use
+        used = int(pipe.execute()[0])
+        wait = int(redis.ttl(key)) if used > most else 0
+    except RedisError:
+        log.warning("auth.rate_limit_unavailable")
+        return
+    if used > most:
+        raise RateLimitedError(
+            "auth.too_many_requests",
+            "You've asked for this too many times. Wait a while and try again.",
+            retry_after=wait if wait > 0 else window_seconds,
+        )
 
 
 def _check_rate(redis: Redis, email: str, client_ip: str) -> str:
@@ -86,9 +106,11 @@ def _record_failure(redis: Redis, key: str) -> None:
 
 
 def login(session: Session, redis: Redis, email: str, password: str, client_ip: str) -> NewSession:
-    email = _normalize_email(email)
+    email = normalize_email(email)
     key = _check_rate(redis, email, client_ip)
-    user = session.scalars(select(User).where(User.email == email)).first()
+    user = session.scalars(
+        select(User).where(User.email == email, User.deletion_requested_at.is_(None))
+    ).first()
     try:
         _hasher.verify(user.password_hash if user else _DUMMY_HASH, password)
         if user is None:
@@ -100,10 +122,24 @@ def login(session: Session, redis: Redis, email: str, password: str, client_ip: 
         redis.delete(key)
     if _hasher.check_needs_rehash(user.password_hash):
         user.password_hash = _hasher.hash(password)
-    return _open_session(session, user)
+    return open_session(session, user)
 
 
-def _open_session(session: Session, user: User) -> NewSession:
+def check_password(redis: Redis, user: User, password: str, client_ip: str) -> None:
+    """Ask for the password again before something that can't be undone. Wrong answers count as failed sign-ins."""
+    key = _check_rate(redis, user.email, client_ip)
+    try:
+        _hasher.verify(user.password_hash, password)
+    except (VerifyMismatchError, VerificationError, InvalidHashError):
+        _record_failure(redis, key)
+        raise PermissionDeniedError("auth.wrong_password", "That password isn't right.") from None
+
+
+def set_password(user: User, password: str) -> None:
+    user.password_hash = _hasher.hash(password)
+
+
+def open_session(session: Session, user: User) -> NewSession:
     token = secrets.token_urlsafe(32)
     expires = datetime.now(UTC) + timedelta(hours=get_settings().session_ttl_hours)
     session.add(UserSession(user_id=user.id, token_hash=_hash_token(token), expires_at=expires))
@@ -118,7 +154,7 @@ def user_for_token(session: Session, token: str | None) -> User:
     if found is None or found.revoked_at is not None or found.expires_at <= datetime.now(UTC):
         raise AuthenticationError("auth.unauthenticated", "Please sign in.")
     user = session.get(User, found.user_id)
-    if user is None:
+    if user is None or user.deletion_requested_at is not None:
         raise AuthenticationError("auth.unauthenticated", "Please sign in.")
     return user
 

@@ -218,6 +218,14 @@ def stop(db: Session, owner_id: uuid.UUID, run_id: uuid.UUID) -> EnrichmentRun:
     return run
 
 
+def stop_all(db: Session, owner_id: uuid.UUID) -> None:
+    """Stop every run of any kind that is waiting or going."""
+    for run_id in db.scalars(
+        select(EnrichmentRun.id).where(EnrichmentRun.owner_id == owner_id, EnrichmentRun.status.in_(ACTIVE))
+    ).all():
+        stop(db, owner_id, run_id)
+
+
 def _record(owner_id: uuid.UUID, provider: Any, u: research.Usage, ok: bool = True) -> None:
     if u.model_calls:
         usage.record(

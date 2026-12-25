@@ -12,7 +12,9 @@ import { localDate } from "../../lib/dates";
 import { count } from "../../lib/plural";
 import { FIELD_LABEL, STATE_COLOR, STATE_LABEL } from "../../lib/provenance";
 import { recordLink } from "../activity/links";
+import { useMe } from "../auth/useMe";
 import { ImportsSection } from "../imports/ImportsSection";
+import { SetupGuide, SetupReminder } from "../setup/SetupGuide";
 
 const STATES: FieldState[] = ["manually_verified", "verified", "unverified", "inferred", "conflicting", "unknown"];
 const pct = (part: number, whole: number) => (whole ? `${Math.round((part / whole) * 100)}%` : "–");
@@ -52,6 +54,7 @@ function Shortcut({ to, title, sub, value, warn }: { to: string; title: string; 
 
 export function DashboardPage() {
   const navigate = useNavigate();
+  const me = useMe();
   const today = localDate();
   const board = useQuery({ queryKey: ["dashboard"], queryFn: api.dashboard });
   const work = useQuery({ queryKey: ["work", today], queryFn: () => api.work(today) });
@@ -73,6 +76,14 @@ export function DashboardPage() {
   if (board.isPending) return <div className="page-stack">{header}<Skeleton active /></div>;
   if (board.isError) return <div className="page-stack">{header}<Alert type="error" showIcon message="The dashboard couldn't be loaded." description={board.error.message} /></div>;
   const d = board.data;
+  if (d.network.contacts === 0 && !me.data?.setup_finished) {
+    return (
+      <div className="page-stack">
+        {header}
+        <SetupGuide people={0} />
+      </div>
+    );
+  }
   if (d.network.contacts === 0) {
     return (
       <div className="page-stack">
@@ -104,6 +115,7 @@ export function DashboardPage() {
   return (
     <div className="page-stack">
       {header}
+      <SetupReminder />
 
       <Row gutter={[16, 16]}>
         <Col xs={24} lg={15}>

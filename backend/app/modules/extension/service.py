@@ -192,6 +192,11 @@ def revoke(db: Session, owner_id: uuid.UUID, installation_id: uuid.UUID) -> None
         db.flush()
 
 
+def revoke_all(db: Session, owner_id: uuid.UUID) -> None:
+    for row in installations(db, owner_id):
+        revoke(db, owner_id, row.id)
+
+
 # --- What a paired extension can see and do ------------------------------------------------------------------------
 
 

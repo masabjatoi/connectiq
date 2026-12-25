@@ -5,6 +5,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { api } from "../../api/client";
 import { RulesTab } from "../workspace/RulesTab";
 import { TabbedPage } from "../../components/TabbedPage";
+import { AccountSettings } from "../auth/AccountSettings";
 import { ImportsSection } from "../imports/ImportsSection";
 
 /** Your classification rules and categories. Previews use your latest connections import. */
@@ -91,15 +92,32 @@ function AssistantSettings() {
   );
 }
 
-/** Imports, how ConnectIQ classifies people, and the optional assistant. Reached from the account menu. */
+/** Imports, how ConnectIQ classifies people, the optional assistant and your account. Reached from the account menu. */
 export function SettingsPage() {
   return (
     <TabbedPage
       path="/settings"
       tabs={[
         { key: "imports", label: "Imports", content: <ImportsSection /> },
-        { key: "rules", label: "Rules and categories", content: <Card size="small"><RulesSettings /></Card> },
-        { key: "assistant", label: "Assistant and research", content: <Card size="small"><AssistantSettings /></Card> },
+        {
+          key: "rules",
+          label: "Rules and categories",
+          content: (
+            <Card size="small">
+              <RulesSettings />
+            </Card>
+          ),
+        },
+        {
+          key: "assistant",
+          label: "Assistant and research",
+          content: (
+            <Card size="small">
+              <AssistantSettings />
+            </Card>
+          ),
+        },
+        { key: "account", label: "Account", content: <AccountSettings /> },
       ]}
     />
   );

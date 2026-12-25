@@ -3,6 +3,17 @@
 export interface User {
   id: string;
   email: string;
+  email_verified: boolean;
+  /** Nothing else works until the address is confirmed. */
+  must_verify_email: boolean;
+  /** This server can send email. */
+  email_ready: boolean;
+  setup_finished: boolean;
+}
+
+export interface AuthOptions {
+  registration_open: boolean;
+  email_ready: boolean;
 }
 
 export interface ColumnMatch {
@@ -576,6 +587,8 @@ export interface EnrichmentStatus {
 export interface ProfileLookupInput {
   objective?: string;
   contact_ids?: string[];
+  /** Newest connections first, when neither of the above is given. */
+  everyone?: boolean;
   limit: number;
   redo: boolean;
 }

@@ -51,7 +51,9 @@ Python and Node all run in containers.
 docker compose up --build
 ```
 
-Then open **http://localhost:8080**, create an account, and upload your CSV.
+Then open **http://localhost:8080** and create an account. The setup guide on the first page takes you from an empty
+account to a useful one: get your data from LinkedIn, upload it, look up where people live, research their companies and
+choose a goal. Only the first two steps are needed, and it stays in the account menu as "Setup guide".
 
 On Windows you can instead run `scripts\docker-check.cmd` (double-click works). It builds and starts everything
 in the background, checks service health and the web page, and writes the results and logs to
@@ -197,6 +199,9 @@ Everything has a working default; copy `.env.example` to `.env` to change values
 | `ALLOW_REGISTRATION` | `true` | Set `false` after creating your account to stop new sign-ups |
 | `COOKIE_SECURE` | `false` | Set `true` when serving over HTTPS |
 | `SESSION_TTL_HOURS` | `12` | How long a sign-in lasts |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_SECURITY`, `EMAIL_FROM` | off | Your mail provider's details. They turn on password reset and email confirmation (see "Accounts") |
+| `REQUIRE_VERIFIED_EMAIL` | `false` | `true` keeps ConnectIQ closed to an account until its address is confirmed |
+| `APP_BASE_URL` | `http://localhost:8080` | The address people open ConnectIQ at; links in emails start with it |
 | `ASSIST_PROVIDER` | `off` | `groq`, `ollama` or `off` (see "The assistant") |
 | `GROQ_API_KEY` / `GROQ_MODEL` | none / `openai/gpt-oss-120b` | Groq key and model |
 | `OLLAMA_BASE_URL` / `OLLAMA_MODEL` | `http://host.docker.internal:11434/v1` / `qwen3:8b` | Local Ollama address and model |
@@ -206,6 +211,17 @@ Everything has a working default; copy `.env.example` to `.env` to change values
 | `ENRICHMENT_PAUSE_SECONDS` | `2.0` | Pause between company research calls, to stay inside a free tier's rate limit |
 | `BRIGHTDATA_API_KEY` (or `BRIGHT_DATA_API_KEY`) | none | Turns on public-profile lookup (where people are) through Bright Data |
 | `BRIGHTDATA_PRICE_PER_PROFILE` | none | Your Bright Data price per profile, for the cost shown before a lookup |
+
+## Accounts
+
+- **Forgot your password?** on the sign-in page emails a link that works once, for an hour. Using it signs the account out
+  everywhere else, including the Chrome extension. The page says the same thing whether or not an address has an account.
+- **Confirming an address**: a new account gets a link that works for 3 days, and a reminder above every page until it is
+  used. It isn't required unless `REQUIRE_VERIFIED_EMAIL=true`.
+- Both need the `SMTP_*` settings and `EMAIL_FROM`. Without them, whoever runs ConnectIQ makes the link and passes it on:
+  `docker compose exec api python -m app.account_link reset you@example.com` (or `verify`).
+- **Delete account** (Settings, Account) asks for the password, closes the account at once and deletes everything in it in
+  the background. It can't be undone. Database backups you made keep their copy.
 
 ## Tests
 
@@ -281,6 +297,9 @@ PLAN.md     the single, current project plan
 - Profile lookup sends only the LinkedIn profile links you choose to Bright Data, which reads the public pages logged
   out: your own LinkedIn account and cookies are never used. Only the location (country, city) is kept, as
   "unverified" with the profile as its source; nothing else from the page is stored.
+- Deleting your account deletes its people, messages, drafts, resumes, imports and connections from the database. Posts
+  already on LinkedIn stay there, and so does anything in database backups.
+- Emails ConnectIQ sends hold only a one-time link. The database keeps a hash of it, never the link.
 - Keep real exports in `data/` (git-ignored). Never commit them.
 
 ## Verification status

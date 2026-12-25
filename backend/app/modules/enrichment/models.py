@@ -62,7 +62,9 @@ class CompanyFact(IdMixin, Base):
     status: Mapped[str] = mapped_column(Text)
     source: Mapped[str] = mapped_column(Text)
     confidence: Mapped[Decimal | None] = mapped_column(Numeric(3, 2))
-    evidence_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("evidence.id", ondelete="SET NULL"))
+    evidence_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("evidence.id", ondelete="SET NULL"), index=True
+    )
     note: Mapped[str | None] = mapped_column(Text)
     actor: Mapped[str] = mapped_column(Text, default="user", server_default="user")
     observed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

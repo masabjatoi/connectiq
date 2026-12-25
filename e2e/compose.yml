@@ -10,6 +10,15 @@ services:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8099/health"]
       interval: 2s
       retries: 15
+  fake-mail:
+    image: node:22-alpine
+    command: ["node", "/srv/fake-mail.mjs"]
+    volumes: ["./e2e/fake-mail.mjs:/srv/fake-mail.mjs:ro"]
+    ports: ["127.0.0.1:8098:8098"]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8098/health"]
+      interval: 2s
+      retries: 15
   api:
     environment: &fake
       LINKEDIN_AUTHORIZE_URL: http://localhost:8099/oauth/v2/authorization

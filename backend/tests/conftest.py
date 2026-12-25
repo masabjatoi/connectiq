@@ -79,6 +79,7 @@ TABLES = [
     "processing_jobs",
     "upload_contents",
     "uploads",
+    "account_tokens",
     "user_sessions",
     "users",
 ]

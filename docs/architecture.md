@@ -44,3 +44,9 @@ cookie is SameSite.
 9. **Saved posts are looked up logged out.** Only the post's link goes to Bright Data. Text is stored on the saved item and
    pictures in `saved_media` (LinkedIn's picture links expire), fetched only from LinkedIn's picture host and checked by
    their first bytes. Comments by other people are not kept. A post that isn't public stays a plain link.
+10. **Account links work once and are stored as hashes.** The token sits after `#` in the address, which browsers don't send
+    to servers, so it never reaches a log. Opening a link changes nothing until a button is pressed, because mail scanners
+    open links. A reset request does the same work whether or not the address has an account.
+11. **Deleting an account happens in the worker.** A large account takes longer than a web request may. The request closes
+    the account in one transaction (sessions, extensions, LinkedIn and planned posts included); the worker then deletes the
+    row and the database cascades to everything it owns. A test fails if a table with an owner is ever left out.

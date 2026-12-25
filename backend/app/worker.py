@@ -25,6 +25,7 @@ celery_app.conf.update(
         "app.modules.rules.tasks",
         "app.modules.enrichment.tasks",
         "app.modules.linkedin.tasks",
+        "app.modules.auth.tasks",
     ),
     # The `publisher` service runs this clock and is the only consumer of the "publishing" queue.
     task_routes={"linkedin.*": {"queue": "publishing"}, "events.prune": {"queue": "publishing"}},
@@ -38,6 +39,7 @@ celery_app.conf.update(
             "task": "linkedin.check_accounts",
             "schedule": crontab(hour=3, minute=15),
         },
+        "auth-sweep": {"task": "auth.sweep", "schedule": crontab(minute=20)},
         "events-prune": {"task": "events.prune", "schedule": crontab(hour=3, minute=30)},
     },
 )

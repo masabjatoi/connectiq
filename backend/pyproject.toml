@@ -51,7 +51,7 @@ ignore_missing_imports = true
 follow_imports = "skip"
 
 [[tool.mypy.overrides]]
-module = ["app.modules.jobs.tasks", "app.modules.rules.tasks", "app.modules.enrichment.tasks", "app.modules.linkedin.tasks", "app.worker"]
+module = ["app.modules.jobs.tasks", "app.modules.rules.tasks", "app.modules.enrichment.tasks", "app.modules.linkedin.tasks", "app.modules.auth.tasks", "app.worker"]
 disallow_untyped_decorators = false
 disallow_subclassing_any = false
 

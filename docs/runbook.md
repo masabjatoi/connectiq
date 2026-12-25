@@ -14,7 +14,8 @@ Check: `docker compose ps` (all healthy) and `curl http://localhost:8080/api/v1/
 
 1. Check out the earlier version and deploy it as above. Migration 0014 only added tables, so older code runs on it.
 2. Only if the tables must go too, while the newer image is still built:
-   `docker compose run --rm migrate alembic downgrade 0013`. **This deletes the LinkedIn connection, publication
+   `docker compose run --rm migrate alembic downgrade 0015` removes email confirmation and pending reset links; going on to
+   `0013` **deletes the LinkedIn connection, publication
    history, paired extensions and the event log.** Contacts and posts are not touched.
 3. Last resort, a restore replaces everything since the backup:
    `docker compose exec -T db sh -c 'pg_restore --clean --if-exists -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < data/backups/<file>.dump`
@@ -27,6 +28,8 @@ Check: `docker compose ps` (all healthy) and `curl http://localhost:8080/api/v1/
 | "Needs check" | LinkedIn didn't confirm a post | Look at your profile, answer the question on the post |
 | "The LinkedIn connection expired" | 60 days passed, or access was withdrawn | Reconnect on Integrations, then Try again |
 | "The stored token can't be read (the encryption key changed)" | `TOKEN_ENCRYPTION_KEY` changed | Put the old key back, or reconnect |
+| Nobody gets reset or confirmation emails | `SMTP_*` or `EMAIL_FROM` missing or wrong | `docker compose logs worker`, look for `auth.link_not_sent`. Meanwhile: `docker compose exec api python -m app.account_link reset <email>` |
+| A deleted account's address is "already used" | The worker hasn't deleted it yet | Check `worker` is running; an hourly sweep finishes any that were missed |
 | 502 after a deploy | nginx has the old API address | `docker compose restart web` |
 | Extension says "disconnected" | Revoked, or 90 days passed | Pair again from its settings |
 
