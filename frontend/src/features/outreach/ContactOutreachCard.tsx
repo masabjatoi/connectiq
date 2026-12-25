@@ -3,7 +3,7 @@ import { Card, Empty, List, Skeleton, Space, Tag, Typography } from "antd";
 import { Link } from "react-router-dom";
 
 import { api } from "../../api/client";
-import { localDate } from "../../lib/dates";
+import { localDate, showDate } from "../../lib/dates";
 import { STATUS_COLOR } from "./OutreachDrawer";
 import { StartOutreachButton } from "./StartOutreachButton";
 import { SectionTitle } from "../../components/PageHeader";
@@ -16,7 +16,7 @@ export function ContactOutreachCard({ contactId, name }: { contactId: string; na
     queryFn: () => api.outreachList(today, { contact_id: contactId, page: 1, page_size: 50 }),
   });
   return (
-    <Card className="section" title={<SectionTitle title={"Outreach"} description="Conversations you started with this person through ConnectIQ." />} extra={<StartOutreachButton contactId={contactId} name={name} size="small" />}>
+    <Card className="section" title={<SectionTitle title={"Outreach"} description="Messages you drafted and sent to this person through ConnectIQ, and where each one stands." />} extra={<StartOutreachButton contactId={contactId} name={name} size="small" />}>
       {q.isPending ? (
         <Skeleton active paragraph={{ rows: 1 }} />
       ) : !q.data?.items.length ? (
@@ -31,7 +31,7 @@ export function ContactOutreachCard({ contactId, name }: { contactId: string; na
                 <Space wrap>
                   <Link to={`/outreach?open=${o.id}`}>{o.purpose_label}</Link>
                   <Tag color={STATUS_COLOR[o.effective_status]}>{o.status_label}</Tag>
-                  {o.next_follow_up_on && <Typography.Text type="secondary">Follow up {o.next_follow_up_on}</Typography.Text>}
+                  {o.next_follow_up_on && <Typography.Text type="secondary">Write again on {showDate(o.next_follow_up_on)}</Typography.Text>}
                 </Space>
                 <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                   {o.next_step}

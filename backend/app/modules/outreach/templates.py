@@ -1,10 +1,9 @@
 """Starting points for messages, filled only with what is known about the person.
 
 Anything ConnectIQ can't know (who you are, what exactly you're asking) is left in [square brackets]; a draft can't be
-approved until those are replaced, so a generic template never goes out by accident.
+approved until those are replaced, so a generic template never goes out by accident. Every template ends with one
+question they can answer in the chat: none asks for a call or a meeting.
 """
-
-from datetime import datetime
 
 from app.modules.contacts.models import Contact
 
@@ -23,8 +22,8 @@ def first_message(purpose: str, c: Contact) -> str:
     bodies = {
         "job": (
             f"{hi}\n\nI came across {role}. I'm [one line about you: your role and strongest skill], and I'm looking "
-            f"for [the kind of role you want]. Would you be open to a short chat, or could you point me to the right "
-            f"person{_at(c)}?\n\nThank you,\n[your name]"
+            f"for [the kind of role you want]. [One specific question they can answer here, about the team or the "
+            f"role]?\n\nThank you,\n[your name]"
         ),
         "referral": (
             f"{hi}\n\nI'm applying for [role and link]{_at(c)} and I'd value your perspective on the team. "
@@ -33,33 +32,35 @@ def first_message(purpose: str, c: Contact) -> str:
         ),
         "freelance": (
             f"{hi}\n\nI noticed {role}. I help teams with [what you offer], most recently [a short, real example]. "
-            f"If you ever need help with [their likely need], I'd be glad to talk.\n\nBest,\n[your name]"
+            f"Is [their likely need] something you handle in-house today?\n\nBest,\n[your name]"
         ),
         "consulting": (
-            f"{hi}\n\nI work with [kind of company] on [problem you solve]. Given {role}, I thought it might be worth a "
-            f"short conversation about [specific topic]. Would [day or time] work?\n\nBest,\n[your name]"
+            f"{hi}\n\nI work with [kind of company] on [problem you solve]. Given {role}, I'm curious: "
+            f"[one specific question about that problem]?\n\nBest,\n[your name]"
         ),
         "collaboration": (
             f"{hi}\n\nI've been following {role}. I'm building [what you're building] and I'm looking for people to "
-            f"[collaborate on what]. Would you be open to a 20-minute call?\n\nBest,\n[your name]"
+            f"[collaborate on what]. [One specific question about their work]?\n\nBest,\n[your name]"
         ),
         "networking": (
-            f"{hi}\n\nIt's been a while since we connected. I'm now [what you're doing], and I'd love to hear what "
-            f"you're working on{_at(c)}. Open to a quick catch-up?\n\nBest,\n[your name]"
+            f"{hi}\n\nIt's been a while since we connected. I'm now [what you're doing], and I'm curious what "
+            f"you're working on{_at(c)}. [One specific question]?\n\nBest,\n[your name]"
         ),
-        "follow_up": f"{hi}\n\n[Why you're getting back in touch.]\n\nBest,\n[your name]",
+        "follow_up": (
+            f"{hi}\n\n[What you're writing about.] [One specific question they can answer here]?\n\n"
+            f"Best,\n[your name]"
+        ),
     }
-    return bodies.get(purpose, f"{hi}\n\n[Your message.]\n\nBest,\n[your name]")
-
-
-def follow_up(purpose: str, c: Contact, last_sent: datetime | None, n: int) -> str:
-    when = f" from {last_sent:%B} {last_sent.day}" if last_sent else ""
-    if n >= 2:
-        return (
-            f"Hi {_first(c)},\n\nOne last note on my message{when}. I understand if the timing isn't right; "
-            f"[one line restating your ask]. Thanks for reading.\n\n[your name]"
-        )
-    return (
-        f"Hi {_first(c)},\n\nJust following up on my message{when}. [One line restating your ask, or something new "
-        f"since then.] Happy to keep it short.\n\nThanks,\n[your name]"
+    return bodies.get(
+        purpose, f"{hi}\n\n[Your message.] [One question they can answer here]?\n\nBest,\n[your name]"
     )
+
+
+def write_again(c: Contact, reason: str) -> str:
+    """They haven't answered, and you have a reason to write once more: the reason is the message."""
+    return f"Hi {_first(c)},\n\n{reason.strip()}\n\n[One question they can answer here]?\n\n[your name]"
+
+
+def answer(c: Contact) -> str:
+    """They wrote back: it's your turn."""
+    return f"Hi {_first(c)},\n\n[Your answer.]\n\n[your name]"

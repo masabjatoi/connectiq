@@ -32,6 +32,7 @@ from app.modules.career.models import KINDS as OPPORTUNITY_KINDS
 from app.modules.career.models import STATUSES as OPPORTUNITY_STATUSES
 from app.modules.connections.filters import escape_like
 from app.modules.contacts.models import Company, Contact
+from app.modules.events.service import emit
 from app.modules.outreach.models import (
     FINISHED,
     PURPOSE_LABELS,
@@ -172,6 +173,9 @@ def save_activity(
         )
     if is_new:
         db.add(a)
+        db.flush()
+    done = a.status == "completed" and before != "completed"
+    emit(db, owner_id, "activity.completed" if done else "activity.saved", {"activity_id": str(a.id)})
     db.commit()
     db.refresh(a)
     return a
@@ -319,7 +323,7 @@ def _activity_item(a: Activity, today: date, n: dict[str, dict[uuid.UUID, str]])
     when = min(dates) if dates else None
     label = None
     if when is not None:
-        label = "Follow up" if when == a.follow_up_on and when != a.due_on else "Due"
+        label = "Reminder" if when == a.follow_up_on and when != a.due_on else "Due"
     return WorkItem(
         source="activity",
         id=a.id,
@@ -352,7 +356,7 @@ def _outreach_item(o: Outreach, c: Contact, today: date) -> WorkItem:
             "follow_up_due" if status == "follow_up_due" else o.status, o.status
         ),
         date=o.next_follow_up_on,
-        date_label="Follow up" if o.next_follow_up_on else None,
+        date_label="Write again" if o.next_follow_up_on else None,
         contact_id=c.id,
         contact_name=c.full_name,
         company_id=c.company_id,

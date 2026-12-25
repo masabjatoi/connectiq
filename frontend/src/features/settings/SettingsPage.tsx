@@ -1,10 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
-import { Alert, Card, Descriptions, Empty, Skeleton, Space, Tabs, Tag, Tooltip, Typography } from "antd";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Alert, Card, Descriptions, Empty, Skeleton, Space, Tag, Tooltip, Typography } from "antd";
+import { Link, useNavigate } from "react-router-dom";
 
 import { api } from "../../api/client";
 import { RulesTab } from "../workspace/RulesTab";
-import { PageHeader } from "../../components/PageHeader";
+import { TabbedPage } from "../../components/TabbedPage";
+import { ImportsSection } from "../imports/ImportsSection";
 
 /** Your classification rules and categories. Previews use your latest connections import. */
 /** "45 s", "3 min", "2 h". */
@@ -30,7 +31,7 @@ function RulesSettings() {
   if (!latestJobId || !job.data) {
     return (
       <Empty description="Rules are previewed against your connections. Import a connections file first.">
-        <Link to="/?import=csv">Import data</Link>
+        <Link to="/settings?tab=imports&import=csv">Import data</Link>
       </Empty>
     );
   }
@@ -90,23 +91,16 @@ function AssistantSettings() {
   );
 }
 
-/** Settings only: how ConnectIQ classifies people, and the optional assistant. Imports live on the Dashboard. */
+/** Imports, how ConnectIQ classifies people, and the optional assistant. Reached from the account menu. */
 export function SettingsPage() {
-  const [params, setParams] = useSearchParams();
-  const tab = params.get("tab") === "assistant" ? "assistant" : "rules";
   return (
-    <Space direction="vertical" size="middle" style={{ width: "100%" }}>
-      <PageHeader path="/settings" />
-      <Card size="small">
-        <Tabs
-          activeKey={tab}
-          onChange={(key) => setParams(key === "rules" ? {} : { tab: key }, { replace: true })}
-          items={[
-            { key: "rules", label: "Rules and categories", children: <RulesSettings /> },
-            { key: "assistant", label: "Assistant and research", children: <AssistantSettings /> },
-          ]}
-        />
-      </Card>
-    </Space>
+    <TabbedPage
+      path="/settings"
+      tabs={[
+        { key: "imports", label: "Imports", content: <ImportsSection /> },
+        { key: "rules", label: "Rules and categories", content: <Card size="small"><RulesSettings /></Card> },
+        { key: "assistant", label: "Assistant and research", content: <Card size="small"><AssistantSettings /></Card> },
+      ]}
+    />
   );
 }

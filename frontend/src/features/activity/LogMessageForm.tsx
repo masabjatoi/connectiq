@@ -20,7 +20,7 @@ interface Values {
 
 /**
  * Record an email or LinkedIn message you already sent or received. It joins that person's outreach thread, so
- * follow-ups and "who did I contact this week" pick it up. ConnectIQ sends nothing.
+ * Conversations and "who did I contact this week" pick it up. ConnectIQ sends nothing.
  */
 export function LogMessageForm({ open, onClose, contact: preset }: { open: boolean; onClose: () => void; contact?: Ref | null }) {
   const { message } = App.useApp();
@@ -51,7 +51,7 @@ export function LogMessageForm({ open, onClose, contact: preset }: { open: boole
       }),
     onSuccess: () => {
       message.success("Logged");
-      for (const k of ["work", "activity-log", "activity-report", "outreach", "follow-ups", "contact-outreach", "dashboard"]) void qc.invalidateQueries({ queryKey: [k] });
+      for (const k of ["work", "activity-log", "activity-report", "outreach", "inbox", "contact-outreach", "dashboard"]) void qc.invalidateQueries({ queryKey: [k] });
       onClose();
     },
     onError: (e) => message.error(e instanceof ApiError ? e.message : "It couldn't be logged."),

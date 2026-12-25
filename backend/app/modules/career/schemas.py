@@ -248,6 +248,19 @@ class ItemUpdate(_ItemFields):
     pass
 
 
+class MediaRef(BaseModel):
+    id: uuid.UUID
+    role: str  # avatar | image | link
+
+
+class PostsStatus(BaseModel):
+    """Whether your saved posts' text and pictures have been collected."""
+
+    missing: int
+    ready: bool
+    run_id: uuid.UUID | None
+
+
 class ItemOut(BaseModel):
     id: uuid.UUID
     kind: str
@@ -262,10 +275,18 @@ class ItemOut(BaseModel):
     company: Ref | None
     opportunity: Ref | None
     data: dict[str, Any]
+    body: str | None  # a LinkedIn post's own text
+    content_status: str | None  # null: not looked up yet
+    media: list[MediaRef]
     created_at: datetime
 
     @classmethod
-    def build(cls, i: SavedItem, refs: dict[str, dict[uuid.UUID, str]]) -> "ItemOut":
+    def build(
+        cls,
+        i: SavedItem,
+        refs: dict[str, dict[uuid.UUID, str]],
+        media: dict[uuid.UUID, list[MediaRef]] | None = None,
+    ) -> "ItemOut":
         def ref(kind: str, id_: uuid.UUID | None) -> Ref | None:
             return Ref(id=id_, name=refs[kind].get(id_, "")) if id_ else None
 
@@ -283,6 +304,9 @@ class ItemOut(BaseModel):
             company=ref("company", i.company_id),
             opportunity=ref("opportunity", i.opportunity_id),
             data=i.data or {},
+            body=i.body,
+            content_status=i.content_status,
+            media=(media or {}).get(i.id, []),
             created_at=i.created_at,
         )
 

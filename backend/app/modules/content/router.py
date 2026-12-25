@@ -28,6 +28,8 @@ from app.modules.content.schemas import (
     PostUpdate,
     RevisionOut,
 )
+from app.modules.events.service import emit
+from app.modules.linkedin import publishing
 
 router = APIRouter(prefix="/api/v1", tags=["content"])
 
@@ -166,6 +168,8 @@ def update(
     if "status" in changes and changes["status"] is None:
         raise UnprocessableError("content.status", "Pick a status.")
     service.update(db, user.id, post_id, changes, source=body.source, note=body.revision_note)
+    publishing.follow_post(db, user.id, post_id)
+    emit(db, user.id, "content.updated", {"post_id": str(post_id)})
     return _detail(db, user.id, post_id, _today(today))
 
 
@@ -178,6 +182,7 @@ def restore(
     db: Session = Depends(get_session),
 ) -> PostDetail:
     service.restore(db, user.id, post_id, revision_id)
+    publishing.follow_post(db, user.id, post_id)
     return _detail(db, user.id, post_id, _today(today))
 
 

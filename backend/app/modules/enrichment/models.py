@@ -29,7 +29,7 @@ from app.db.base import Base, IdMixin
 from app.modules.contacts.models import FACT_STATUSES, SOURCES
 
 COMPANY_FIELDS = ("industry", "hq_country", "website", "size_band", "description")
-RUN_KINDS = ("company_research", "profile_lookup")
+RUN_KINDS = ("company_research", "profile_lookup", "saved_posts")
 RUN_STATUSES = ("queued", "processing", "completed", "failed", "stopped")
 
 
@@ -70,7 +70,7 @@ class CompanyFact(IdMixin, Base):
 
 
 class EnrichmentRun(IdMixin, Base):
-    """A background run (company research or profile lookup): what it works through, how far it got, why it stopped."""
+    """A background run (company research, profile lookup, saved posts): what it works through, how far it got, why it stopped."""
 
     __tablename__ = "enrichment_runs"
     __table_args__ = (
@@ -83,7 +83,7 @@ class EnrichmentRun(IdMixin, Base):
     kind: Mapped[str] = mapped_column(Text, default="company_research", server_default="company_research")
     status: Mapped[str] = mapped_column(Text, default="queued", server_default="queued")
     use_web: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
-    # The companies (company research) or contacts (profile lookup) the run works through, in order.
+    # The companies, contacts (profile lookup) or saved items (saved posts) the run works through, in order.
     item_ids: Mapped[list[str]] = mapped_column(JSONB, server_default=text("'[]'"))
     total: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     processed: Mapped[int] = mapped_column(Integer, default=0, server_default="0")

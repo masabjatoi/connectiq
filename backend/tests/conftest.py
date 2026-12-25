@@ -9,7 +9,7 @@ def _env(name: str, default: str) -> str:
 
 # Point the app at the test database and a separate Redis database before any app module reads settings.
 _BASE_URL = _env("DATABASE_URL", "postgresql+psycopg://connectiq:connectiq@localhost:5432/connectiq")
-TEST_DB = "connectiq_test"
+TEST_DB = _env("TEST_DATABASE_NAME", "connectiq_test")  # one per shard when shards run side by side
 os.environ["DATABASE_URL"] = _BASE_URL.rsplit("/", 1)[0] + f"/{TEST_DB}"
 os.environ["REDIS_URL"] = _env(
     "TEST_REDIS_URL", _env("REDIS_URL", "redis://localhost:6379/0").rsplit("/", 1)[0] + "/15"
@@ -33,6 +33,11 @@ from app.db.session import get_engine
 from app.main import app
 
 TABLES = [
+    "linkedin_publication_events",
+    "linkedin_publications",
+    "linkedin_accounts",
+    "extension_installations",
+    "app_events",
     "content_revisions",
     "content_posts",
     "enrichment_runs",
@@ -41,6 +46,7 @@ TABLES = [
     "usage_events",
     "ranking_feedback",
     "interview_stages",
+    "saved_media",
     "saved_items",
     "outreach_messages",
     "outreach_records",
@@ -92,11 +98,36 @@ def _database() -> Iterator[None]:
     get_engine().dispose()
 
 
+@pytest.fixture(scope="session")
+def _wiped(_database: None) -> list[str]:
+    """TABLES and every table that refers to them, directly or not: what TRUNCATE ... CASCADE would empty."""
+    with get_engine().connect() as conn:
+        return list(
+            conn.scalars(
+                text(
+                    "WITH RECURSIVE t(oid) AS ("
+                    " SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace"
+                    " WHERE n.nspname = 'public' AND c.relname = ANY(:names)"
+                    " UNION SELECT k.conrelid FROM pg_constraint k JOIN t ON k.confrelid = t.oid"
+                    " WHERE k.contype = 'f') SELECT oid::regclass::text FROM t ORDER BY 1"
+                ),
+                {"names": TABLES},
+            )
+        )
+
+
 @pytest.fixture(autouse=True)
-def _clean() -> Iterator[None]:
+def _clean(_wiped: list[str]) -> Iterator[None]:
+    """Empties only the tables a test used. TRUNCATE rewrites every table's files, about a second each time."""
     yield
     with get_engine().begin() as conn:
-        conn.execute(text(f"TRUNCATE {', '.join(TABLES)} CASCADE"))
+        used = conn.scalars(
+            text(" UNION ALL ".join(f"SELECT '{t}' WHERE EXISTS (SELECT 1 FROM {t})" for t in _wiped))
+        ).all()
+        # All of them go, so the order (foreign keys) doesn't matter.
+        conn.execute(text("SET LOCAL session_replication_role = replica"))
+        for t in used:
+            conn.execute(text(f"DELETE FROM {t}"))
     get_redis().flushdb()
     tasks.set_sender_for_tests(None)
 

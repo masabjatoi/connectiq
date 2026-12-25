@@ -39,17 +39,26 @@ def upgrade() -> None:
         sa.Column("match", sa.Text(), nullable=False),
         sa.Column("phrase", sa.Text(), nullable=False),
         sa.Column("phrase_key", sa.Text(), nullable=False),
-        sa.Column("add_categories", postgresql.ARRAY(sa.Text()), server_default=sa.text("'{}'"), nullable=False),
-        sa.Column("remove_categories", postgresql.ARRAY(sa.Text()), server_default=sa.text("'{}'"), nullable=False),
+        sa.Column(
+            "add_categories", postgresql.ARRAY(sa.Text()), server_default=sa.text("'{}'"), nullable=False
+        ),
+        sa.Column(
+            "remove_categories", postgresql.ARRAY(sa.Text()), server_default=sa.text("'{}'"), nullable=False
+        ),
         sa.Column("level", sa.Text(), nullable=True),
         *_timestamps(),
         sa.CheckConstraint("kind in ('category','seniority')", name=op.f("ck_classification_rules_kind")),
         sa.CheckConstraint("match in ('contains','exact')", name=op.f("ck_classification_rules_match")),
         sa.ForeignKeyConstraint(
-            ["owner_id"], ["users.id"], name=op.f("fk_classification_rules_owner_id_users"), ondelete="CASCADE"
+            ["owner_id"],
+            ["users.id"],
+            name=op.f("fk_classification_rules_owner_id_users"),
+            ondelete="CASCADE",
         ),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_classification_rules")),
-        sa.UniqueConstraint("owner_id", "kind", "match", "phrase_key", name="uq_classification_rules_owner_phrase"),
+        sa.UniqueConstraint(
+            "owner_id", "kind", "match", "phrase_key", name="uq_classification_rules_owner_phrase"
+        ),
     )
     op.create_index(op.f("ix_classification_rules_owner_id"), "classification_rules", ["owner_id"])
     op.create_table(
@@ -77,11 +86,16 @@ def _backfill_company_key() -> None:
     from app.modules.connections.normalize import company_key  # a pure function, no settings or database
 
     bind = op.get_bind()
-    names = bind.execute(sa.text("SELECT DISTINCT company FROM connections WHERE company IS NOT NULL")).scalars().all()
+    names = (
+        bind.execute(sa.text("SELECT DISTINCT company FROM connections WHERE company IS NOT NULL"))
+        .scalars()
+        .all()
+    )
     pairs = [{"c": name, "k": company_key(name)} for name in names]
     for start in range(0, len(pairs), BATCH):
         bind.execute(
-            sa.text("UPDATE connections SET company_key = :k WHERE company = :c"), pairs[start : start + BATCH]
+            sa.text("UPDATE connections SET company_key = :k WHERE company = :c"),
+            pairs[start : start + BATCH],
         )
 
 
@@ -104,7 +118,9 @@ def downgrade() -> None:
         " WHERE cardinality(categories) = 0"
     )
     op.execute("UPDATE connections SET categories = ARRAY['other'] WHERE cardinality(categories) = 0")
-    op.execute("UPDATE connections SET auto_categories = ARRAY['other'] WHERE cardinality(auto_categories) = 0")
+    op.execute(
+        "UPDATE connections SET auto_categories = ARRAY['other'] WHERE cardinality(auto_categories) = 0"
+    )
     op.drop_index("ix_connections_job_company_key", table_name="connections")
     op.drop_column("connections", "company_key")
     op.drop_column("users", "rules_revision")

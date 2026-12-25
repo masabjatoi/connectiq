@@ -107,7 +107,7 @@ def test_sent_reply_and_history(user_client: TestClient, sent: list[Any]) -> Non
     assert r.status_code == 200, r.text
     after = _get(user_client, o["id"])
     assert after["status"] == "awaiting_response" and after["follow_up_count"] == 0
-    assert after["next_follow_up_on"] == (when.date() + timedelta(days=5)).isoformat()
+    assert after["next_follow_up_on"] is None and after["unanswered"] is True  # nothing is scheduled for you
     # The contact history (Phase 5) has it, and the person is now "contacted".
     assert _count("SELECT count(*) FROM contact_events WHERE direction = 'outbound'") == 1
     assert _count("SELECT count(*) FROM people WHERE status = 'contacted'") == 1
@@ -136,32 +136,63 @@ def test_sent_reply_and_history(user_client: TestClient, sent: list[Any]) -> Non
     assert dash["outreach_people_contacted"] == 1 and dash["response_rate"] == 1.0
 
 
-def test_follow_up_schedule_and_due(user_client: TestClient, sent: list[Any]) -> None:
+def test_writing_again_needs_a_reason(user_client: TestClient, sent: list[Any]) -> None:
     ids = _ids(user_client)
     o = _create(user_client, ids["Fiona Founder"], purpose="collaboration")
-    mid = _write(user_client, o, "Hi Fiona, would you be open to a short call about collaborating?")
-    _send(user_client, o["id"], mid, datetime.now(UTC) - timedelta(days=6))
-    due = _get(user_client, o["id"])
-    assert due["effective_status"] == "follow_up_due" and due["status"] == "awaiting_response"
-    assert due["next_step"].startswith("Send follow-up 1")
+    mid = _write(user_client, o, "Hi Fiona, which part of onboarding takes your team longest?")
+    _send(user_client, o["id"], mid, datetime.now(UTC) - timedelta(days=60))
+    quiet = _get(user_client, o["id"])
+    assert quiet["effective_status"] == "awaiting_response" and quiet["next_step"].startswith("Nothing to do")
+    fu = user_client.get(f"{API}/follow-ups", params=T).json()
+    assert not fu["overdue"] and not fu["today"] and not fu["upcoming"]
 
+    # No draft, no date and no new outreach while they haven't answered, unless you say why.
+    refused = user_client.post(f"{API}/outreach/{o['id']}/drafts", params=T, json={"body": "Any news?"})
+    assert refused.status_code == 409 and refused.json()["error"]["code"] == "outreach.unanswered"
+    other = {"contact_id": ids["Fiona Founder"], "purpose": "job"}
+    again = user_client.post(f"{API}/outreach", params=T, json=other)
+    assert again.status_code == 409 and again.json()["error"]["code"] == "outreach.unanswered"
+    patch = f"{API}/outreach/{o['id']}"
+    dated = user_client.patch(patch, params=T, json={"next_follow_up_on": TODAY.isoformat()})
+    assert dated.status_code == 422 and dated.json()["error"]["code"] == "outreach.follow_up_reason"
+
+    reason = "Her talk last week answered my question"
+    planned = user_client.patch(
+        patch, params=T, json={"next_follow_up_on": TODAY.isoformat(), "follow_up_reason": reason}
+    )
+    assert planned.status_code == 200, planned.text
+    assert planned.json()["effective_status"] == "follow_up_due" and reason in planned.json()["next_step"]
     listed = user_client.get(f"{API}/outreach", params={**T, "status": "follow_up_due"}).json()
     assert listed["total"] == 1 and listed["counts"]["follow_up_due"] == 1
     fu = user_client.get(f"{API}/follow-ups", params=T).json()
-    assert [f["outreach_id"] for f in fu["overdue"]] == [o["id"]]
+    assert [f["outreach_id"] for f in fu["today"]] == [o["id"]]
 
-    # A follow-up draft comes from the follow-up template; sending it counts and pushes the date out.
     draft = user_client.post(f"{API}/outreach/{o['id']}/drafts", params=T, json={}).json()
-    assert "following up" in draft["body"]
+    assert reason in draft["body"]
     r = user_client.put(
-        f"{API}/outreach/{o['id']}/messages/{draft['id']}", json={"body": "Hi Fiona, following up."}
+        f"{API}/outreach/{o['id']}/messages/{draft['id']}", json={"body": "Hi Fiona, your talk helped."}
     )
     assert r.status_code == 200
     _send(user_client, o["id"], draft["id"])
     later = _get(user_client, o["id"])
-    assert later["follow_up_count"] == 1
-    assert later["next_follow_up_on"] == (date.today() + timedelta(days=7)).isoformat()
-    assert later["effective_status"] == "awaiting_response"
+    # The reason is used up: a third message would need another one.
+    assert later["follow_up_count"] == 1 and later["follow_up_reason"] is None
+    assert later["next_follow_up_on"] is None and later["effective_status"] == "awaiting_response"
+
+
+def test_clearing_a_plan_to_write_again(user_client: TestClient, sent: list[Any]) -> None:
+    ids = _ids(user_client)
+    o = _create(user_client, ids["Rita Recruiter"])
+    patch = f"{API}/outreach/{o['id']}"
+    plan = {"next_follow_up_on": TODAY.isoformat(), "follow_up_reason": "Role opens"}
+    assert user_client.patch(patch, params=T, json=plan).status_code == 200
+    # Moving the date keeps the reason; clearing the date clears both.
+    moved = user_client.patch(
+        patch, params=T, json={"next_follow_up_on": (TODAY + timedelta(days=9)).isoformat()}
+    )
+    assert moved.status_code == 200 and moved.json()["follow_up_reason"] == "Role opens"
+    cleared = user_client.patch(patch, params=T, json={"clear_follow_up": True}).json()
+    assert cleared["next_follow_up_on"] is None and cleared["follow_up_reason"] is None
 
 
 def test_do_not_contact_blocks_outreach(user_client: TestClient, sent: list[Any]) -> None:

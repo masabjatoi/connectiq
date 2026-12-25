@@ -107,14 +107,14 @@ def test_logging_messages_reuses_the_open_outreach(user_client: TestClient) -> N
     assert first.status_code == 201, first.text
     o = first.json()
     assert o["status"] == "awaiting_response" and o["channel"] == "email"
-    assert o["next_follow_up_on"] == (TODAY_D + timedelta(days=5)).isoformat()
+    assert o["next_follow_up_on"] is None
     sent = [m for m in o["messages"] if m["state"] == "sent"]
     assert len(sent) == 1 and sent[0]["approved_at"] and sent[0]["subject"] == "Hello"
 
-    # A second email for the same purpose lands in the same thread, as a follow-up.
+    # A second email for the same purpose lands in the same thread. Nothing is ever scheduled by itself.
     again = user_client.post(f"{API}/outreach/log", params=T, json={**body, "body": "Following up"}).json()
     assert again["id"] == o["id"] and again["follow_up_count"] == 1
-    assert again["next_follow_up_on"] == (TODAY_D + timedelta(days=7)).isoformat()
+    assert again["next_follow_up_on"] is None
 
     reply = user_client.post(
         f"{API}/outreach/log",
@@ -213,8 +213,9 @@ def test_work_view_spans_activities_outreach_and_opportunities(user_client: Test
     assert ("opportunity", s["interviewing"]["id"]) in overdue
     item = next(i for i in sections["overdue"]["items"] if i["id"] == s["interviewing"]["id"])
     assert item["status"] == "follow_up_due" and item["title"].startswith("Send take-home")
-    upcoming = {i["id"]: i for i in sections["upcoming"]["items"]}
-    assert upcoming[s["outreach"]["id"]]["date_label"] == "Follow up"
+    # A message you sent just waits: it never turns into a task by itself.
+    assert s["outreach"]["id"] in {i["id"] for i in sections["waiting"]["items"]}
+    assert s["outreach"]["id"] not in {i["id"] for i in sections["upcoming"]["items"]}
     assert s["applied"]["id"] in {i["id"] for i in sections["waiting"]["items"]}
     assert s["planned"]["id"] in {i["id"] for i in sections["planned"]["items"]}
     assert sections["today"]["total"] == 0

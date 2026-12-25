@@ -166,8 +166,8 @@ export function PersonDrawer({ jobId, connection, options, onClose, onChanged }:
                 </Form.Item>
               </Col>
               <Col span={12}>
-                <Form.Item name="next_follow_up" label="Next follow-up">
-                  <DatePicker style={{ width: "100%" }} aria-label="Next follow-up" />
+                <Form.Item name="next_follow_up" label="Remind me on">
+                  <DatePicker style={{ width: "100%" }} aria-label="Remind me on" />
                 </Form.Item>
               </Col>
               <Col span={12}>
@@ -200,7 +200,7 @@ export function PersonDrawer({ jobId, connection, options, onClose, onChanged }:
               {person.data.saved && (
                 <Popconfirm
                   title="Delete everything saved about this person?"
-                  description="Notes, status, tags, follow-up and the contact history. This can't be undone."
+                  description="Notes, status, tags, reminder and the contact history. This can't be undone."
                   okText="Delete"
                   okButtonProps={{ danger: true }}
                   onConfirm={() => forget.mutate()}

@@ -25,6 +25,7 @@ from app.modules.contacts.schemas import (
     ImportBatchOut,
 )
 from app.modules.enrichment import geo
+from app.modules.events.service import emit
 
 router = APIRouter(prefix="/api/v1", tags=["contacts"])
 
@@ -127,6 +128,7 @@ def add_fact(
     """Record your value for a field (or "not known"). It outranks imported and inferred values from now on;
     a newer import that disagrees is shown as a conflict for you to decide, never applied silently."""
     service.add_fact(db, user.id, contact_id, body)
+    emit(db, user.id, "contact.updated", {"contact_id": str(contact_id)})
     return service.contact_detail(db, user.id, contact_id)
 
 
@@ -139,6 +141,7 @@ def undo_field(
 ) -> Response:
     """Withdraw your values for a field. It falls back to the next strongest source."""
     service.undo_field(db, user.id, contact_id, field)
+    emit(db, user.id, "contact.updated", {"contact_id": str(contact_id)})
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

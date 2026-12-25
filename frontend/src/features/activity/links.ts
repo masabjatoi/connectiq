@@ -21,7 +21,7 @@ export function recordLink(type: string, id: string, contactId?: string | null):
       return contactId ? `/connections/${contactId}` : "/connections";
     case "activity":
     default:
-      return `/activity?open=${id}`;
+      return `/analytics?tab=history&open=${id}`;
   }
 }
 

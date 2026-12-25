@@ -1,32 +1,81 @@
-import { DeleteOutlined, LinkOutlined, PlusOutlined } from "@ant-design/icons";
+import { PlusOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, App as AntApp, Button, Col, Empty, Form, Input, List, Modal, Popconfirm, Row, Select, Space, Switch, Tag, Typography } from "antd";
-import dayjs from "dayjs";
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Alert, App as AntApp, Button, Empty, Input, Pagination, Segmented, Skeleton, Space } from "antd";
+import { useEffect, useRef, useState } from "react";
 
-import { ApiError, api } from "../../api/client";
-import type { SavedItem, SavedItemInput } from "../../api/types";
-import { RecordSelect } from "../../components/RecordSelect";
-import { SOURCE_LABEL, labelOf } from "./labels";
+import { api } from "../../api/client";
+import type { SavedItem, SavedItemQuery } from "../../api/types";
 import { PageHeader } from "../../components/PageHeader";
+import { count } from "../../lib/plural";
+import { PostCard } from "./PostCard";
+import { SavedItemModal } from "./SavedItemModal";
+import { TrackOpportunityModal } from "./TrackOpportunityModal";
+
+const SHOWS: { value: string; label: string; query: SavedItemQuery }[] = [
+  { value: "all", label: "Everything", query: {} },
+  { value: "posts", label: "Posts", query: { kind: "post" } },
+  { value: "hiring", label: "Hiring", query: { hiring: true } },
+  { value: "research", label: "Research", query: { kind: "research" } },
+  { value: "notes", label: "Notes", query: { kind: "note" } },
+];
+const PAGE_SIZE = 10;
+
+/** Posts LinkedIn's export gave only as links: offer to fetch what they say, and show when that's running. */
+function FillIn() {
+  const queryClient = useQueryClient();
+  const { message } = AntApp.useApp();
+  const status = useQuery({ queryKey: ["saved-posts-status"], queryFn: api.savedPostsStatus, refetchInterval: (q) => (q.state.data?.run_id ? 5000 : false) });
+  const collect = useMutation({
+    mutationFn: api.collectSavedPosts,
+    onSuccess: (s) => queryClient.setQueryData(["saved-posts-status"], s),
+    onError: (e) => message.error(e.message),
+  });
+  const running = !!status.data?.run_id;
+  const missing = status.data?.missing;
+  const before = useRef(missing);
+  useEffect(() => {
+    if (before.current !== undefined && before.current !== missing) void queryClient.invalidateQueries({ queryKey: ["saved-items"] });
+    before.current = missing;
+  }, [missing, queryClient]);
+  if (!status.data || (!missing && !running)) return null;
+  if (running) return <Alert type="info" showIcon message={`Getting the text and pictures of your saved posts. ${count(missing ?? 0, "post")} to go.`} />;
+  return (
+    <Alert
+      type="info"
+      showIcon
+      message={`${count(missing ?? 0, "saved post")} ${missing === 1 ? "has" : "have"} only a link so far`}
+      description={
+        status.data.ready
+          ? "ConnectIQ can get their text, author and pictures through Bright Data, which uses a little of your credit. Only the links are sent."
+          : "To see their text and pictures here, add a Bright Data API key to ConnectIQ's .env file."
+      }
+      action={
+        status.data.ready && (
+          <Button size="small" loading={collect.isPending} onClick={() => collect.mutate()}>
+            Fill them in
+          </Button>
+        )
+      }
+    />
+  );
+}
 
 export function SavedPostsPage() {
-  const [kind, setKind] = useState<string | undefined>();
+  const [show, setShow] = useState("all");
   const [q, setQ] = useState("");
-  const [unread, setUnread] = useState(false);
   const [page, setPage] = useState(1);
   const [editing, setEditing] = useState<SavedItem | "new" | null>(null);
-  const options = useQuery({ queryKey: ["career-options"], queryFn: api.careerOptions, staleTime: Infinity });
+  const [tracking, setTracking] = useState<SavedItem | null>(null);
+  const query = SHOWS.find((s) => s.value === show)?.query ?? {};
   const list = useQuery({
-    queryKey: ["saved-items", kind, q, unread, page],
-    queryFn: () => api.savedItems({ kind, q: q || undefined, unread, page, page_size: 20 }),
+    queryKey: ["saved-items", show, q, page],
+    queryFn: () => api.savedItems({ ...query, q: q || undefined, page, page_size: PAGE_SIZE }),
     placeholderData: (prev) => prev,
   });
-  const filtered = !!(kind || q || unread);
+  const top = useRef<HTMLDivElement>(null);
 
   return (
-    <Space direction="vertical" size="large" style={{ width: "100%" }}>
+    <div className="page-stack" ref={top}>
       <PageHeader
         path="/saved-posts"
         extra={
@@ -35,243 +84,59 @@ export function SavedPostsPage() {
           </Button>
         }
       />
-
+      <FillIn />
       <Space wrap>
+        <Segmented
+          value={show}
+          onChange={(v) => {
+            setShow(v);
+            setPage(1);
+          }}
+          options={SHOWS.map(({ value, label }) => ({ value, label }))}
+        />
         <Input.Search
-          placeholder="Search titles, notes and links"
+          placeholder="Search posts, people and your notes"
           allowClear
-          style={{ width: 320 }}
+          style={{ width: 320, maxWidth: "100%" }}
           onSearch={(v) => {
             setQ(v.trim());
             setPage(1);
           }}
         />
-        <Select
-          allowClear
-          placeholder="Any kind"
-          style={{ width: 180 }}
-          value={kind}
-          onChange={(v) => {
-            setKind(v);
-            setPage(1);
-          }}
-          options={(options.data?.item_kinds ?? []).map((k) => ({ value: k.key, label: k.label }))}
-        />
-        <Space>
-          <Switch
-            checked={unread}
-            onChange={(v) => {
-              setUnread(v);
-              setPage(1);
-            }}
-          />
-          <Typography.Text>No notes yet</Typography.Text>
-        </Space>
       </Space>
 
       {list.isError ? (
         <Alert type="error" showIcon message="Saved items couldn't be loaded." description={list.error.message} />
-      ) : list.data && list.data.total === 0 && !filtered ? (
-        <Empty description="Nothing saved yet. Add a link or a note, import your LinkedIn archive from the Dashboard to bring in your saved posts, or research a person from their page." />
-      ) : (
-        <List
-          loading={list.isFetching && !list.data}
-          dataSource={list.data?.items ?? []}
-          pagination={{ current: page, pageSize: 20, total: list.data?.total ?? 0, showSizeChanger: false, onChange: setPage }}
-          renderItem={(it) => (
-            <List.Item
-              style={{ cursor: "pointer" }}
-              onClick={() => setEditing(it)}
-              actions={[
-                it.url ? (
-                  <a key="open" href={it.url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>
-                    <LinkOutlined /> Open
-                  </a>
-                ) : null,
-              ].filter(Boolean)}
-            >
-              <List.Item.Meta
-                title={
-                  <Space size={8} wrap>
-                    <Typography.Text strong>{it.title ?? (it.kind === "post" ? "Saved LinkedIn post" : "Untitled")}</Typography.Text>
-                    <Tag>{labelOf(options.data?.item_kinds, it.kind)}</Tag>
-                  </Space>
-                }
-                description={
-                  <Space direction="vertical" size={4} style={{ width: "100%" }}>
-                    {(it.notes || it.summary) && (
-                      <Typography.Paragraph ellipsis={{ rows: 2 }} style={{ margin: 0 }}>
-                        {it.notes ?? it.summary}
-                      </Typography.Paragraph>
-                    )}
-                    <Typography.Text type="secondary" style={{ fontSize: 12, fontVariantNumeric: "tabular-nums" }}>
-                      {[
-                        it.saved_at ? dayjs(it.saved_at).format("YYYY-MM-DD") : null,
-                        SOURCE_LABEL[it.source],
-                        it.contact?.name,
-                        it.company?.name,
-                        it.opportunity?.name,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </Typography.Text>
-                  </Space>
-                }
-              />
-            </List.Item>
-          )}
+      ) : !list.data ? (
+        <Skeleton active avatar />
+      ) : list.data.total === 0 ? (
+        <Empty
+          description={
+            show !== "all" || q
+              ? "Nothing saved matches."
+              : "Nothing saved yet. Save a post with the ConnectIQ extension, add a link here, or import your LinkedIn archive (Settings, Imports)."
+          }
         />
+      ) : (
+        <div className="post-feed">
+          {list.data.items.map((it) => (
+            <PostCard key={it.id} item={it} onEdit={() => setEditing(it)} onTrack={() => setTracking(it)} />
+          ))}
+          <Pagination
+            current={page}
+            pageSize={PAGE_SIZE}
+            total={list.data.total}
+            showSizeChanger={false}
+            hideOnSinglePage
+            onChange={(p) => {
+              setPage(p);
+              top.current?.scrollIntoView();
+            }}
+          />
+        </div>
       )}
-      <ItemModal item={editing} onClose={() => setEditing(null)} />
-    </Space>
-  );
-}
-
-function ItemModal({ item, onClose }: { item: SavedItem | "new" | null; onClose: () => void }) {
-  const queryClient = useQueryClient();
-  const { message } = AntApp.useApp();
-  const [form] = Form.useForm<SavedItemInput>();
-  const options = useQuery({ queryKey: ["career-options"], queryFn: api.careerOptions, staleTime: Infinity });
-  const existing = item && item !== "new" ? item : null;
-  const refresh = () => {
-    for (const key of ["saved-items", "dashboard"]) void queryClient.invalidateQueries({ queryKey: [key] });
-  };
-  const save = useMutation({
-    mutationFn: (v: SavedItemInput) => (existing ? api.updateSavedItem(existing.id, v) : api.createSavedItem(v)),
-    onSuccess: () => {
-      refresh();
-      message.success("Saved");
-      onClose();
-    },
-    onError: (e) => message.error(e instanceof ApiError && e.code === "career.item_exists" ? "You already saved this link." : e.message),
-  });
-  const remove = useMutation({
-    mutationFn: () => api.deleteSavedItem(existing?.id as string),
-    onSuccess: () => {
-      refresh();
-      onClose();
-    },
-    onError: (e) => message.error(e.message),
-  });
-  const research = existing?.kind === "research" ? existing.data : null;
-  return (
-    <Modal
-      open={!!item}
-      onCancel={onClose}
-      width={680}
-      destroyOnClose
-      title={existing ? "Saved item" : "Add a link or a note"}
-      afterOpenChange={(open) => {
-        if (!open) return;
-        form.setFieldsValue(
-          existing
-            ? {
-                kind: existing.kind,
-                title: existing.title,
-                url: existing.url,
-                author: existing.author,
-                summary: existing.summary,
-                notes: existing.notes,
-                contact_id: existing.contact?.id ?? null,
-                company_id: existing.company?.id ?? null,
-                opportunity_id: existing.opportunity?.id ?? null,
-              }
-            : { kind: "post" },
-        );
-      }}
-      footer={
-        <Space style={{ width: "100%", justifyContent: "space-between" }}>
-          {existing ? (
-            <Popconfirm title="Delete this item?" okText="Delete" okButtonProps={{ danger: true }} onConfirm={() => remove.mutate()}>
-              <Button danger icon={<DeleteOutlined />}>
-                Delete
-              </Button>
-            </Popconfirm>
-          ) : (
-            <span />
-          )}
-          <Space>
-            <Button onClick={onClose}>Cancel</Button>
-            <Button type="primary" loading={save.isPending} onClick={() => form.submit()}>
-              Save
-            </Button>
-          </Space>
-        </Space>
-      }
-    >
-      <Form form={form} layout="vertical" onFinish={(v) => save.mutate(v)} requiredMark={false}>
-        <Row gutter={16}>
-          <Col span={8}>
-            <Form.Item name="kind" label="Kind">
-              <Select options={(options.data?.item_kinds ?? []).map((k) => ({ value: k.key, label: k.label }))} />
-            </Form.Item>
-          </Col>
-          <Col span={16}>
-            <Form.Item name="url" label="Link" rules={[{ type: "url", message: "Use a full link, starting with https://" }]}>
-              <Input placeholder="https://" maxLength={2000} />
-            </Form.Item>
-          </Col>
-          <Col span={16}>
-            <Form.Item name="title" label="Title">
-              <Input maxLength={300} />
-            </Form.Item>
-          </Col>
-          <Col span={8}>
-            <Form.Item name="author" label="Author">
-              <Input maxLength={200} />
-            </Form.Item>
-          </Col>
-        </Row>
-        <Form.Item name="notes" label="Your notes" extra="What it says, why you kept it, what to do with it">
-          <Input.TextArea autoSize={{ minRows: 3, maxRows: 10 }} maxLength={8000} />
-        </Form.Item>
-        {(existing?.summary || existing?.kind === "research") && (
-          <Form.Item name="summary" label={research ? "Research summary" : "Summary"}>
-            <Input.TextArea autoSize={{ minRows: 3, maxRows: 12 }} maxLength={8000} />
-          </Form.Item>
-        )}
-        {research?.sources && research.sources.length > 0 && (
-          <Form.Item label="Sources the summary cites">
-            <ol style={{ margin: 0, paddingInlineStart: 20 }}>
-              {research.sources.map((s) => (
-                <li key={s.url}>
-                  <a href={s.url} target="_blank" rel="noreferrer">
-                    {s.title || s.url}
-                  </a>{" "}
-                  <Typography.Text type="secondary">({s.about})</Typography.Text>
-                </li>
-              ))}
-            </ol>
-            {research.queries && (
-              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                Searched: {research.queries.join("; ")}
-              </Typography.Text>
-            )}
-          </Form.Item>
-        )}
-        <Row gutter={16}>
-          <Col span={8}>
-            <Form.Item name="contact_id" label="Person">
-              <RecordSelect kind="contact" current={existing?.contact} width="100%" />
-            </Form.Item>
-          </Col>
-          <Col span={8}>
-            <Form.Item name="company_id" label="Company">
-              <RecordSelect kind="company" current={existing?.company} width="100%" />
-            </Form.Item>
-          </Col>
-          <Col span={8}>
-            <Form.Item name="opportunity_id" label="Opportunity">
-              <RecordSelect kind="opportunity" current={existing?.opportunity} width="100%" />
-            </Form.Item>
-          </Col>
-        </Row>
-        {existing?.contact && (
-          <Link to={`/connections/${existing.contact.id}`} onClick={onClose}>
-            Open {existing.contact.name}
-          </Link>
-        )}
-      </Form>
-    </Modal>
+      <SavedItemModal item={editing} onClose={() => setEditing(null)} />
+      <TrackOpportunityModal item={tracking} onClose={() => setTracking(null)} />
+    </div>
   );
 }

@@ -6,7 +6,7 @@
 - `interview_stages`: the steps of one application, in order.
 - `resume_versions`: the resumes you use, so each application records which one went out.
 - `saved_items`: saved LinkedIn posts, articles, job posts and research notes, linkable to a person, a company, an
-  opportunity or an outreach. Research results are kept here too, so a person is only researched again on request.
+  opportunity or an outreach. `saved_media` holds a saved post's pictures. Research results are kept here too, so a person is only researched again on request.
 
 Records imported from the LinkedIn archive carry an `external_key` (the LinkedIn job or post id), unique per owner,
 so importing the same archive again adds nothing twice.
@@ -16,7 +16,19 @@ import uuid
 from datetime import date, datetime
 from typing import Any
 
-from sqlalchemy import Boolean, CheckConstraint, Date, DateTime, ForeignKey, Index, Integer, Text, text
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    Date,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    LargeBinary,
+    Text,
+    UniqueConstraint,
+    text,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -169,6 +181,10 @@ class InterviewStage(IdMixin, TimestampMixin, Base):
     notes: Mapped[str | None] = mapped_column(Text)
 
 
+CONTENT_STATUSES = ("collected", "unavailable")
+MEDIA_ROLES = ("avatar", "image", "link")
+
+
 class SavedItem(IdMixin, TimestampMixin, Base):
     __tablename__ = "saved_items"
     __table_args__ = (
@@ -182,6 +198,7 @@ class SavedItem(IdMixin, TimestampMixin, Base):
         Index("ix_saved_items_owner_saved_at", "owner_id", "saved_at"),
         CheckConstraint(_in("kind", ITEM_KIND_KEYS), name="kind"),
         CheckConstraint(_in("source", SOURCES), name="source"),
+        CheckConstraint(_in("content_status", CONTENT_STATUSES), name="content_status"),
     )
 
     owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
@@ -204,4 +221,25 @@ class SavedItem(IdMixin, TimestampMixin, Base):
         ForeignKey("opportunities.id", ondelete="SET NULL"), index=True
     )
     # For research: the sources and the searches run, so the result can be read later without searching again.
+    # For a LinkedIn post: data["post"] is what's shown around its text (author, likes, link, repost).
     data: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default=text("'{}'"))
+    body: Mapped[str | None] = mapped_column(Text)  # the post's own text
+    content_status: Mapped[str | None] = mapped_column(Text)  # null: not looked up yet
+    content_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class SavedMedia(IdMixin, Base):
+    """A picture of a saved post, kept here so nothing is loaded from LinkedIn when you read it."""
+
+    __tablename__ = "saved_media"
+    __table_args__ = (
+        UniqueConstraint("item_id", "role", "position", name="uq_saved_media_item_role_position"),
+        CheckConstraint(_in("role", MEDIA_ROLES), name="role"),
+    )
+
+    owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    item_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("saved_items.id", ondelete="CASCADE"))
+    role: Mapped[str] = mapped_column(Text)
+    position: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    content_type: Mapped[str] = mapped_column(Text)
+    content: Mapped[bytes] = mapped_column(LargeBinary, deferred=True)

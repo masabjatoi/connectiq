@@ -2,6 +2,10 @@
 // on every call, and errors turned into ApiError with the server's code and plain message.
 
 import type {
+  ExtensionInstallation,
+  LinkedInHealth,
+  PairingInfo,
+  Publication,
   ContentCalendar,
   ContentOptions,
   ContentOverview,
@@ -44,7 +48,10 @@ import type {
   SavedItem,
   SavedItemInput,
   SavedItemQuery,
-  FollowUps,
+  InboxPage,
+  InboxShow,
+  InboxThreadDetail,
+  SavedPostsStatus,
   OutreachMessage,
   OutreachOptions,
   OutreachPage,
@@ -98,9 +105,8 @@ import type {
   Upload,
   User,
 } from "./types";
+import { API_BASE, API_CREDENTIALS } from "../lib/apiBase";
 import { resultParams } from "../lib/query";
-
-const BASE = "/api/v1";
 
 export class ApiError extends Error {
   constructor(
@@ -125,7 +131,7 @@ async function request<T>(method: string, path: string, init: { json?: unknown; 
   const query = init.params && init.params.toString() ? `?${init.params.toString()}` : "";
   let response: Response;
   try {
-    response = await fetch(`${BASE}${path}${query}`, { method, headers, body, credentials: "same-origin" });
+    response = await fetch(`${API_BASE}${path}${query}`, { method, headers, body, credentials: API_CREDENTIALS });
   } catch {
     throw new ApiError(0, "network.unreachable", "The server can't be reached. Check that ConnectIQ is running.");
   }
@@ -247,6 +253,24 @@ export const api = {
   improveContentPost: (id: string, instruction: string | null) =>
     request<ContentSuggestion>("POST", `/content/posts/${id}/improve`, { json: { instruction } }),
   deleteContentPost: (id: string) => request<void>("DELETE", `/content/posts/${id}`),
+  // LinkedIn's official API, publishing, and paired browser extensions.
+  linkedin: () => request<LinkedInHealth>("GET", "/integrations/linkedin"),
+  connectLinkedIn: () => request<{ authorize_url: string }>("POST", "/integrations/linkedin/connect"),
+  checkLinkedIn: () => request<LinkedInHealth>("POST", "/integrations/linkedin/check"),
+  disconnectLinkedIn: () => request<void>("DELETE", "/integrations/linkedin"),
+  publications: (page: number, pageSize: number) =>
+    request<Page<Publication>>("GET", "/publications", { params: new URLSearchParams({ page: String(page), page_size: String(pageSize) }) }),
+  postPublications: (postId: string) => request<Publication[]>("GET", `/content/posts/${postId}/publications`),
+  publishPost: (postId: string, scheduledFor: string | null) =>
+    request<Publication>("POST", `/content/posts/${postId}/publications`, { json: { scheduled_for: scheduledFor } }),
+  cancelPublication: (id: string) => request<Publication>("POST", `/publications/${id}/cancel`),
+  retryPublication: (id: string) => request<Publication>("POST", `/publications/${id}/retry`, { json: { scheduled_for: null } }),
+  checkPublication: (id: string, onLinkedIn: boolean, url: string | null) =>
+    request<Publication>("POST", `/publications/${id}/check`, { json: { on_linkedin: onLinkedIn, url } }),
+  extensionInstallations: () => request<ExtensionInstallation[]>("GET", "/extension/installations"),
+  revokeExtension: (id: string) => request<void>("DELETE", `/extension/installations/${id}`),
+  pairing: (id: string) => request<PairingInfo>("GET", `/extension/pairings/${id}`),
+  approvePairing: (id: string, code: string) => request<void>("POST", `/extension/pairings/${id}/approve`, { json: { code } }),
   countries: () => request<Country[]>("GET", "/countries"),
   contact: (id: string) => request<ContactDetail>("GET", `/contacts/${id}`),
   addFact: (id: string, body: FactInput) => request<ContactDetail>("POST", `/contacts/${id}/facts`, { json: body }),
@@ -323,9 +347,9 @@ export const api = {
     return request<OutreachPage>("GET", "/outreach", { params });
   },
   outreach: (today: string, id: string) => request<OutreachRecord>("GET", `/outreach/${id}`, { params: new URLSearchParams({ today }) }),
-  createOutreach: (today: string, body: { contact_id: string; purpose: string; channel?: string; objective_key?: string | null; notes?: string | null; with_draft?: boolean; opportunity_id?: string | null }) =>
+  createOutreach: (today: string, body: { contact_id: string; purpose: string; channel?: string; objective_key?: string | null; notes?: string | null; with_draft?: boolean; opportunity_id?: string | null; reason?: string | null }) =>
     request<OutreachRecord>("POST", "/outreach", { json: body, params: new URLSearchParams({ today }) }),
-  updateOutreach: (today: string, id: string, body: { status?: string; purpose?: string; channel?: string; next_follow_up_on?: string | null; clear_follow_up?: boolean; notes?: string | null; opportunity_id?: string | null }) =>
+  updateOutreach: (today: string, id: string, body: { status?: string; purpose?: string; channel?: string; next_follow_up_on?: string | null; follow_up_reason?: string | null; clear_follow_up?: boolean; notes?: string | null; opportunity_id?: string | null }) =>
     request<OutreachRecord>("PATCH", `/outreach/${id}`, { json: body, params: new URLSearchParams({ today }) }),
   deleteOutreach: (id: string) => request<void>("DELETE", `/outreach/${id}`),
   addDraft: (today: string, id: string, body: string | null) =>
@@ -369,7 +393,8 @@ export const api = {
   },
   logMessage: (today: string, body: LogMessageInput) =>
     request<unknown>("POST", "/outreach/log", { json: body, params: new URLSearchParams({ today }) }),
-  followUps: (today: string) => request<FollowUps>("GET", "/follow-ups", { params: new URLSearchParams({ today }) }),
+  inbox: (q: { show: InboxShow; q?: string; page: number; page_size: number }) => request<InboxPage>("GET", "/inbox", { params: plainParams({ ...q }) }),
+  inboxThread: (key: string) => request<InboxThreadDetail>("GET", `/inbox/${key}`),
   careerOptions: () => request<CareerOptions>("GET", "/career/options"),
   opportunities: (today: string, q: OpportunityQuery) =>
     request<CareerPage>("GET", "/opportunities", { params: plainParams({ today, ...q }) }),
@@ -391,13 +416,16 @@ export const api = {
   savedItems: (q: SavedItemQuery) => request<Page<SavedItem>>("GET", "/saved-items", { params: plainParams({ ...q }) }),
   createSavedItem: (body: SavedItemInput) => request<SavedItem>("POST", "/saved-items", { json: body }),
   updateSavedItem: (id: string, body: SavedItemInput) => request<SavedItem>("PATCH", `/saved-items/${id}`, { json: body }),
+  savedPostsStatus: () => request<SavedPostsStatus>("GET", "/saved-items/posts/status"),
+  collectSavedPosts: () => request<SavedPostsStatus>("POST", "/saved-items/posts/collect"),
+  savedMediaUrl: (id: string) => `${API_BASE}/saved-items/media/${id}`,
   deleteSavedItem: (id: string) => request<void>("DELETE", `/saved-items/${id}`),
   analytics: (today: string, q: { since?: string; until?: string; country?: string }) =>
     request<Analytics>("GET", "/analytics", { params: plainParams({ today, ...q }) }),
   evaluation: (objective: string) => request<Evaluation>("GET", `/priorities/evaluation/${objective}`),
   setFeedback: (objective: string, contactId: string, label: "relevant" | "not_relevant" | null) =>
     request<void>("PUT", `/priorities/feedback/${objective}/${contactId}`, { json: { label } }),
-  exportUrl: (id: string, filters: ResultFilters, sort: SortState) => `${BASE}/jobs/${id}/export.csv?${resultParams(filters, sort).toString()}`,
+  exportUrl: (id: string, filters: ResultFilters, sort: SortState) => `${API_BASE}/jobs/${id}/export.csv?${resultParams(filters, sort).toString()}`,
 };
 
 /** A query string from plain values, leaving out empty ones (false is kept out too: the API's default). */

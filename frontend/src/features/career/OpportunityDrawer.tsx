@@ -240,7 +240,7 @@ export function OpportunityDrawer({ id, onClose, onCreated }: { id: string | nul
                 </Form.Item>
               </Col>
               <Col span={12}>
-                <Form.Item name="resume_version_id" label="Resume" extra={<Link to="/career">Manage resumes</Link>}>
+                <Form.Item name="resume_version_id" label="Resume" extra={<Link to="/opportunities?tab=resumes">Manage resumes</Link>}>
                   <Select allowClear placeholder="None recorded" options={(resumes.data ?? []).map((r) => ({ value: r.id, label: r.name }))} />
                 </Form.Item>
               </Col>
@@ -261,7 +261,7 @@ export function OpportunityDrawer({ id, onClose, onCreated }: { id: string | nul
               </Col>
               <Col span={16}>
                 <Form.Item name="next_action" label="Next action">
-                  <Input maxLength={500} placeholder="Follow up with the recruiter" />
+                  <Input maxLength={500} placeholder="Send the take-home task" />
                 </Form.Item>
               </Col>
               <Col span={8}>

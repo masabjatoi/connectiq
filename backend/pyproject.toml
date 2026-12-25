@@ -12,6 +12,7 @@ dependencies = [
   "psycopg[binary]==3.3.9",
   "alembic==1.20.1",
   "celery[redis]==5.7.0",
+  "cryptography==51.0.1",
   "redis==8.2.0",
   "structlog==26.1.0",
   "argon2-cffi==25.1.0",
@@ -50,7 +51,7 @@ ignore_missing_imports = true
 follow_imports = "skip"
 
 [[tool.mypy.overrides]]
-module = ["app.modules.jobs.tasks", "app.modules.rules.tasks", "app.modules.enrichment.tasks", "app.worker"]
+module = ["app.modules.jobs.tasks", "app.modules.rules.tasks", "app.modules.enrichment.tasks", "app.modules.linkedin.tasks", "app.worker"]
 disallow_untyped_decorators = false
 disallow_subclassing_any = false
 

@@ -1,7 +1,7 @@
-"""Bright Data's Web Scraper API, for public LinkedIn profiles collected by URL. Tests install a fake.
+"""Bright Data's Web Scraper API, for public LinkedIn profiles and posts collected by URL. Tests install a fake.
 
 Bright Data collects the pages logged out, on its own infrastructure: no LinkedIn account, cookie or browser of
-the user's is involved. Only profile URLs are sent. Collection is asynchronous: `trigger` returns a snapshot id,
+the user's is involved. Only the URLs are sent. Collection is asynchronous: `trigger` returns a snapshot id,
 `progress` says when it is ready, and `download` returns one record per URL (a failed URL comes back as a record
 with `error_code`, and is not charged).
 """
@@ -130,11 +130,14 @@ def set_source_for_tests(factory: Callable[[], ProfileSource | None] | None) -> 
     _override = factory
 
 
-def get_source() -> ProfileSource | None:
+def get_source(dataset: str | None = None) -> ProfileSource | None:
+    """Public profiles, or another of Bright Data's datasets."""
     if _override is not None:
         return _override()
     s = get_settings()
     key = s.brightdata_api_key
     if key is None or not key.get_secret_value():
         return None
-    return BrightData(key.get_secret_value(), s.brightdata_profiles_dataset, s.brightdata_timeout_seconds)
+    return BrightData(
+        key.get_secret_value(), dataset or s.brightdata_profiles_dataset, s.brightdata_timeout_seconds
+    )

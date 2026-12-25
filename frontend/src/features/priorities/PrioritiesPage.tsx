@@ -6,7 +6,7 @@ import { Link } from "react-router-dom";
 
 import { ApiError, api } from "../../api/client";
 import type { Confidence, DayObjective, DayObjectiveInput, RankedContact, ScoreRun } from "../../api/types";
-import { localDate } from "../../lib/dates";
+import { localDate, showDate, showDateTime } from "../../lib/dates";
 import { useDebounced } from "../../lib/useDebounced";
 import { StartOutreachButton } from "../outreach/StartOutreachButton";
 import { CountryCell } from "./CountryCell";
@@ -244,7 +244,7 @@ function RankingTable({ objective, label, targets }: { objective: string; label:
         ]}
       />
       <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-        Model version {r.model_version} · last scored {new Date(r.last_run.finished_at).toLocaleString()}. Expand a row to see every factor.
+        Model version {r.model_version} · last scored {showDateTime(r.last_run.finished_at)}. Expand a row to see every factor.
         Scores rank people for this objective; they are not the chance of a reply, a job or a referral. ConnectIQ never contacts anyone.
       </Typography.Text>
     </Space>
@@ -325,7 +325,7 @@ export function PrioritiesPage() {
             style={{ marginBottom: 16 }}
             type="info"
             showIcon
-            message={`Filled in from your objective on ${new Date(`${day.data.previous.for_date}T00:00:00`).toLocaleDateString()}. Change it or save it for today.`}
+            message={`Filled in from your objective on ${showDate(day.data.previous.for_date)}. Change it or save it for today.`}
           />
         )}
         <Form<DayObjectiveInput>
@@ -422,7 +422,7 @@ export function PrioritiesPage() {
           title={
             <SectionTitle
               title={`Who to contact for: ${label(current)}`}
-              description="Your connections ranked for this goal, each with the reasons. Mark suggestions as worth it or not to see how good the ranking is in Analytics."
+              description="Your connections ranked for this goal, each with the reasons. Mark suggestions as worth it or not to see how good the ranking is in Insights."
             />
           }
         >

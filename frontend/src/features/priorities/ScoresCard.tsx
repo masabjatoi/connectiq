@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import { api } from "../../api/client";
 import { CONFIDENCE_COLOR, ScoreExplanation, scoreColor } from "./ScoreExplanation";
 import { SectionTitle } from "../../components/PageHeader";
+import { showDate } from "../../lib/dates";
 
 /** This person's current score for each objective you've ranked, explained, plus earlier scores. */
 export function ScoresCard({ contactId }: { contactId: string }) {
@@ -12,7 +13,7 @@ export function ScoresCard({ contactId }: { contactId: string }) {
   const objectives = useQuery({ queryKey: ["priority-objectives"], queryFn: api.priorityObjectives, staleTime: 60_000 });
   const label = (key: string) => objectives.data?.find((o) => o.key === key)?.label ?? key;
   return (
-    <Card className="section" title={<SectionTitle title={"Priority scores"} description="How this person ranks for each of your goals, and why." />} extra={<Link to="/priorities">Daily Priorities</Link>}>
+    <Card className="section" title={<SectionTitle title={"Priority scores"} description="How this person ranks for each of your goals, and why." />} extra={<Link to="/priorities">Priorities</Link>}>
       {scores.isPending ? (
         <Skeleton active />
       ) : !scores.data?.current.length ? (
@@ -38,7 +39,7 @@ export function ScoresCard({ contactId }: { contactId: string }) {
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
               Earlier scores:{" "}
               {scores.data.history
-                .map((h) => `${label(h.objective_key)} ${h.score} (v${h.model_version}, ${new Date(h.computed_at).toLocaleDateString()})`)
+                .map((h) => `${label(h.objective_key)} ${h.score} (v${h.model_version}, ${showDate(h.computed_at)})`)
                 .join(" · ")}
             </Typography.Text>
           )}

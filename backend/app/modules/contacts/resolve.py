@@ -1,7 +1,8 @@
 """Which value a contact shows for each field, and how sure we are of it.
 
 Candidates for a field are the contact's current facts plus, for imported fields, the value in the person's newest
-import row (an implicit `import` / `unverified` candidate, so imported data is never copied twice).
+import row (an implicit `import` / `unverified` candidate, so imported data is never copied twice). When that row leaves
+a field blank, the newest earlier import with a value stands in: a blank in a newer export never erases a value.
 
 Precedence, strongest first: manually verified > verified > unverified > inferred. Within a tier the newest wins.
 A field is `conflicting` when a *newer* candidate of tier unverified or above disagrees with the winner: the winner
@@ -17,7 +18,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import select, update
+from sqlalchemy import select, text, update
 from sqlalchemy.orm import Session
 
 from app.db.base import uuid7
@@ -121,6 +122,64 @@ def import_candidates(row: Any, observed_at: datetime | None) -> dict[str, Candi
     return out
 
 
+_EARLIER_SQL = """
+SELECT DISTINCT ON (c.contact_id) c.contact_id, c.{column}, c.company_key,
+       COALESCE(b.applied_at, j.finished_at) AS observed_at
+FROM connections c
+JOIN processing_jobs j ON j.id = c.job_id AND j.status = 'completed'
+JOIN uploads u ON u.id = j.upload_id
+LEFT JOIN import_batches b ON b.job_id = j.id
+WHERE c.owner_id = :owner AND c.contact_id = ANY(:ids) AND NULLIF(BTRIM(c.{column}), '') IS NOT NULL
+ORDER BY c.contact_id, u.created_at DESC, j.id DESC
+"""
+
+
+@dataclass(frozen=True)
+class Imported:
+    """A contact's imported candidates, and the company key that goes with an imported company."""
+
+    candidates: dict[str, Candidate]
+    company_key: str | None = None
+
+
+def imported_for(db: Session, owner_id: uuid.UUID, contacts: Sequence[Contact]) -> dict[uuid.UUID, Imported]:
+    """Each contact's imported values: its newest import row, and for a field that row leaves blank, the newest
+    earlier import that had one. A blank in a newer export never erases what an older export said; the value keeps
+    the date of the import it came from, so its age stays visible."""
+    latest = latest_rows(db, [c.latest_connection_id for c in contacts if c.latest_connection_id])
+    out: dict[uuid.UUID, Imported] = {}
+    missing: dict[str, list[uuid.UUID]] = defaultdict(list)
+    for contact in contacts:
+        row_at = latest.get(contact.latest_connection_id) if contact.latest_connection_id else None
+        if row_at is None:
+            out[contact.id] = Imported({})
+            continue
+        row, observed = row_at
+        candidates = import_candidates(row, observed)
+        out[contact.id] = Imported(candidates, row.company_key if "company" in candidates else None)
+        for name in IMPORTED_FIELDS:
+            if name not in candidates:
+                missing[name].append(contact.id)
+    for name, ids in missing.items():
+        for start in range(0, len(ids), _CHUNK):
+            rows = db.execute(
+                text(_EARLIER_SQL.format(column=name)),
+                {"owner": owner_id, "ids": ids[start : start + _CHUNK]},
+            ).all()
+            for contact_id, raw, key, observed in rows:
+                value = clean_text(raw)
+                if not value:
+                    continue
+                prev = out[contact_id]
+                candidates = prev.candidates | {
+                    name: Candidate(
+                        value=value, status="unverified", source="import", observed_at=observed or _EPOCH
+                    )
+                }
+                out[contact_id] = Imported(candidates, key if name == "company" else prev.company_key)
+    return out
+
+
 def candidates_for(
     facts: Iterable[ContactFact], imported: dict[str, Candidate]
 ) -> dict[str, list[Candidate]]:
@@ -198,6 +257,7 @@ def refresh(db: Session, owner_id: uuid.UUID, contact_ids: Sequence[uuid.UUID] |
 def _refresh_chunk(db: Session, owner_id: uuid.UUID, ids: list[uuid.UUID]) -> None:
     contacts = list(db.scalars(select(Contact).where(Contact.owner_id == owner_id, Contact.id.in_(ids))))
     latest = latest_rows(db, [c.latest_connection_id for c in contacts if c.latest_connection_id])
+    imported_by_contact = imported_for(db, owner_id, contacts)
     facts: dict[uuid.UUID, list[ContactFact]] = defaultdict(list)
     for f in current_facts(db, owner_id, ids):
         facts[f.contact_id].append(f)
@@ -209,8 +269,8 @@ def _refresh_chunk(db: Session, owner_id: uuid.UUID, ids: list[uuid.UUID]) -> No
         row, observed = (None, None)
         if contact.latest_connection_id in latest:
             row, observed = latest[contact.latest_connection_id]
-        imported = import_candidates(row, observed) if row is not None else {}
-        resolved = resolve_all(facts[contact.id], imported)
+        imported = imported_by_contact[contact.id]
+        resolved = resolve_all(facts[contact.id], imported.candidates)
         city = geo.standard_city(resolved["city"].value)  # None for a province such as "Punjab"
         values: dict[str, Any] = {
             "id": contact.id,
@@ -239,8 +299,8 @@ def _refresh_chunk(db: Session, owner_id: uuid.UUID, ids: list[uuid.UUID]) -> No
         key = None
         if winner is not None and winner.value:
             key = (
-                row.company_key
-                if winner.source == "import" and row is not None
+                imported.company_key or company_key(winner.value)
+                if winner.source == "import"
                 else company_key(winner.value)
             )
             if key:

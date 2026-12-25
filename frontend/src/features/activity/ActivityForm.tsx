@@ -114,7 +114,7 @@ export function ActivityForm({
   }, [open, activity, preset, form]);
 
   const refresh = () => {
-    for (const k of ["activities", "work", "activity-log", "activity-report", "follow-ups", "dashboard"]) void qc.invalidateQueries({ queryKey: [k] });
+    for (const k of ["activities", "work", "activity-log", "activity-report", "dashboard"]) void qc.invalidateQueries({ queryKey: [k] });
   };
   const save = useMutation({
     mutationFn: (v: Values) => {
@@ -222,7 +222,7 @@ export function ActivityForm({
           <Form.Item name="due_on" label="Due">
             <DatePicker />
           </Form.Item>
-          <Form.Item name="follow_up_on" label="Follow up on">
+          <Form.Item name="follow_up_on" label="Remind me on">
             <DatePicker />
           </Form.Item>
         </Space>

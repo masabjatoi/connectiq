@@ -18,7 +18,9 @@ from typing import Any
 from app.modules.enrichment import geo
 from app.modules.priorities.objectives import DIMENSIONS
 
-ENGINE_VERSION = 2  # 2: countries matched by canonical name ("UAE" = "United Arab Emirates")
+# 2: countries matched by canonical name ("UAE" = "United Arab Emirates")
+# 3: someone who hasn't answered you is not suggested again
+ENGINE_VERSION = 3
 
 EXCLUDED_STATUSES = ("do_not_contact", "not_interested")
 # Fit from the role itself (category and title words) counts up to this; preferences use the rest.
@@ -105,6 +107,11 @@ def _label(key: str) -> str:
 
 def is_excluded(s: Signals) -> bool:
     return s.status in EXCLUDED_STATUSES
+
+
+def never_answered(s: Signals) -> bool:
+    """You wrote to them and they never wrote back ("contacted" is that same state, from outreach)."""
+    return not s.messages_received and (s.messages_sent > 0 or s.status == "contacted")
 
 
 def target_countries(weights: Mapping[str, Any], prefs: Preferences) -> tuple[str, ...]:
@@ -251,18 +258,11 @@ def _relationship(s: Signals, today: date, out: list[Factor]) -> None:
                 "messages",
             )
         )
-    elif s.messages_sent:
-        out.append(
-            Factor(
-                "relationship",
-                f"You've messaged them ({_count(s.messages_sent, 'message')}), no reply yet",
-                20,
-                "messages",
-            )
-        )
+    elif never_answered(s):
+        out.append(Factor("relationship", "They haven't answered your message", -50, "messages"))
     else:
         out.append(Factor("relationship", "You haven't talked yet", 0, "messages"))
-    if s.last_message_at:
+    if s.last_message_at and s.messages_received:
         days = (today - s.last_message_at.date()).days
         if days <= 90:
             out.append(Factor("relationship", "Talked in the last 3 months", 20, "last message"))
@@ -323,13 +323,12 @@ def recommend(s: Signals, confidence: str, today: date, objective_label: str) ->
         return "Don't contact: you marked this person as not to be contacted."
     if s.messages_received and s.last_reply_at and s.last_message_at and s.last_reply_at >= s.last_message_at:
         return f"Reply: their message from {s.last_reply_at.date().isoformat()} is the latest in your conversation."
-    if s.messages_sent and not s.messages_received and s.last_message_at:
-        days = (today - s.last_message_at.date()).days
-        if days < 14:
-            return f"Wait: you messaged them {days} days ago."
-        return f"Follow up once: no reply to your message from {s.last_message_at.date().isoformat()}."
+    if never_answered(s):
+        return "Don't write again: they haven't answered your message."
     if s.last_message_at:
-        return f"Reconnect: you last talked on {s.last_message_at.date().isoformat()}."
+        return (
+            f"You wrote last, on {s.last_message_at.date().isoformat()}: write again only with a real reason."
+        )
     if confidence == "low":
         return "Check their current role and location before reaching out."
     return f"Reach out with a short personal note about {objective_label.lower()}."

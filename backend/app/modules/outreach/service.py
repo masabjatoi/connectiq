@@ -1,8 +1,11 @@
-"""Outreach records, approval-bound drafts, logging what you sent and received, and the follow-up engine.
+"""Outreach records, approval-bound drafts, logging what you sent and received, and follow-ups you set yourself.
 
 ConnectIQ never sends a message. A draft must be approved by you, and only an approved draft can be marked as sent
 (meaning: you sent it yourself, outside the app). Sent messages and replies are also written to the contact history
 (Phase 5), so the person's status, last-contacted date and the dashboard stay in step.
+
+ConnectIQ never schedules or suggests a follow-up. Someone who hasn't answered isn't written to again unless you
+give a real reason (`follow_up_reason`), optionally with a date to do it on.
 """
 
 import re
@@ -17,15 +20,13 @@ from sqlalchemy.orm import Session
 from app.core.errors import ConflictError, UnprocessableError, not_found
 from app.modules.connections.filters import escape_like
 from app.modules.contacts.models import Contact
+from app.modules.events.service import emit
 from app.modules.outreach import templates
 from app.modules.outreach.models import FINISHED, Outreach, OutreachMessage
 from app.modules.people import service as people
 from app.modules.people.models import Person
 from app.modules.people.schemas import ContactEventIn
 
-# Days to wait after the first message, then after each follow-up. After the last, suggest closing.
-FOLLOW_UP_DAYS = (5, 7, 14)
-MAX_FOLLOW_UPS = 2
 WAITING = ("contacted", "awaiting_response")
 # Statuses you can set yourself; the others follow from drafting, approving, sending and replies.
 MANUAL_STATUSES = (
@@ -91,6 +92,13 @@ def reply_detected(o: Outreach, c: Contact) -> datetime | None:
     return c.last_reply_at if after_contact and not_logged else None
 
 
+def unanswered(o: Outreach) -> bool:
+    """You wrote last and they haven't answered."""
+    if o.last_contacted_at is None:
+        return False
+    return o.last_response_at is None or o.last_response_at < o.last_contacted_at
+
+
 def next_step(o: Outreach, today: date, has_draft: bool) -> str:
     """One suggestion. You decide; ConnectIQ never contacts anyone."""
     status = effective_status(o, today)
@@ -105,16 +113,16 @@ def next_step(o: Outreach, today: date, has_draft: bool) -> str:
     if status == "draft_ready":
         return "Send the approved message yourself, then mark it as sent here."
     if status == "follow_up_due":
-        if o.follow_up_count >= MAX_FOLLOW_UPS:
-            return f"No reply after {o.follow_up_count} follow-ups: consider closing this outreach."
-        return f"Send follow-up {o.follow_up_count + 1}: a short, polite nudge."
+        return f"You planned to write again: {o.follow_up_reason or 'no reason noted'}"
     if status in WAITING:
-        when = o.next_follow_up_on.isoformat() if o.next_follow_up_on else "a few days"
-        return f"Wait for a reply; follow up on {when} if none comes."
+        if o.next_follow_up_on:
+            why = f": {o.follow_up_reason}" if o.follow_up_reason else "."
+            return f"You plan to write again on {o.next_follow_up_on.isoformat()}{why}"
+        return "Nothing to do. If they answer, log their reply here."
     if status == "replied":
         return "Reply to them."
     if status == "interested":
-        return "Suggest a concrete next step, such as a short call."
+        return "They're interested: answer them and agree on what happens next."
     if status == "meeting_scheduled":
         return "Prepare for the meeting, and log what came of it."
     if status == "opportunity_identified":
@@ -199,6 +207,20 @@ def _blocked(db: Session, owner_id: uuid.UUID, c: Contact) -> bool:
     )
 
 
+def never_answered(db: Session, owner_id: uuid.UUID, c: Contact) -> bool:
+    """You wrote to them (on LinkedIn, or through outreach) and they have never written back."""
+    if c.messages_received:
+        return False
+    if c.messages_sent:
+        return True
+    sent, received = db.execute(
+        select(func.count(Outreach.last_contacted_at), func.count(Outreach.last_response_at)).where(
+            Outreach.owner_id == owner_id, Outreach.contact_id == c.id
+        )
+    ).one()
+    return bool(sent) and not received
+
+
 def _log_history(
     db: Session, owner_id: uuid.UUID, c: Contact, o: Outreach, when: datetime, direction: str, body: str
 ) -> None:
@@ -235,6 +257,8 @@ def create(
     with_draft: bool,
     today: date,
     opportunity_id: uuid.UUID | None = None,
+    reason: str | None = None,
+    already_happened: bool = False,  # logging a message after the fact: nothing left to prevent
 ) -> Outreach:
     c = _contact(db, owner_id, contact_id)
     _check_opportunity(db, owner_id, opportunity_id)
@@ -254,6 +278,11 @@ def create(
             "You already have open outreach with this person for this purpose. Continue that one instead.",
             details={"outreach_id": str(existing)},
         )
+    if not already_happened and not reason and never_answered(db, owner_id, c):
+        raise ConflictError(
+            "outreach.unanswered",
+            "They never answered your last message. Only write again if you have a real reason.",
+        )
     o = Outreach(
         owner_id=owner_id,
         contact_id=c.id,
@@ -263,12 +292,15 @@ def create(
         notes=notes,
         status="researching",
         opportunity_id=opportunity_id,
+        follow_up_reason=reason,
     )
     db.add(o)
     db.flush()
     if with_draft:
-        _add_draft(db, owner_id, o, templates.first_message(purpose, c), None, "template")
+        text_ = templates.write_again(c, reason) if reason else templates.first_message(purpose, c)
+        _add_draft(db, owner_id, o, text_, None, "template")
     db.commit()
+    emit(db, owner_id, "outreach.updated", {"outreach_id": str(o.id)})
     return o
 
 
@@ -306,17 +338,22 @@ def add_draft(
     subject: str | None,
     today: date,
 ) -> OutreachMessage:
-    """A new draft: your text, or a template (a follow-up template once you've sent something)."""
+    """A new draft: your text, or a starting point. If they haven't answered, you need a reason to write again."""
     o = get(db, owner_id, outreach_id)
     _require_open(o)
+    if unanswered(o) and not o.follow_up_reason:
+        raise ConflictError(
+            "outreach.unanswered",
+            "They haven't answered your last message. Only write again if you have a real reason: add it first.",
+        )
     c = _contact(db, owner_id, o.contact_id)
     if body is None:
-        sent = [m for m in messages(db, o.id) if m.state == "sent"]
-        body = (
-            templates.follow_up(o.purpose, c, sent[-1].occurred_at, o.follow_up_count + 1)
-            if sent
-            else templates.first_message(o.purpose, c)
-        )
+        if o.follow_up_reason:
+            body = templates.write_again(c, o.follow_up_reason)
+        elif o.last_contacted_at:
+            body = templates.answer(c)
+        else:
+            body = templates.first_message(o.purpose, c)
         source = "template"
     else:
         source = "manual"
@@ -381,6 +418,7 @@ def approve(
     m.state, m.approved_at = "approved", _now()
     o.status = "draft_ready"
     db.commit()
+    emit(db, owner_id, "outreach.updated", {"outreach_id": str(outreach_id)})
     return m
 
 
@@ -404,15 +442,15 @@ def delete_draft(db: Session, owner_id: uuid.UUID, outreach_id: uuid.UUID, messa
     db.commit()
 
 
-def schedule(sent_on: date, follow_up_count: int) -> date:
-    days = FOLLOW_UP_DAYS[min(follow_up_count, len(FOLLOW_UP_DAYS) - 1)]
-    return sent_on + timedelta(days=days)
+def _clear_follow_up(o: Outreach) -> None:
+    """A plan to write again is used up by the message it was for, or by their reply."""
+    o.next_follow_up_on = o.follow_up_reason = None
 
 
 def mark_sent(
     db: Session, owner_id: uuid.UUID, outreach_id: uuid.UUID, message_id: uuid.UUID, sent_at: datetime | None
 ) -> OutreachMessage:
-    """You sent this approved message yourself. Records it, schedules the follow-up and updates the history."""
+    """You sent this approved message yourself. Records it and updates the history; schedules nothing."""
     o = get(db, owner_id, outreach_id)
     _require_open(o)
     c = _contact(db, owner_id, o.contact_id)
@@ -430,9 +468,10 @@ def mark_sent(
         o.follow_up_count += 1
     o.last_contacted_at = max(o.last_contacted_at, when) if o.last_contacted_at else when
     o.status = "awaiting_response"
-    o.next_follow_up_on = schedule(when.date(), o.follow_up_count)
+    _clear_follow_up(o)
     _log_history(db, owner_id, c, o, when, "outbound", m.body)
     db.commit()
+    emit(db, owner_id, "outreach.updated", {"outreach_id": str(outreach_id)})
     return m
 
 
@@ -466,9 +505,10 @@ def log_reply(
         o.status = {"positive": "interested", "negative": "not_interested"}.get(response, "replied")
         if o.status == "not_interested":
             o.closed_at = _now()
-    o.next_follow_up_on = None
+    _clear_follow_up(o)
     _log_history(db, owner_id, c, o, when, "inbound", body)
     db.commit()
+    emit(db, owner_id, "outreach.updated", {"outreach_id": str(outreach_id)})
     return m
 
 
@@ -490,7 +530,7 @@ def log_message(
     """An email or message already sent (by you) or received, logged after the fact.
 
     It goes into the person's open outreach for that purpose, or starts one, so the same conversation is never
-    tracked twice. A message you sent yourself counts as approved by you; follow-ups are scheduled as for any send.
+    tracked twice. A message you sent yourself counts as approved by you.
     """
     when = occurred_at or _now()
     if when > _now() + timedelta(minutes=5):
@@ -516,6 +556,7 @@ def log_message(
             with_draft=False,
             today=today,
             opportunity_id=opportunity_id,
+            already_happened=True,
         )
     else:
         o = get(db, owner_id, open_id)
@@ -548,9 +589,10 @@ def log_message(
     o.last_contacted_at = max(o.last_contacted_at, when) if o.last_contacted_at else when
     if o.status not in ("replied", "interested", "meeting_scheduled", "opportunity_identified"):
         o.status = "awaiting_response"
-        o.next_follow_up_on = schedule(when.date(), o.follow_up_count)
+    _clear_follow_up(o)
     _log_history(db, owner_id, c, o, when, "outbound", body)
     db.commit()
+    emit(db, owner_id, "outreach.updated", {"outreach_id": str(o.id)})
     return o, m
 
 
@@ -571,6 +613,15 @@ def update(db: Session, owner_id: uuid.UUID, outreach_id: uuid.UUID, values: dic
     o = get(db, owner_id, outreach_id)
     if "opportunity_id" in values:
         _check_opportunity(db, owner_id, values["opportunity_id"])
+    if "next_follow_up_on" in values:
+        if values["next_follow_up_on"] is None:
+            values["follow_up_reason"] = None
+        elif not values.get("follow_up_reason", o.follow_up_reason):
+            raise UnprocessableError(
+                "outreach.follow_up_reason", "Say why you'd write to them again; a date alone isn't a reason."
+            )
+    elif "follow_up_reason" in values and not values["follow_up_reason"]:
+        values["next_follow_up_on"] = None
     status = values.pop("status", None)
     if status is not None and status != o.status:
         if status not in MANUAL_STATUSES:
@@ -579,7 +630,8 @@ def update(db: Session, owner_id: uuid.UUID, outreach_id: uuid.UUID, values: dic
             )
         o.status = status
         if status in FINISHED:
-            o.closed_at, o.next_follow_up_on = _now(), None
+            o.closed_at = _now()
+            _clear_follow_up(o)
         else:
             o.closed_at = None
         if status == "do_not_contact":
@@ -587,6 +639,7 @@ def update(db: Session, owner_id: uuid.UUID, outreach_id: uuid.UUID, values: dic
     for k, v in values.items():
         setattr(o, k, v)
     db.commit()
+    emit(db, owner_id, "outreach.updated", {"outreach_id": str(o.id)})
     return o
 
 
@@ -621,8 +674,8 @@ class FollowUp:
 def follow_ups(
     db: Session, owner_id: uuid.UUID, today: date, horizon_days: int = 7
 ) -> dict[str, list[FollowUp]]:
-    """What needs you: overdue, due today and upcoming follow-ups (from outreach and from follow-up dates saved on
-    people), replies the LinkedIn archive shows you haven't logged, and conversations where they wrote last."""
+    """Dates you set yourself (on outreach or on a person): overdue, due today and upcoming. Also replies the
+    LinkedIn archive shows that you haven't logged, and conversations where they wrote last."""
     horizon = today + timedelta(days=horizon_days)
     groups: dict[str, list[FollowUp]] = {
         "overdue": [],

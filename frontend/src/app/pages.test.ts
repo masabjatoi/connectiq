@@ -12,14 +12,32 @@ describe("activeNav", () => {
 
   it("selects nothing for a page outside the menu", () => {
     expect(activeNav("/search")).toBe("");
+    expect(activeNav("/settings")).toBe("");
   });
 });
 
 describe("pages", () => {
-  it("gives every page in the menu a title and a description", () => {
+  it("has nine menu items, each with a title and a description", () => {
+    expect(NAV.map((n) => n.title)).toEqual([
+      "Today",
+      "Priorities",
+      "Conversations",
+      "People",
+      "Companies",
+      "Opportunities",
+      "Saved",
+      "Content",
+      "Insights",
+    ]);
     for (const n of NAV) {
       expect(n.title.length).toBeGreaterThan(0);
       expect(page(n.path)?.description.length ?? 0).toBeGreaterThan(20);
+    }
+  });
+
+  it("keeps the pages that became tabs registered, so their line still shows in the tab", () => {
+    for (const path of ["/work", "/inbox", "/outreach-drafts", "/career", "/activity", "/settings"]) {
+      expect(page(path).description.length).toBeGreaterThan(20);
     }
   });
 });

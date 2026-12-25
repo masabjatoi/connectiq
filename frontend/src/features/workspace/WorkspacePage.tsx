@@ -8,6 +8,7 @@ import type { Job, ResultFilters, Upload } from "../../api/types";
 import { EMPTY_FILTERS, STATUS_LABEL, filtersFromJob, formatBytes, isActive } from "../../lib/query";
 import { FilterControls } from "./FilterControls";
 import { ResultsPanel } from "./ResultsPanel";
+import { showDate } from "../../lib/dates";
 
 const STATUS_COLOR: Record<Job["status"], string> = { queued: "default", processing: "processing", completed: "success", failed: "error" };
 
@@ -93,7 +94,7 @@ export function WorkspacePage() {
             }}
             options={(uploads.data?.items ?? []).map((item) => ({
               value: item.id,
-              label: `${item.filename} (${new Date(item.created_at).toLocaleDateString()})${item.job_status ? ` · ${STATUS_LABEL[item.job_status]}` : ""}`,
+              label: `${item.filename} (${showDate(item.created_at)})${item.job_status ? ` · ${STATUS_LABEL[item.job_status]}` : ""}`,
             }))}
             aria-label="Open a previous file"
           />

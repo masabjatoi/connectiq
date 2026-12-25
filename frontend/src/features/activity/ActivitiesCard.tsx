@@ -5,7 +5,7 @@ import { useState } from "react";
 
 import { api } from "../../api/client";
 import type { Activity, Ref } from "../../api/types";
-import { localDate } from "../../lib/dates";
+import { localDate, showDate } from "../../lib/dates";
 import { ActivityForm } from "./ActivityForm";
 import { LogMessageForm } from "./LogMessageForm";
 import { STATUS_COLOR } from "./links";
@@ -60,7 +60,7 @@ export function ActivitiesCard({ contact, company }: { contact?: Ref; company?: 
                 description={
                   <Space direction="vertical" size={0} style={{ fontSize: 12 }}>
                     <Typography.Text type="secondary">
-                      {[a.due_on && `due ${a.due_on}`, a.follow_up_on && `follow up ${a.follow_up_on}`, new Date(a.occurred_at ?? a.created_at).toLocaleDateString()]
+                      {[a.due_on && `due ${a.due_on}`, a.follow_up_on && `reminder ${a.follow_up_on}`, showDate(a.occurred_at ?? a.created_at)]
                         .filter(Boolean)
                         .join(" · ")}
                     </Typography.Text>

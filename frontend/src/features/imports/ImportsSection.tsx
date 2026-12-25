@@ -9,6 +9,7 @@ import type { ImportBatch } from "../../api/types";
 import { ArchiveImportPanel } from "../archive/ArchiveImportPanel";
 import { ReviewQueue } from "../archive/ReviewQueue";
 import { WorkspacePage } from "../workspace/WorkspacePage";
+import { showDateTime } from "../../lib/dates";
 
 const KIND_LABEL: Record<string, string> = {
   connections: "Connections CSV",
@@ -34,7 +35,7 @@ function ImportHistory() {
         columns={[
           { title: "What", render: (_, b) => KIND_LABEL[b.kind] ?? b.kind },
           { title: "File", render: (_, b) => b.source_filename ?? "" },
-          { title: "Uploaded", render: (_, b) => (b.uploaded_at ? new Date(b.uploaded_at).toLocaleString() : "") },
+          { title: "Uploaded", render: (_, b) => (b.uploaded_at ? showDateTime(b.uploaded_at) : "") },
           { title: "Rows", dataIndex: "rows", align: "right" },
           { title: "New people", dataIndex: "contacts_new", align: "right" },
           { title: "Linked", dataIndex: "contacts_existing", align: "right" },

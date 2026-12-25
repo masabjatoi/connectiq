@@ -43,6 +43,7 @@ export function OpportunitiesPage() {
     <Space direction="vertical" size="large" style={{ width: "100%" }}>
       <PageHeader
         path="/opportunities"
+        description="Click a stage to see what's in it, or a row to open it. Closed ones stay hidden until you turn off Hide closed."
         extra={
           <Button type="primary" icon={<PlusOutlined />} onClick={() => setOpen("new")}>
             Add opportunity
@@ -129,8 +130,8 @@ export function OpportunitiesPage() {
         <Empty
           description={
             openOnly
-              ? "Nothing open. Add an opportunity, or import your LinkedIn archive from the Dashboard to bring in your job applications and saved jobs."
-              : "No opportunities yet. Add one, or import your LinkedIn archive from the Dashboard."
+              ? "Nothing open. Add an opportunity, or import your LinkedIn archive (Settings, Imports) to bring in your job applications and saved jobs."
+              : "No opportunities yet. Add one, or import your LinkedIn archive (Settings, Imports)."
           }
         />
       ) : (

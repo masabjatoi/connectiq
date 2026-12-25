@@ -160,6 +160,22 @@ def test_do_not_contact_leaves_the_ranking(user_client: TestClient, sent: list[A
     )
 
 
+def test_people_who_have_not_answered_leave_the_ranking(user_client: TestClient, sent: list[Any]) -> None:
+    completed_job(user_client, PEOPLE)
+    fiona = _by_name(user_client)["Fiona Founder"]["id"]
+    _set(user_client, {"primary_objective": "founders"})
+    _run(user_client)
+    assert "Fiona Founder" in _names(_ranking(user_client, "founders"))
+    log = {"contact_id": fiona, "purpose": "networking", "channel": "linkedin", "body": "Hi Fiona"}
+    for direction, shown in (("outbound", False), ("inbound", True)):
+        r = user_client.post(
+            "/api/v1/outreach/log", params={"today": DAY}, json={**log, "direction": direction}
+        )
+        assert r.status_code == 201, r.text
+        _run(user_client)
+        assert ("Fiona Founder" in _names(_ranking(user_client, "founders"))) is shown, direction
+
+
 def test_missing_information_queue(user_client: TestClient, sent: list[Any]) -> None:
     completed_job(user_client, PEOPLE)
     _set(user_client, {"primary_objective": "remote_jobs_pakistan"})

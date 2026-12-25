@@ -6,6 +6,7 @@ import { Link } from "react-router-dom";
 
 import { ApiError, api } from "../../api/client";
 import type { MatchReview } from "../../api/types";
+import { showDate } from "../../lib/dates";
 
 const REASON: Record<MatchReview["reason"], string> = {
   not_a_connection: "Has a profile URL, but isn't in your connections",
@@ -66,7 +67,7 @@ function ReviewItem({ r }: { r: MatchReview }) {
         <Typography.Text type="secondary">
           {r.conversation_title ? `“${r.conversation_title}”, ` : ""}
           {r.conversation_messages} message{r.conversation_messages === 1 ? "" : "s"}
-          {r.last_message_at ? `, last ${new Date(r.last_message_at).toLocaleDateString()}` : ""}
+          {r.last_message_at ? `, last ${showDate(r.last_message_at)}` : ""}
         </Typography.Text>
         {r.status === "open" ? (
           <Space wrap>

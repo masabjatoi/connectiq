@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 
 import { api } from "../../api/client";
 import type { ChangeKind, Connection, Job, Upload } from "../../api/types";
+import { showDate } from "../../lib/dates";
 
 interface Props {
   job: Job;
@@ -43,7 +44,7 @@ export function ChangesTab({ job, uploads }: Props) {
               { value: "previous", label: "The upload just before this one" },
               ...choices.map((u) => ({
                 value: u.job_id as string,
-                label: `${u.filename} (uploaded ${new Date(u.created_at).toLocaleDateString()})`,
+                label: `${u.filename} (uploaded ${showDate(u.created_at)})`,
               })),
             ]}
             aria-label="Compare this file with"
@@ -65,7 +66,7 @@ export function ChangesTab({ job, uploads }: Props) {
       {summary.data && base && (
         <>
           <Typography.Paragraph type="secondary">
-            Compared with <b>{base.filename}</b>, uploaded {new Date(base.uploaded_at).toLocaleDateString()} ({base.connections.toLocaleString()}{" "}
+            Compared with <b>{base.filename}</b>, uploaded {showDate(base.uploaded_at)} ({base.connections.toLocaleString()}{" "}
             connections). People are matched by their LinkedIn profile URL.
           </Typography.Paragraph>
           <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>

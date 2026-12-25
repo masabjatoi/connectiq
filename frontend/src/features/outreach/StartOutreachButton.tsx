@@ -23,6 +23,14 @@ const PURPOSE_FOR_OBJECTIVE: Record<string, string> = {
   expand_network: "networking",
 };
 
+interface Values {
+  purpose: string;
+  channel: string;
+  notes?: string;
+  with_draft: boolean;
+  reason?: string;
+}
+
 interface Props {
   contactId: string;
   name?: string | null;
@@ -34,14 +42,15 @@ interface Props {
 /** Open an outreach record for this person, optionally with a template draft. Nothing is sent. */
 export function StartOutreachButton({ contactId, name, objectiveKey, size = "middle", type = "default" }: Props) {
   const [open, setOpen] = useState(false);
-  const [form] = Form.useForm<{ purpose: string; channel: string; notes?: string; with_draft: boolean }>();
+  const [needsReason, setNeedsReason] = useState(false);
+  const [form] = Form.useForm<Values>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { message } = AntApp.useApp();
   const options = useQuery({ queryKey: ["outreach-options"], queryFn: api.outreachOptions, staleTime: Infinity, enabled: open });
   const create = useMutation({
-    mutationFn: (v: { purpose: string; channel: string; notes?: string; with_draft: boolean }) =>
-      api.createOutreach(localDate(), { contact_id: contactId, objective_key: objectiveKey ?? null, ...v, notes: v.notes?.trim() || null }),
+    mutationFn: (v: Values) =>
+      api.createOutreach(localDate(), { contact_id: contactId, objective_key: objectiveKey ?? null, ...v, notes: v.notes?.trim() || null, reason: v.reason?.trim() || null }),
     onSuccess: (o) => {
       setOpen(false);
       void queryClient.invalidateQueries({ queryKey: ["outreach"] });
@@ -56,12 +65,20 @@ export function StartOutreachButton({ contactId, name, objectiveKey, size = "mid
         navigate(`/outreach?open=${existing}`);
         return;
       }
+      if (e instanceof ApiError && e.code === "outreach.unanswered") {
+        setNeedsReason(true);
+        return;
+      }
       message.error(e instanceof ApiError ? e.message : "The outreach couldn't be created.");
     },
   });
   return (
     <>
-      <Button size={size} type={type} icon={<SendOutlined />} onClick={() => setOpen(true)}>
+      <Button size={size} type={type} icon={<SendOutlined />} onClick={() => {
+          setNeedsReason(false);
+          setOpen(true);
+        }}
+      >
         Start outreach
       </Button>
       <Modal
@@ -80,6 +97,16 @@ export function StartOutreachButton({ contactId, name, objectiveKey, size = "mid
           initialValues={{ purpose: (objectiveKey && PURPOSE_FOR_OBJECTIVE[objectiveKey]) || "networking", channel: "linkedin", with_draft: true }}
           onFinish={(v) => create.mutate(v)}
         >
+          {needsReason && (
+            <Form.Item
+              name="reason"
+              label="They haven't answered your last message. Why write again?"
+              extra="Something new for them. No answer yet isn't a reason."
+              rules={[{ required: true, whitespace: true, message: "Say why, or leave them be." }]}
+            >
+              <Input.TextArea rows={2} maxLength={500} autoFocus />
+            </Form.Item>
+          )}
           <Form.Item name="purpose" label="Purpose" rules={[{ required: true }]}>
             <Select options={(options.data?.purposes ?? []).map((p) => ({ value: p.key, label: p.label }))} loading={options.isPending} />
           </Form.Item>

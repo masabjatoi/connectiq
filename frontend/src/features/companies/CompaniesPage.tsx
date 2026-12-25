@@ -1,6 +1,6 @@
-import { ArrowLeftOutlined, LinkOutlined } from "@ant-design/icons";
+import { ArrowLeftOutlined, ExperimentOutlined, LinkOutlined } from "@ant-design/icons";
 import { useQuery } from "@tanstack/react-query";
-import { Alert, Card, Descriptions, Input, Skeleton, Space, Table, Tag, Tooltip, Typography } from "antd";
+import { Alert, Button, Card, Descriptions, Drawer, Input, Skeleton, Space, Table, Tag, Tooltip, Typography } from "antd";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
@@ -13,6 +13,7 @@ import { CompanyFieldsCard } from "./CompanyFieldsCard";
 import { ResearchPanel } from "./ResearchPanel";
 import { count } from "../../lib/plural";
 import { PageHeader, SectionTitle } from "../../components/PageHeader";
+import { showDate } from "../../lib/dates";
 
 const unknown = <Typography.Text type="secondary">Unknown</Typography.Text>;
 
@@ -39,6 +40,7 @@ export function CompaniesPage() {
   const [page, setPage] = useState(1);
   const [sort, setSort] = useState<{ sort: "name" | "contacts"; order: "asc" | "desc" }>({ sort: "contacts", order: "desc" });
   const query = useDebounced(q, 300);
+  const [researching, setResearching] = useState(false);
   const companies = useQuery({
     queryKey: ["company-list", query, page, sort],
     queryFn: () => api.companyList({ q: query, page, ...sort }),
@@ -47,8 +49,17 @@ export function CompaniesPage() {
 
   return (
     <Space direction="vertical" size="middle" style={{ width: "100%" }}>
-      <PageHeader path="/companies" />
-      <ResearchPanel />
+      <PageHeader
+        path="/companies"
+        extra={
+          <Button icon={<ExperimentOutlined />} onClick={() => setResearching(true)}>
+            Research companies
+          </Button>
+        }
+      />
+      <Drawer title="Research companies" open={researching} onClose={() => setResearching(false)} width={720} destroyOnClose>
+        <ResearchPanel />
+      </Drawer>
       <Input.Search
         allowClear
         placeholder="Company name"
@@ -142,8 +153,8 @@ export function CompanyDetailPage() {
               unknown
             )}
           </Descriptions.Item>
-          <Descriptions.Item label="Researched">{c.researched_at ? new Date(c.researched_at).toLocaleDateString() : "Not yet"}</Descriptions.Item>
-          <Descriptions.Item label="Last verified">{c.last_verified_at ? new Date(c.last_verified_at).toLocaleDateString() : "Never"}</Descriptions.Item>
+          <Descriptions.Item label="Researched">{c.researched_at ? showDate(c.researched_at) : "Not yet"}</Descriptions.Item>
+          <Descriptions.Item label="Last verified">{c.last_verified_at ? showDate(c.last_verified_at) : "Never"}</Descriptions.Item>
         </Descriptions>
       </Card>
       <CompanyFieldsCard companyId={c.id} />

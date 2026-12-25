@@ -36,6 +36,7 @@ import {
 } from "../../lib/provenance";
 import { useDebounced } from "../../lib/useDebounced";
 import { PageHeader } from "../../components/PageHeader";
+import { showDate } from "../../lib/dates";
 
 const PAGE_SIZE = 50;
 
@@ -103,6 +104,7 @@ export function ContactsPage() {
   const query = queryFrom(params);
   const [search, setSearch] = useState(query.q ?? "");
   const [showFilters, setShowFilters] = useState(false);
+  const [showMore, setShowMore] = useState(false);
   const debounced = useDebounced(search, 300);
   const categories = useQuery({
     queryKey: ["categories"],
@@ -163,7 +165,9 @@ export function ContactsPage() {
       country: c.country,
       search: `${c.name} ${c.country ?? ""}`,
     }));
-  const narrow = !Grid.useBreakpoint().md;
+  const screens = Grid.useBreakpoint();
+  const narrow = !screens.md;
+  const wide = !!screens.xxl;
   const extra = [
     "country",
     "city",
@@ -179,6 +183,11 @@ export function ContactsPage() {
     "has_messages",
     "replied",
   ].filter((k) => params.has(k)).length;
+  // The filters used most stay in view; the rest open with "More filters" (and open by themselves when one is set).
+  const moreSet = ["connected_from", "connected_to", "has_email", "categories", "seniority", "missing", "in_latest_import", "has_messages", "replied"].filter((k) =>
+    params.has(k),
+  ).length;
+  const moreOpen = narrow || showMore || moreSet > 0;
   const label = (key: string) =>
     categories.data?.find((c) => c.key === key)?.label ?? key;
   const columns: ColumnsType<ContactRow> = [
@@ -241,11 +250,13 @@ export function ContactsPage() {
     {
       title: "Categories",
       key: "categories",
+      responsive: ["xxl"], // on the person page; hidden on a laptop so the table fits without scrolling sideways
       render: (_, r) => r.categories.map((c) => <Tag key={c}>{label(c)}</Tag>),
     },
     {
       title: "Connected",
       key: "connected_on",
+      responsive: ["xxl"],
       sorter: true,
       dataIndex: "connected_on",
     },
@@ -256,7 +267,7 @@ export function ContactsPage() {
       render: (_, r) =>
         r.last_message_at ? (
           <Space direction="vertical" size={0}>
-            <span>{new Date(r.last_message_at).toLocaleDateString()}</span>
+            <span>{showDate(r.last_message_at)}</span>
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
               {r.messages_sent} sent · {r.messages_received} received
             </Typography.Text>
@@ -380,6 +391,13 @@ export function ContactsPage() {
                 maxTagCount="responsive"
                 onChange={(v: string[]) => update({ outreach: v })}
               />
+              {!narrow && moreSet === 0 && (
+                <Button type="text" onClick={() => setShowMore((v) => !v)} aria-expanded={moreOpen}>
+                  {moreOpen ? "Fewer filters" : "More filters"}
+                </Button>
+              )}
+              {moreOpen && (
+                <>
               <DatePicker.RangePicker
                 allowEmpty={[true, true]}
                 placeholder={["Connected from", "to"]}
@@ -498,6 +516,8 @@ export function ContactsPage() {
                   })
                 }
               />
+                </>
+              )}
               {query.field && query.state && (
                 <Tag
                   closable
@@ -541,7 +561,7 @@ export function ContactsPage() {
         loading={contacts.isFetching}
         dataSource={contacts.data?.items}
         columns={columns}
-        scroll={{ x: 1180 }}
+        scroll={{ x: wide ? 1180 : 900 }}
         sticky={{ getContainer: mainScroller }}
         locale={{ emptyText: "No connections match these filters." }}
         pagination={{

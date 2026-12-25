@@ -230,7 +230,7 @@ function ConnectionsTab({ job, categories, levels, filters, setFilters, search, 
         return (
           <Space size={2}>
             <Tag color={STATUS_COLORS[statusKey]}>{statusLabels[statusKey] ?? statusKey}</Tag>
-            <Tooltip title={record.profile_url ? "Notes, status, follow-up and contact history" : "No profile URL: details can't be saved"}>
+            <Tooltip title={record.profile_url ? "Notes, status, reminder and contact history" : "No profile URL: details can't be saved"}>
               <Button
                 size="small"
                 type="text"
@@ -272,7 +272,7 @@ function ConnectionsTab({ job, categories, levels, filters, setFilters, search, 
     },
     { title: "Country", key: "country", width: 130, render: (_: unknown, record) => record.person?.country ?? "" },
     {
-      title: "Follow-up",
+      title: "Reminder",
       key: "follow_up",
       sorter: true,
       width: 120,

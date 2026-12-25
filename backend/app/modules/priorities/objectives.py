@@ -282,8 +282,8 @@ OBJECTIVES: tuple[Objective, ...] = (
     ),
     Objective(
         "follow_up_existing",
-        "Follow up with existing contacts",
-        "People you already talked to: replies first, then the ones still waiting on you.",
+        "Answer people you already talk to",
+        "People who have written to you before, starting with those waiting for your answer.",
         _model(
             {"fit": 0.15, "opportunity": 0.15, "relationship": 0.6, "evidence": 0.1},
             {"hr_recruitment": 80, "founder": 80, "c_level": 80, "technology": 60, "_other": 40},

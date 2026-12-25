@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>ConnectIQ Companion settings</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body class="page">
+    <header><h1>ConnectIQ Companion</h1></header>
+    <p id="problem" role="alert" hidden></p>
+    <main id="main"><p class="quiet">Loading…</p></main>
+    <section>
+      <h2>What it can and can't see</h2>
+      <ul>
+        <li>When you click its button, it reads the address of the tab you're on, nothing else on the page.</li>
+        <li>It never runs on LinkedIn, reads its pages or cookies, or acts there for you.</li>
+        <li>It talks only to your ConnectIQ, with a key you can revoke there under Integrations.</li>
+      </ul>
+      <h2>If something isn't working</h2>
+      <ul>
+        <li>“Can't be reached”: open ConnectIQ in a tab. If that fails too, ConnectIQ isn't running.</li>
+        <li>The code was refused: codes last 10 minutes. Cancel and connect again for a new one.</li>
+        <li>No notifications: allow them for your browser in Windows or macOS settings as well.</li>
+      </ul>
+      <p class="quiet" id="version"></p>
+    </section>
+    <script type="module" src="options.js"></script>
+  </body>
+</html>

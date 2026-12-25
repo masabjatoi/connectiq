@@ -994,6 +994,9 @@ export interface OutreachRecord {
   effective_status: string;
   status_label: string;
   next_follow_up_on: string | null;
+  follow_up_reason: string | null;
+  /** You wrote last: writing again needs a reason. */
+  unanswered: boolean;
   follow_up_count: number;
   last_contacted_at: string | null;
   last_response_at: string | null;
@@ -1028,28 +1031,6 @@ export interface OutreachQuery {
   open_only?: boolean;
   page: number;
   page_size: number;
-}
-
-export interface FollowUpItem {
-  kind: "outreach" | "saved_date" | "needs_reply" | "reply_detected";
-  contact_id: string;
-  full_name: string | null;
-  position: string | null;
-  company_name: string | null;
-  due_on: string | null;
-  outreach_id: string | null;
-  purpose: string | null;
-  follow_up_count: number;
-  note: string;
-}
-
-export interface FollowUps {
-  date: string;
-  overdue: FollowUpItem[];
-  today: FollowUpItem[];
-  upcoming: FollowUpItem[];
-  reply_detected: FollowUpItem[];
-  needs_reply: FollowUpItem[];
 }
 
 // Phase 10: opportunities and applications, resumes, saved items, analytics, ranking evaluation.
@@ -1159,6 +1140,61 @@ export interface OpportunityPage extends Page<Opportunity> {
   counts: Record<string, number>;
 }
 
+/** What LinkedIn shows around a post's text. */
+export interface SavedPostDetails {
+  author?: string;
+  author_headline?: string;
+  author_url?: string;
+  posted_at?: string;
+  likes?: number;
+  comments?: number;
+  hiring?: boolean;
+  partial?: boolean;
+  link?: { url: string; title: string | null };
+  repost?: { author: string | null; text: string; url: string | null };
+}
+
+export interface SavedPostsStatus {
+  missing: number;
+  ready: boolean;
+  run_id: string | null;
+}
+
+export type InboxShow = "all" | "theirs" | "yours" | "never_answered";
+
+export interface InboxThread {
+  key: string;
+  name: string;
+  contact_id: string | null;
+  headline: string | null;
+  group: boolean;
+  last_at: string | null;
+  last_direction: "outbound" | "inbound";
+  snippet: string;
+  sent: number;
+  received: number;
+}
+
+export interface InboxPage extends Page<InboxThread> {
+  counts: Record<InboxShow, number>;
+}
+
+export interface InboxThreadDetail extends InboxThread {
+  linkedin_url: string | null;
+  outreach_id: string | null;
+  messages: {
+    id: string;
+    direction: "outbound" | "inbound";
+    sender: string | null;
+    at: string | null;
+    subject: string | null;
+    body: string | null;
+    has_attachments: boolean;
+    source: "linkedin" | "outreach";
+    channel: string;
+  }[];
+}
+
 export interface SavedItem {
   id: string;
   kind: string;
@@ -1172,7 +1208,12 @@ export interface SavedItem {
   contact: Ref | null;
   company: Ref | null;
   opportunity: Ref | null;
+  /** A LinkedIn post's own text, and whether it was collected (null: not looked up yet). */
+  body: string | null;
+  content_status: "collected" | "unavailable" | null;
+  media: { id: string; role: "avatar" | "image" | "link" }[];
   data: {
+    post?: SavedPostDetails;
     queries?: string[];
     sources?: { title: string; url: string; about: string }[];
     possible?: { title: string; url: string; about: string }[];
@@ -1200,6 +1241,7 @@ export interface SavedItemQuery {
   company_id?: string;
   opportunity_id?: string;
   unread?: boolean;
+  hiring?: boolean;
   page?: number;
   page_size?: number;
 }
@@ -1552,4 +1594,80 @@ export interface ContentSuggestion {
   suggestion: string;
   characters: number;
   based_on_revision: number;
+}
+
+// Live updates, LinkedIn's official API and paired extensions.
+export type AppEventKind = `${"publication" | "linkedin" | "import" | "activity" | "outreach" | "contact" | "content" | "extension"}.${string}`;
+
+export interface AppEvent {
+  id: number;
+  kind: AppEventKind;
+  payload: Record<string, unknown>;
+  at: string;
+}
+
+export interface LinkedInCapability {
+  key: string;
+  label: string;
+  available: boolean;
+  reason: string | null;
+  action: string | null;
+}
+
+export interface LinkedInHealth {
+  configured: boolean;
+  encryption_ready: boolean;
+  account: {
+    name: string | null;
+    email: string | null;
+    picture_url: string | null;
+    status: "connected" | "expired" | "revoked" | "error";
+    scopes: string[];
+    connected_at: string;
+    expires_at: string | null;
+    can_refresh: boolean;
+    last_checked_at: string | null;
+    last_error: string | null;
+  } | null;
+  capabilities: LinkedInCapability[];
+  publications: Record<string, number>;
+  last_published_at: string | null;
+  actions: string[];
+  api_version: string;
+}
+
+export type PublicationStatus = "scheduled" | "publishing" | "published" | "failed" | "needs_check" | "cancelled";
+
+export interface Publication {
+  id: string;
+  post_id: string;
+  post_title: string | null;
+  status: PublicationStatus;
+  status_label: string;
+  scheduled_for: string;
+  next_attempt_at: string;
+  attempts: number;
+  commentary: string;
+  published_at: string | null;
+  published_url: string | null;
+  linkedin_urn: string | null;
+  error_code: string | null;
+  error_message: string | null;
+  created_at: string;
+}
+
+export interface ExtensionInstallation {
+  id: string;
+  name: string;
+  version: string | null;
+  approved_at: string | null;
+  last_seen_at: string | null;
+  expires_at: string | null;
+}
+
+export interface PairingInfo {
+  name: string;
+  version: string | null;
+  created_at: string;
+  expires_at: string;
 }

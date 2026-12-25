@@ -12,7 +12,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.db.base import Base, IdMixin
 
 FEATURES = ("chat", "research", "content", "enrichment")
-KINDS = ("model", "search", "profile")
+KINDS = ("model", "search", "profile", "post")
 
 
 class UsageEvent(IdMixin, Base):

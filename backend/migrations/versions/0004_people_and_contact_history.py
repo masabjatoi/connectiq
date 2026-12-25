@@ -54,7 +54,9 @@ def upgrade() -> None:
         sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
         sa.CheckConstraint(_in("status", STATUSES), name=op.f("ck_people_status")),
         sa.CheckConstraint("score is null or (score >= 0 and score <= 100)", name=op.f("ck_people_score")),
-        sa.ForeignKeyConstraint(["owner_id"], ["users.id"], name=op.f("fk_people_owner_id_users"), ondelete="CASCADE"),
+        sa.ForeignKeyConstraint(
+            ["owner_id"], ["users.id"], name=op.f("fk_people_owner_id_users"), ondelete="CASCADE"
+        ),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_people")),
         sa.UniqueConstraint("owner_id", "profile_key", name="uq_people_owner_key"),
     )
@@ -77,7 +79,9 @@ def upgrade() -> None:
         ),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_contact_events")),
     )
-    op.create_index("ix_contact_events_owner_key", "contact_events", ["owner_id", "profile_key", "occurred_on"])
+    op.create_index(
+        "ix_contact_events_owner_key", "contact_events", ["owner_id", "profile_key", "occurred_on"]
+    )
 
 
 def downgrade() -> None:
