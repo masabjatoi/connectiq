@@ -1306,3 +1306,113 @@ a.today-row:hover .today-title {
   max-width: 100%;
   min-width: 0;
 }
+
+/* ---- Before you're in: sign-in, new password, confirm email ---- */
+.auth-page {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  background: #f5f6f8;
+  padding: 16px;
+}
+.auth-card {
+  width: 100%;
+  max-width: 400px;
+}
+.auth-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.email-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  overflow-wrap: anywhere;
+}
+/* ---- Setup guide ---- */
+.setup-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.setup-step-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 4px 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--ciq-text-2);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.setup-step-head:hover:not(:disabled) .setup-step-title {
+  color: var(--ciq-text);
+}
+.setup-step-head:focus-visible {
+  outline: 2px solid #1f5fbf;
+  outline-offset: 2px;
+}
+.setup-step-head:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+.setup-step-number {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #eceef2;
+  font-size: 13px;
+}
+.setup-step-title {
+  font-size: 15px;
+}
+.is-open .setup-step-title {
+  color: var(--ciq-text);
+  font-weight: 600;
+}
+.is-open .setup-step-number {
+  background: #1f5fbf;
+  color: #fff;
+}
+.is-done .setup-step-number {
+  background: #eaf1fb;
+  color: #1f5fbf;
+}
+.setup-step-note {
+  font-size: 13px;
+}
+.setup-step-body {
+  max-width: 760px;
+  padding: 4px 0 20px 40px;
+}
+@media (max-width: 600px) {
+  .setup-step-body {
+    padding-left: 0;
+  }
+}
+.setup-list {
+  margin: 0 0 16px;
+  padding-left: 20px;
+}
+.setup-list li {
+  margin-bottom: 4px;
+}
+.setup-later {
+  margin-top: 12px;
+  padding-left: 0;
+}
+.setup-end {
+  display: flex;
+  justify-content: flex-end;
+}

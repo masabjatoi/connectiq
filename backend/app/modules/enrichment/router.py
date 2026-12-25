@@ -103,6 +103,7 @@ class StatusOut(BaseModel):
 class ProfileRunIn(BaseModel):
     objective: str | None = Field(None, max_length=60)
     contact_ids: list[uuid.UUID] | None = Field(None, max_length=profiles.MAX_PROFILES)
+    everyone: bool = False  # newest connections first, when neither of the above is given
     limit: int = Field(25, ge=1, le=profiles.MAX_PROFILES)
     redo: bool = False
 
@@ -135,6 +136,7 @@ def enrichment_status(user: User = Depends(current_user), db: Session = Depends(
 def profile_estimate(
     objective: str | None = Query(None, max_length=60),
     contact_id: uuid.UUID | None = None,
+    everyone: bool = False,
     limit: int = Query(25, ge=1, le=profiles.MAX_PROFILES),
     redo: bool = False,
     user: User = Depends(current_user),
@@ -148,6 +150,7 @@ def profile_estimate(
             contact_ids=[contact_id] if contact_id else None,
             limit=limit,
             redo=redo,
+            everyone=everyone,
         )
     )
 
@@ -164,6 +167,7 @@ def start_profile_run(
         contact_ids=body.contact_ids,
         limit=body.limit,
         redo=body.redo,
+        everyone=body.everyone,
     )
     return RunOut.build(run)
 

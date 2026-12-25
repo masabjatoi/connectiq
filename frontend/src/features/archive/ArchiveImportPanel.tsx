@@ -90,8 +90,8 @@ function ResultLine({ imp }: { imp: ArchiveImport }) {
   return <Typography.Text>{parts.join(". ")}.</Typography.Text>;
 }
 
-/** Settings > LinkedIn archive: upload the ZIP, see the preview, apply or discard, and past archive imports. */
-export function ArchiveImportPanel() {
+/** Upload the LinkedIn archive, see the preview, apply or discard, and past archive imports (not when compact). */
+export function ArchiveImportPanel({ compact = false }: { compact?: boolean }) {
   const queryClient = useQueryClient();
   const { message } = AntApp.useApp();
   const imports = useQuery({ queryKey: ["archive-imports"], queryFn: api.archiveImports });
@@ -126,7 +126,11 @@ export function ArchiveImportPanel() {
     <Space direction="vertical" size="middle" style={{ width: "100%" }}>
       <Card size="small">
         <Typography.Paragraph type="secondary" style={{ marginBottom: 12 }}>
-          Upload the ZIP LinkedIn sends when you request your data (Settings & Privacy, Data privacy, Get a copy of your data). ConnectIQ reads messages, invitations and Connections.csv. People are linked to your contacts only by an exact profile URL; everyone else waits in Review matches for you to decide.
+          {compact
+            ? "Upload the ZIP from LinkedIn's email. You see what's in it before anything is imported. "
+            : "Upload the ZIP LinkedIn sends when you request your data (Settings & Privacy, Data privacy, Get a copy of your data). "}
+          ConnectIQ reads messages, invitations and Connections.csv. People are linked to your contacts only by an exact profile URL; everyone else waits in Review matches for you
+          to decide.
         </Typography.Paragraph>
         <Upload.Dragger
           accept=".zip,application/zip"
@@ -172,26 +176,28 @@ export function ArchiveImportPanel() {
         </Card>
       )}
 
-      <Card size="small" className="section" title={<SectionTitle title={"Archive imports"} description="Each archive you uploaded and what it added." />}>
-        <Table<ArchiveImport>
-          rowKey="id"
-          size="small"
-          loading={imports.isFetching}
-          dataSource={imports.data}
-          pagination={false}
-          scroll={{ x: 700 }}
-          locale={{ emptyText: "No archive imported yet." }}
-          columns={[
-            { title: "File", dataIndex: "filename" },
-            { title: "Uploaded", render: (_, i) => showDateTime(i.created_at) },
-            {
-              title: "Status",
-              render: (_, i) => <Tag color={i.status === "applied" ? "green" : i.status === "previewed" ? "gold" : "default"}>{i.status}</Tag>,
-            },
-            { title: "Result", render: (_, i) => (i.status === "applied" ? <ResultLine imp={i} /> : null) },
-          ]}
-        />
-      </Card>
+      {!compact && (
+        <Card size="small" className="section" title={<SectionTitle title={"Archive imports"} description="Each archive you uploaded and what it added." />}>
+          <Table<ArchiveImport>
+            rowKey="id"
+            size="small"
+            loading={imports.isFetching}
+            dataSource={imports.data}
+            pagination={false}
+            scroll={{ x: 700 }}
+            locale={{ emptyText: "No archive imported yet." }}
+            columns={[
+              { title: "File", dataIndex: "filename" },
+              { title: "Uploaded", render: (_, i) => showDateTime(i.created_at) },
+              {
+                title: "Status",
+                render: (_, i) => <Tag color={i.status === "applied" ? "green" : i.status === "previewed" ? "gold" : "default"}>{i.status}</Tag>,
+              },
+              { title: "Result", render: (_, i) => (i.status === "applied" ? <ResultLine imp={i} /> : null) },
+            ]}
+          />
+        </Card>
+      )}
     </Space>
   );
 }

@@ -12,7 +12,7 @@ from app.modules.archive.models import (
     Message,
 )
 from app.modules.audit.models import AuditLog
-from app.modules.auth.models import User, UserSession
+from app.modules.auth.models import AccountToken, User, UserSession
 from app.modules.career.models import InterviewStage, Opportunity, ResumeVersion, SavedItem, SavedMedia
 from app.modules.connections.models import CategoryOverride, Connection, RowIssue
 from app.modules.contacts.models import Company, Contact, ContactFact, Evidence, ImportBatch
@@ -36,6 +36,7 @@ from app.modules.uploads.models import Upload, UploadContent
 from app.modules.usage.models import UsageEvent
 
 __all__ = [
+    "AccountToken",
     "AppEvent",
     "ExtensionInstallation",
     "LinkedInAccount",

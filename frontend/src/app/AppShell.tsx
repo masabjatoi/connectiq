@@ -1,11 +1,12 @@
 import { DownOutlined, LogoutOutlined, MenuFoldOutlined, MenuOutlined, MenuUnfoldOutlined, SettingOutlined, UserOutlined } from "@ant-design/icons";
-import { ApiOutlined } from "@ant-design/icons";
+import { ApiOutlined, CompassOutlined, IdcardOutlined } from "@ant-design/icons";
 import { Button, Drawer, Dropdown, Grid, Menu, Tooltip, Typography } from "antd";
 import type { MenuProps } from "antd";
 import { useEffect, useRef, useState } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 
 import { GlobalSearch } from "../features/activity/GlobalSearch";
+import { EmailNotice } from "../features/auth/EmailConfirmation";
 import { LiveUpdates } from "./LiveUpdates";
 import { NAV, NAV_GROUPS, activeNav } from "./pages";
 
@@ -128,8 +129,10 @@ export function AppShell({ userId, email, onSignOut, signingOut }: { userId: str
               items: [
                 { key: "email", label: <Typography.Text type="secondary">{email}</Typography.Text>, disabled: true },
                 { type: "divider" },
+                { key: "/settings?tab=account", icon: <IdcardOutlined />, label: "Your account" },
                 { key: "/settings", icon: <SettingOutlined />, label: "Settings and imports" },
                 { key: "/integrations", icon: <ApiOutlined />, label: "Integrations" },
+                { key: "/setup", icon: <CompassOutlined />, label: "Setup guide" },
                 { key: "signout", icon: <LogoutOutlined />, label: "Sign out", disabled: signingOut },
               ],
               onClick: ({ key }) => (key === "signout" ? onSignOut() : navigate(key)),
@@ -146,6 +149,7 @@ export function AppShell({ userId, email, onSignOut, signingOut }: { userId: str
         </header>
         <main id={MAIN_SCROLL_ID} ref={main} className="shell-main">
           <div className="shell-content" style={{ padding: desktop ? 24 : 12 }}>
+            <EmailNotice />
             <Outlet />
           </div>
         </main>

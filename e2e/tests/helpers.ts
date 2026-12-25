@@ -3,7 +3,7 @@ import { expect, type APIRequestContext, type Page } from "@playwright/test";
 export const PASSWORD = "e2e-Password-123!";
 const FAKE = "http://localhost:8099";
 
-const CSV = [
+export const CONNECTIONS = [
   "First Name,Last Name,URL,Email Address,Company,Position,Connected On",
   "Ada,Lovelace,https://www.linkedin.com/in/ada-lovelace,ada@example.com,Analytical Engines,Co-Founder & CEO,02 Dec 2026",
   "Grace,Hopper,https://www.linkedin.com/in/grace-hopper,,Navy,Talent Acquisition Specialist,15 Jan 2025",
@@ -25,7 +25,7 @@ export async function register(page: Page): Promise<string> {
 
 export async function importConnections(page: Page, name = "Connections.csv", extra = ""): Promise<void> {
   await page.goto("/settings?tab=imports&import=csv");
-  await page.locator('input[type="file"][accept=".csv"]').setInputFiles({ name, mimeType: "text/csv", buffer: Buffer.from(`${CSV}\n${extra}`) });
+  await page.locator('input[type="file"][accept=".csv"]').setInputFiles({ name, mimeType: "text/csv", buffer: Buffer.from(`${CONNECTIONS}\n${extra}`) });
   await page.getByRole("button", { name: "Process file" }).click();
   await expect(page.getByText(/connections from \d+ rows/)).toBeVisible({ timeout: 30_000 });
 }

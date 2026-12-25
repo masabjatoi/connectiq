@@ -39,6 +39,17 @@ class Settings(BaseSettings):
     allow_registration: bool = True
     login_max_attempts: int = 10
     login_window_seconds: int = 900
+    # Nothing but the account page works until the email is confirmed. Needs the email settings below.
+    require_verified_email: bool = False
+
+    # Email, through any SMTP server: password reset and email confirmation. Off until host and sender are set.
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_username: str | None = None
+    smtp_password: SecretStr | None = None
+    smtp_security: Literal["starttls", "tls", "none"] = "starttls"
+    smtp_timeout_seconds: float = 20.0
+    email_from: str | None = None  # "ConnectIQ <you@example.com>"
 
     # Processing.
     progress_every_rows: int = 500
@@ -127,10 +138,14 @@ class Settings(BaseSettings):
         "linkedin_client_id",
         "linkedin_client_secret",
         "token_encryption_key",
+        "smtp_host",
+        "smtp_username",
+        "smtp_password",
+        "email_from",
         mode="before",
     )
     @classmethod
-    def _empty_price(cls, value: object) -> object:
+    def _empty_is_unset(cls, value: object) -> object:
         return None if isinstance(value, str) and not value.strip() else value
 
     @field_validator("csv_required_columns", "cors_origins", mode="before")

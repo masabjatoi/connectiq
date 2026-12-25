@@ -1,11 +1,15 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button, Result, Spin } from "antd";
+import { useState } from "react";
 import { BrowserRouter, Link, Navigate, Route, Routes } from "react-router-dom";
 
-import { ApiError, api } from "./api/client";
+import { api } from "./api/client";
 import { AppShell } from "./app/AppShell";
 import { ConversationsPage, InsightsPage, MovedTo, OpportunitiesHub, TodayPage } from "./app/hubs";
 import { AuthPage } from "./features/auth/AuthPage";
+import { ConfirmFirstPage } from "./features/auth/EmailConfirmation";
+import { ResetPasswordPage, VerifyEmailPage } from "./features/auth/LinkPages";
+import { forgetAccount, useMe } from "./features/auth/useMe";
 import { ContentPage } from "./features/content/ContentPage";
 import { SavedPostsPage } from "./features/career/SavedPostsPage";
 import { CompaniesPage, CompanyDetailPage } from "./features/companies/CompaniesPage";
@@ -15,26 +19,22 @@ import { PrioritiesPage } from "./features/priorities/PrioritiesPage";
 import { IntegrationsPage } from "./features/integrations/IntegrationsPage";
 import { SearchPage } from "./features/activity/SearchPage";
 import { SettingsPage } from "./features/settings/SettingsPage";
+import { SetupPage } from "./features/setup/SetupGuide";
 
+/** Links from emails open their own page, signed in or not; everything else is the app. */
 export function App() {
+  const [path] = useState(() => window.location.pathname.replace(/\/+$/, ""));
+  if (path === "/verify-email") return <VerifyEmailPage />;
+  if (path === "/reset-password") return <ResetPasswordPage />;
+  return <SignedInApp />;
+}
+
+function SignedInApp() {
   const queryClient = useQueryClient();
-  const me = useQuery({
-    queryKey: ["me"],
-    queryFn: async () => {
-      try {
-        return await api.me();
-      } catch (error) {
-        if (error instanceof ApiError && error.status === 401) return null;
-        throw error;
-      }
-    },
-  });
+  const me = useMe();
   const logout = useMutation({
     mutationFn: api.logout,
-    onSettled: () => {
-      queryClient.clear();
-      queryClient.setQueryData(["me"], null);
-    },
+    onSettled: () => forgetAccount(queryClient),
   });
 
   if (me.isPending) {
@@ -53,6 +53,7 @@ export function App() {
   if (!me.data) {
     return <AuthPage onSignedIn={(user) => queryClient.setQueryData(["me"], user)} />;
   }
+  if (me.data.must_verify_email) return <ConfirmFirstPage user={me.data} onSignOut={() => logout.mutate()} />;
   return (
     <BrowserRouter>
       <Routes>
@@ -66,6 +67,7 @@ export function App() {
           <Route path="outreach" element={<ConversationsPage />} />
           <Route path="follow-ups" element={<Navigate to="/outreach?show=theirs" replace />} />
           <Route path="settings" element={<SettingsPage />} />
+          <Route path="setup" element={<SetupPage />} />
           <Route path="integrations" element={<IntegrationsPage />} />
           <Route path="work" element={<MovedTo to="/" tab="tasks" />} />
           <Route path="activity" element={<MovedTo to="/analytics" tab="history" />} />

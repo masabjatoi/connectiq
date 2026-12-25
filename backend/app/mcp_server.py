@@ -65,7 +65,9 @@ def _owner(db: Session) -> uuid.UUID:
         raise NotConfigured(
             "ConnectIQ's connector is off: set MCP_OWNER_EMAIL to your ConnectIQ login email."
         )
-    owner = db.scalar(select(User.id).where(func.lower(User.email) == email))
+    owner = db.scalar(
+        select(User.id).where(func.lower(User.email) == email, User.deletion_requested_at.is_(None))
+    )
     if owner is None:
         raise NotConfigured("No ConnectIQ account has the email in MCP_OWNER_EMAIL.")
     return owner

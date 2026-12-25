@@ -9,9 +9,10 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
-from app.db.session import get_engine
+from app.db.session import get_engine, unit_of_work
 from app.modules.enrichment import profiles
 from app.modules.enrichment.brightdata import ProviderError, set_source_for_tests
+from app.modules.enrichment.models import EnrichmentRun
 from app.modules.usage.models import UsageEvent
 from tests.conftest import new_client, sign_up
 from tests.helpers import completed_job, row
@@ -229,6 +230,22 @@ def test_top_of_a_ranking(user_client: TestClient, sent: list[Any]) -> None:
     bad = user_client.get(f"{API}/enrichment/profiles/estimate", params={"objective": "world_domination"})
     assert bad.status_code == 422
     assert user_client.get(f"{API}/enrichment/profiles/estimate").status_code == 422
+
+
+def test_everyone_starts_with_the_newest_connections(user_client: TestClient, sent: list[Any]) -> None:
+    completed_job(user_client, ROWS)
+    use(Fake())
+    whole = user_client.get(f"{API}/enrichment/profiles/estimate", params={"everyone": True, "limit": 100})
+    people = [p for p in _by_name(user_client).values() if p["profile_url"]]
+    assert whole.json()["profiles"] == len(people) > 1
+    run = user_client.post(f"{API}/enrichment/profile-runs", json={"everyone": True, "limit": 1}).json()
+    assert run["total"] == 1
+    with get_engine().connect() as conn:
+        dates = conn.execute(select(profiles.Contact.id, profiles.Contact.connected_on)).tuples().all()
+    newest = max(d for _, d in dates if d is not None)
+    with unit_of_work() as db:
+        chosen = db.scalars(select(EnrichmentRun.item_ids)).one()
+    assert dict(dates)[uuid.UUID(chosen[0])] == newest
 
 
 def test_limits_wait_and_a_bad_key_stops(user_client: TestClient, sent: list[Any]) -> None:

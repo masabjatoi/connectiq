@@ -621,6 +621,42 @@ def test_0015_adds_saved_feed_and_follow_up_reason_and_downgrades(scratch_url: s
         engine.dispose()
 
 
+def test_0016_adds_account_basics_and_keeps_existing_accounts_working(scratch_url: str) -> None:
+    config = Config("alembic.ini")
+    command.upgrade(config, "0015")
+    engine = create_engine(scratch_url)
+    busy, empty = str(uuid.uuid4()), str(uuid.uuid4())
+    try:
+        with engine.begin() as conn:
+            for user, address in ((busy, "a@example.com"), (empty, "b@example.com")):
+                conn.execute(
+                    text("INSERT INTO users (id, email, password_hash) VALUES (:u, :e, 'x')"),
+                    {"u": user, "e": address},
+                )
+            conn.execute(
+                text("INSERT INTO contacts (id, owner_id, full_name) VALUES (:i, :u, 'Ada')"),
+                {"i": str(uuid.uuid4()), "u": busy},
+            )
+        command.upgrade(config, "0016")
+        with engine.connect() as conn:
+            rows = conn.execute(
+                text(
+                    "SELECT id::text, setup_finished_at, email_verified_at, deletion_requested_at FROM users"
+                )
+            ).all()
+        by_id = {r[0]: r for r in rows}
+        # Someone who already has people isn't sent back to the start; nobody's address is called proven.
+        assert by_id[busy][1] is not None and by_id[empty][1] is None
+        assert all(r[2] is None and r[3] is None for r in rows)
+        command.downgrade(config, "0015")
+        with engine.connect() as conn:
+            assert conn.scalar(text("SELECT count(*) FROM users")) == 2
+            assert conn.scalar(text("SELECT to_regclass('account_tokens')")) is None
+        command.upgrade(config, "0016")
+    finally:
+        engine.dispose()
+
+
 def test_models_and_migrations_agree(scratch_url: str) -> None:
     """In a fresh process, as Alembic runs: a module missing from app.db.models would look like a table to drop."""
     env = {**os.environ, "DATABASE_URL": scratch_url}

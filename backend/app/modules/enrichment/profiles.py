@@ -117,8 +117,10 @@ def pick(
     contact_ids: list[uuid.UUID] | None,
     limit: int,
     redo: bool,
+    everyone: bool = False,
 ) -> list[uuid.UUID]:
-    """People to look up, best first: the given contacts, or the top of an objective's current ranking."""
+    """People to look up, best first: the given contacts, the top of an objective's current ranking, or everyone,
+    newest connections first."""
     q = select(Contact.id).where(Contact.owner_id == owner_id, Contact.profile_url.is_not(None))
     if not redo:
         state = func.coalesce(Contact.field_status["country"].astext, "unknown")
@@ -136,6 +138,8 @@ def pick(
             .order_by(ContactScore.score.desc(), Contact.id)
         )
         return list(db.scalars(q.limit(limit)))
+    if everyone:
+        return list(db.scalars(q.order_by(Contact.connected_on.desc().nulls_last(), Contact.id).limit(limit)))
     raise UnprocessableError(
         "profiles.no_selection", "Choose an objective's ranking or the people to look up."
     )
@@ -149,8 +153,19 @@ def estimate(
     contact_ids: list[uuid.UUID] | None,
     limit: int,
     redo: bool,
+    everyone: bool = False,
 ) -> dict[str, Any]:
-    n = len(pick(db, owner_id, objective_key=objective_key, contact_ids=contact_ids, limit=limit, redo=redo))
+    n = len(
+        pick(
+            db,
+            owner_id,
+            objective_key=objective_key,
+            contact_ids=contact_ids,
+            limit=limit,
+            redo=redo,
+            everyone=everyone,
+        )
+    )
     price = get_settings().brightdata_price_per_profile
     return {
         "profiles": n,
@@ -170,6 +185,7 @@ def start(
     contact_ids: list[uuid.UUID] | None,
     limit: int,
     redo: bool,
+    everyone: bool = False,
 ) -> EnrichmentRun:
     if get_source() is None:
         raise UnprocessableError(
@@ -191,6 +207,7 @@ def start(
         contact_ids=contact_ids,
         limit=min(limit, MAX_PROFILES),
         redo=redo,
+        everyone=everyone,
     )
     if not ids:
         raise UnprocessableError(

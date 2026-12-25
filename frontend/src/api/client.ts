@@ -2,6 +2,7 @@
 // on every call, and errors turned into ApiError with the server's code and plain message.
 
 import type {
+  AuthOptions,
   ExtensionInstallation,
   LinkedInHealth,
   PairingInfo,
@@ -158,6 +159,13 @@ export const api = {
   login: (email: string, password: string) => request<User>("POST", "/auth/login", { json: { email, password } }),
   register: (email: string, password: string) => request<User>("POST", "/auth/register", { json: { email, password } }),
   logout: () => request<void>("POST", "/auth/logout"),
+  authOptions: () => request<AuthOptions>("GET", "/auth/options"),
+  forgotPassword: (email: string) => request<void>("POST", "/auth/forgot-password", { json: { email } }),
+  resetPassword: (token: string, password: string) => request<User>("POST", "/auth/reset-password", { json: { token, password } }),
+  sendVerification: () => request<void>("POST", "/auth/send-verification"),
+  verifyEmail: (token: string) => request<void>("POST", "/auth/verify-email", { json: { token } }),
+  deleteAccount: (password: string) => request<{ status: string }>("POST", "/auth/delete-account", { json: { password } }),
+  setSetupFinished: (finished: boolean) => request<User>("PUT", "/auth/setup", { json: { finished } }),
 
   /** Built-in categories, then the user's own. */
   categories: () => request<Category[]>("GET", "/categories"),
@@ -299,10 +307,11 @@ export const api = {
   startResearch: (body: ResearchInput) => request<EnrichmentRun>("POST", "/enrichment/runs", { json: body }),
   researchRun: (id: string) => request<EnrichmentRun>("GET", `/enrichment/runs/${id}`),
   stopResearch: (id: string) => request<EnrichmentRun>("POST", `/enrichment/runs/${id}/stop`),
-  profileEstimate: (q: { objective?: string; contactId?: string; limit: number; redo: boolean }) => {
+  profileEstimate: (q: { objective?: string; contactId?: string; everyone?: boolean; limit: number; redo: boolean }) => {
     const params = new URLSearchParams({ limit: String(q.limit), redo: String(q.redo) });
     if (q.objective) params.set("objective", q.objective);
     if (q.contactId) params.set("contact_id", q.contactId);
+    if (q.everyone) params.set("everyone", "true");
     return request<ProfileEstimate>("GET", "/enrichment/profiles/estimate", { params });
   },
   startProfileLookup: (body: ProfileLookupInput) => request<EnrichmentRun>("POST", "/enrichment/profile-runs", { json: body }),
