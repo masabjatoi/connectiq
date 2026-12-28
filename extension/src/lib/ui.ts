@@ -88,11 +88,25 @@ export function connectView(state: State, refresh: (s: State) => void): HTMLElem
   );
 }
 
-/** While a code is showing, ask every few seconds whether it was approved. */
+const POLL_MS = 3_000;
+const LOST_MS = 20_000; // longer than the background script waits for ConnectIQ, so only a lost answer gets here
+
+/** While a code is showing, ask every few seconds whether it was approved. An answer that never comes is asked for again. */
 export function pollPairing(state: State, refresh: (s: State) => void): () => void {
   if (state.kind !== "pairing") return () => undefined;
-  const timer = setTimeout(() => {
-    ask<State>({ type: "collect" }).then(refresh, () => refresh(state));
-  }, 3000);
-  return () => clearTimeout(timer);
+  let done = false;
+  const settle = (s: State) => {
+    if (done) return;
+    stop();
+    refresh(s);
+  };
+  let timer = setTimeout(() => {
+    timer = setTimeout(() => settle(state), LOST_MS);
+    ask<State>({ type: "collect" }).then(settle, () => settle(state));
+  }, POLL_MS);
+  const stop = () => {
+    done = true;
+    clearTimeout(timer);
+  };
+  return stop;
 }
