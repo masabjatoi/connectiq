@@ -88,6 +88,10 @@ class Activity(IdMixin, TimestampMixin, Base):
     company_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("companies.id", ondelete="SET NULL"), index=True
     )
+    # A founder this was done for (public engagement, an introduction), on Founder intelligence.
+    founder_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("founders.id", ondelete="SET NULL"), index=True
+    )
     opportunity_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("opportunities.id", ondelete="SET NULL"), index=True
     )

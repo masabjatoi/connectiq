@@ -9,6 +9,7 @@ import { ApiError, api } from "../../api/client";
 import { ConversationsCard } from "../archive/ConversationsCard";
 import { ContactCareerCard } from "../career/ContactCareerCard";
 import { ContactOutreachCard } from "../outreach/ContactOutreachCard";
+import { ContactResearch } from "../founders/ContactResearch";
 import { StartOutreachButton } from "../outreach/StartOutreachButton";
 import { ContactProfileLookup } from "../priorities/ProfileLookup";
 import { ScoresCard } from "../priorities/ScoresCard";
@@ -177,7 +178,7 @@ const AUDIT_LABEL: Record<string, string> = {
   "contact.created": "Contact created",
 };
 
-const TABS = ["overview", "conversations", "opportunities", "history"] as const;
+const TABS = ["overview", "conversations", "research", "opportunities", "history"] as const;
 type Tab = (typeof TABS)[number];
 
 /** One person: who they are and how each fact is known, then their conversations, opportunities and history. */
@@ -306,6 +307,7 @@ export function ContactDetailPage() {
               </Row>
             ),
           },
+          { key: "research", label: "Research", children: <ContactResearch contactId={c.id} /> },
           { key: "opportunities", label: "Opportunities and saved", children: <ContactCareerCard contactId={c.id} /> },
           {
             key: "history",

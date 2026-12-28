@@ -657,6 +657,41 @@ def test_0016_adds_account_basics_and_keeps_existing_accounts_working(scratch_ur
         engine.dispose()
 
 
+def test_0017_only_adds_founders_and_goes_back_cleanly(scratch_url: str) -> None:
+    config = Config("alembic.ini")
+    command.upgrade(config, "0016")
+    engine = create_engine(scratch_url)
+    user, contact = str(uuid.uuid4()), str(uuid.uuid4())
+    tables = ("founders", "founder_findings", "founder_ideas", "founder_settings")
+    try:
+        with engine.begin() as conn:
+            conn.execute(
+                text("INSERT INTO users (id, email, password_hash) VALUES (:u, 'a@example.com', 'x')"),
+                {"u": user},
+            )
+            conn.execute(
+                text("INSERT INTO contacts (id, owner_id, full_name) VALUES (:i, :u, 'Ada')"),
+                {"i": contact, "u": user},
+            )
+        command.upgrade(config, "0017")
+        with engine.begin() as conn:
+            assert conn.scalar(text("SELECT count(*) FROM founders")) == 0
+            for kind in ("company_research", "founder_research"):
+                conn.execute(
+                    text("INSERT INTO enrichment_runs (id, owner_id, kind) VALUES (:i, :u, :k)"),
+                    {"i": str(uuid.uuid4()), "u": user, "k": kind},
+                )
+        command.downgrade(config, "0016")
+        with engine.connect() as conn:
+            assert conn.scalar(text("SELECT full_name FROM contacts")) == "Ada"
+            # Runs of the kinds 0016 knows are kept.
+            assert conn.scalars(text("SELECT kind FROM enrichment_runs")).all() == ["company_research"]
+            assert not any(conn.scalar(text("SELECT to_regclass(:t)"), {"t": t}) for t in tables)
+        command.upgrade(config, "0017")
+    finally:
+        engine.dispose()
+
+
 def test_models_and_migrations_agree(scratch_url: str) -> None:
     """In a fresh process, as Alembic runs: a module missing from app.db.models would look like a table to drop."""
     env = {**os.environ, "DATABASE_URL": scratch_url}

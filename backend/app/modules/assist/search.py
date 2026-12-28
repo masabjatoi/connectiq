@@ -2,7 +2,7 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Any, Protocol
 
 import httpx
 
@@ -12,6 +12,7 @@ from app.modules.assist.provider import AssistUnavailableError
 
 log = get_logger(__name__)
 SNIPPET_CHARS = 700
+PAGE_CHARS = 6000
 
 
 @dataclass(frozen=True)
@@ -24,17 +25,42 @@ class WebResult:
 class Search(Protocol):
     def search(self, query: str, max_results: int) -> list[WebResult]: ...
 
+    def read(self, urls: list[str]) -> list[WebResult]:
+        """The text of up to five public pages. The search service opens them, never this server."""
+        ...
+
 
 class Tavily:
     def __init__(self, api_key: str, timeout: float, base_url: str = "https://api.tavily.com") -> None:
-        self._url = base_url.rstrip("/") + "/search"
+        self._base = base_url.rstrip("/")
         self._headers = {"Authorization": f"Bearer {api_key}"}
         self._timeout = timeout
 
     def search(self, query: str, max_results: int) -> list[WebResult]:
         body = {"query": query, "max_results": max_results, "search_depth": "basic", "include_answer": False}
+        return [
+            WebResult(
+                title=str(i.get("title") or "")[:200],
+                url=str(i.get("url") or ""),
+                snippet=" ".join(str(i.get("content") or "").split())[:SNIPPET_CHARS],
+            )
+            for i in self._post("/search", body)
+            if str(i.get("url") or "").startswith(("https://", "http://"))
+        ]
+
+    def read(self, urls: list[str]) -> list[WebResult]:
+        items = self._post("/extract", {"urls": urls[:5], "extract_depth": "basic", "format": "text"})
+        return [
+            WebResult(
+                "", str(i.get("url") or ""), " ".join(str(i.get("raw_content") or "").split())[:PAGE_CHARS]
+            )
+            for i in items
+            if i.get("raw_content")
+        ]
+
+    def _post(self, path: str, body: dict[str, Any]) -> list[dict[str, Any]]:
         try:
-            response = httpx.post(self._url, json=body, headers=self._headers, timeout=self._timeout)
+            response = httpx.post(self._base + path, json=body, headers=self._headers, timeout=self._timeout)
         except httpx.HTTPError as exc:
             log.warning("research.search_unreachable", error_type=type(exc).__name__)
             raise AssistUnavailableError(
@@ -48,20 +74,11 @@ class Tavily:
             log.warning("research.search_error", status=response.status_code)
             raise AssistUnavailableError("research.search_error", "The web search failed. Try again.")
         try:
-            items = response.json().get("results") or []
-        except ValueError:
+            return [i for i in response.json().get("results") or [] if isinstance(i, dict)]
+        except (ValueError, AttributeError):
             raise AssistUnavailableError(
                 "research.search_error", "The web search sent an unreadable answer."
             ) from None
-        return [
-            WebResult(
-                title=str(i.get("title") or "")[:200],
-                url=str(i.get("url") or ""),
-                snippet=" ".join(str(i.get("content") or "").split())[:SNIPPET_CHARS],
-            )
-            for i in items
-            if str(i.get("url") or "").startswith(("https://", "http://"))
-        ]
 
 
 _override: Callable[[], Search | None] | None = None

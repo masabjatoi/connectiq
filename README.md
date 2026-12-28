@@ -120,6 +120,10 @@ it shows for everyone the new file still contains. People who are no longer in i
 Outreach bar says how many), and deleting an old upload never deletes them. The Changes tab shows who is new and who
 is gone.
 
+**Founders** lists the founders in your network and, separately, startup founders you don't know yet: what is publicly
+known with its source, ideas, a score that says why, an approach and a drafted message you review and send yourself.
+See [docs/founder-intelligence.md](docs/founder-intelligence.md).
+
 ### What gets skipped or flagged
 
 | Situation | What happens |
@@ -272,6 +276,7 @@ backend/    FastAPI app, Celery worker, Alembic migrations, tests
   app/modules/linkedin     official LinkedIn sign-in, scheduled publishing, what LinkedIn allows
   app/modules/events       live updates for open pages and the extension
   app/modules/extension    pairing the Chrome extension, and what its token can do
+  app/modules/founders     founder research: findings with sources, ideas, scores, approaches, the research agent
   app/modules/assist       the optional chat: model client (provider.py), read-only tools (tools.py),
                            web search (search.py), the tool loop and research (service.py), check command
 frontend/   React + TypeScript + Ant Design, served by nginx (which also proxies /api)

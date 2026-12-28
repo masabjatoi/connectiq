@@ -24,6 +24,7 @@ from app.modules.dashboard.router import router as dashboard_router
 from app.modules.enrichment.router import router as enrichment_router
 from app.modules.events.router import router as events_router
 from app.modules.extension.router import router as extension_router
+from app.modules.founders.router import router as founders_router
 from app.modules.jobs.router import router as jobs_router
 from app.modules.linkedin.router import router as linkedin_router
 from app.modules.outreach.router import router as outreach_router
@@ -71,6 +72,7 @@ def create_app() -> FastAPI:
     app.include_router(archive_router)
     app.include_router(priorities_router)
     app.include_router(outreach_router)
+    app.include_router(founders_router)
     app.include_router(career_router)
     app.include_router(analytics_router)
     app.include_router(activity_router)

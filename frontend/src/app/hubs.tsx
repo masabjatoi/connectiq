@@ -7,6 +7,10 @@ import { AnalyticsPage } from "../features/career/AnalyticsPage";
 import { CareerPage } from "../features/career/CareerPage";
 import { OpportunitiesPage } from "../features/career/OpportunitiesPage";
 import { DashboardPage } from "../features/dashboard/DashboardPage";
+import { FounderDirectory } from "../features/founders/FounderDirectory";
+import { FounderFind } from "../features/founders/FounderFind";
+import { FounderOverview } from "../features/founders/FounderOverview";
+import { FounderPipeline } from "../features/founders/FounderPipeline";
 import { InboxPage } from "../features/outreach/InboxPage";
 import { OutreachPage } from "../features/outreach/OutreachPage";
 
@@ -34,6 +38,20 @@ export function ConversationsPage() {
       tabs={[
         { key: "chats", label: "Chats", content: <InboxPage /> },
         { key: "outreach", label: "Outreach", content: <OutreachPage /> },
+      ]}
+    />
+  );
+}
+
+export function FoundersPage() {
+  return (
+    <TabbedPage
+      path="/founders"
+      tabs={[
+        { key: "overview", label: "Overview", content: <FounderOverview /> },
+        { key: "directory", label: "Directory", content: <FounderDirectory /> },
+        { key: "pipeline", label: "Pipeline", content: <FounderPipeline /> },
+        { key: "research", label: "Find and research", content: <FounderFind /> },
       ]}
     />
   );

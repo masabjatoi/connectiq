@@ -24,6 +24,7 @@ celery_app.conf.update(
         "app.modules.jobs.tasks",
         "app.modules.rules.tasks",
         "app.modules.enrichment.tasks",
+        "app.modules.founders.tasks",
         "app.modules.linkedin.tasks",
         "app.modules.auth.tasks",
     ),

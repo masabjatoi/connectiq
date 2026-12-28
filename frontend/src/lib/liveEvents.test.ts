@@ -8,6 +8,7 @@ describe("live events", () => {
   it("refreshes what the change touched", () => {
     expect(staleKeys("publication.published")).toContain("content");
     expect(staleKeys("outreach.updated")).toContain("inbox");
+    expect(staleKeys("outreach.updated")).toContain("founders");
     expect(staleKeys("something.new" as never)).toEqual([]);
   });
   it("interrupts only for what needs you or what you're waiting for", () => {

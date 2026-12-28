@@ -14,7 +14,8 @@ Check: `docker compose ps` (all healthy) and `curl http://localhost:8080/api/v1/
 
 1. Check out the earlier version and deploy it as above. Migration 0014 only added tables, so older code runs on it.
 2. Only if the tables must go too, while the newer image is still built:
-   `docker compose run --rm migrate alembic downgrade 0015` removes email confirmation and pending reset links; going on to
+   `docker compose run --rm migrate alembic downgrade 0016` deletes the founder research ([details](founder-intelligence.md));
+   `0015` removes email confirmation and pending reset links; going on to
    `0013` **deletes the LinkedIn connection, publication
    history, paired extensions and the event log.** Contacts and posts are not touched.
 3. Last resort, a restore replaces everything since the backup:

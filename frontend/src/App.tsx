@@ -5,7 +5,7 @@ import { BrowserRouter, Link, Navigate, Route, Routes } from "react-router-dom";
 
 import { api } from "./api/client";
 import { AppShell } from "./app/AppShell";
-import { ConversationsPage, InsightsPage, MovedTo, OpportunitiesHub, TodayPage } from "./app/hubs";
+import { ConversationsPage, FoundersPage, InsightsPage, MovedTo, OpportunitiesHub, TodayPage } from "./app/hubs";
 import { AuthPage } from "./features/auth/AuthPage";
 import { ConfirmFirstPage } from "./features/auth/EmailConfirmation";
 import { ResetPasswordPage, VerifyEmailPage } from "./features/auth/LinkPages";
@@ -15,6 +15,7 @@ import { SavedPostsPage } from "./features/career/SavedPostsPage";
 import { CompaniesPage, CompanyDetailPage } from "./features/companies/CompaniesPage";
 import { ContactDetailPage } from "./features/contacts/ContactDetailPage";
 import { ContactsPage } from "./features/contacts/ContactsPage";
+import { FounderDetailPage } from "./features/founders/FounderDetailPage";
 import { PrioritiesPage } from "./features/priorities/PrioritiesPage";
 import { IntegrationsPage } from "./features/integrations/IntegrationsPage";
 import { SearchPage } from "./features/activity/SearchPage";
@@ -63,6 +64,8 @@ function SignedInApp() {
           <Route path="connections/:id" element={<ContactDetailPage />} />
           <Route path="companies" element={<CompaniesPage />} />
           <Route path="companies/:id" element={<CompanyDetailPage />} />
+          <Route path="founders" element={<FoundersPage />} />
+          <Route path="founders/:id" element={<FounderDetailPage />} />
           <Route path="priorities" element={<PrioritiesPage />} />
           <Route path="outreach" element={<ConversationsPage />} />
           <Route path="follow-ups" element={<Navigate to="/outreach?show=theirs" replace />} />
