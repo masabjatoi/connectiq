@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, App, DatePicker, Form, Input, Modal, Radio, Select, Space } from "antd";
 import dayjs, { type Dayjs } from "dayjs";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { ApiError, api } from "../../api/client";
 import type { Ref } from "../../api/types";
 import { localDate } from "../../lib/dates";
+import { useOnOpen } from "../../lib/useOnOpen";
 import { RecordPicker } from "./ActivityForm";
 
 interface Values {
@@ -31,11 +32,10 @@ export function LogMessageForm({ open, onClose, contact: preset }: { open: boole
   const options = useQuery({ queryKey: ["outreach-options"], queryFn: api.outreachOptions, staleTime: Infinity });
   const direction = Form.useWatch("direction", form);
 
-  useEffect(() => {
-    if (!open) return;
+  useOnOpen(open, preset?.id ?? "new", () => {
     setContact(preset ?? null);
     form.setFieldsValue({ channel: "email", direction: "outbound", purpose: "networking", response: "neutral", occurred_at: dayjs() });
-  }, [open, preset, form]);
+  });
 
   const save = useMutation({
     mutationFn: (v: Values) =>

@@ -51,6 +51,15 @@ test("record a conversation from the person's page, and plan a task for them", a
 
   await page.getByRole("button", { name: "Task", exact: false }).last().click();
   await page.getByLabel("Title").fill("Send Grace the notes");
+  // Something else changes meanwhile and the page behind the form refreshes: what was typed stays.
+  const id = page.url().split("/").pop()?.split("?")[0];
+  const added = await page.request.post("/api/v1/activities?today=2026-12-28", {
+    headers: { "X-Requested-With": "ConnectIQ" },
+    data: { kind: "note", title: "Met at the reunion", contact_id: id },
+  });
+  expect(added.status()).toBe(201);
+  await expect(page.getByText("Met at the reunion").first()).toBeVisible();
+  await expect(page.getByLabel("Title")).toHaveValue("Send Grace the notes");
   await page.getByRole("button", { name: "Save", exact: true }).last().click();
   await expect(page.getByText("Send Grace the notes").first()).toBeVisible();
 

@@ -1,12 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { App, DatePicker, Form, Input, Modal, Popconfirm, Button, Radio, Select, Space } from "antd";
 import dayjs, { type Dayjs } from "dayjs";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { ApiError, api } from "../../api/client";
 import type { Activity, ActivityInput, Ref } from "../../api/types";
 import { localDate } from "../../lib/dates";
 import { useDebounced } from "../../lib/useDebounced";
+import { useOnOpen } from "../../lib/useOnOpen";
 
 const TALKS = new Set(["email", "linkedin_dm", "call", "meeting", "recruiter_conversation", "referral", "networking"]);
 
@@ -94,8 +95,7 @@ export function ActivityForm({
   const options = useQuery({ queryKey: ["activity-options"], queryFn: api.activityOptions, staleTime: Infinity });
   const kind = Form.useWatch("kind", form);
 
-  useEffect(() => {
-    if (!open) return;
+  useOnOpen(open, activity?.id ?? "new", () => {
     const a = activity;
     form.setFieldsValue({
       kind: a?.kind ?? preset?.kind ?? "task",
@@ -111,7 +111,7 @@ export function ActivityForm({
     });
     setContact(a?.contact ?? preset?.contact ?? null);
     setCompany(a?.company ?? preset?.company ?? null);
-  }, [open, activity, preset, form]);
+  });
 
   const refresh = () => {
     for (const k of ["activities", "work", "activity-log", "activity-report", "dashboard"]) void qc.invalidateQueries({ queryKey: [k] });
