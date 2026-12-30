@@ -8,6 +8,7 @@ describe("activeNav", () => {
     expect(activeNav("/connections")).toBe("/connections");
     expect(activeNav("/connections/abc")).toBe("/connections");
     expect(activeNav("/companies/xyz")).toBe("/companies");
+    expect(activeNav("/founders/xyz")).toBe("/founders");
   });
 
   it("selects nothing for a page outside the menu", () => {
@@ -17,13 +18,14 @@ describe("activeNav", () => {
 });
 
 describe("pages", () => {
-  it("has nine menu items, each with a title and a description", () => {
+  it("has ten menu items, each with a title and a description", () => {
     expect(NAV.map((n) => n.title)).toEqual([
       "Today",
       "Priorities",
       "Conversations",
       "People",
       "Companies",
+      "Founders",
       "Opportunities",
       "Saved",
       "Content",

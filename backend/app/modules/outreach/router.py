@@ -12,6 +12,7 @@ from app.db.session import get_session
 from app.modules.auth.deps import current_user
 from app.modules.auth.models import User
 from app.modules.contacts.models import Contact
+from app.modules.founders import service as founders
 from app.modules.outreach import inbox, service
 from app.modules.outreach.models import CHANNELS, PURPOSES, STATUSES, OutreachMessage
 from app.modules.outreach.schemas import (
@@ -146,6 +147,7 @@ def log_message(
         today=today,
         opportunity_id=body.opportunity_id,
     )
+    founders.contact_changed(db, user.id, o.contact_id)
     return _full(db, user.id, o.id, today)
 
 
@@ -234,7 +236,9 @@ def mark_sent(
     db: Session = Depends(get_session),
 ) -> MessageOut:
     """Record that you sent this approved message yourself. ConnectIQ does not send it."""
-    return MessageOut.build(service.mark_sent(db, user.id, outreach_id, message_id, body.sent_at))
+    m = service.mark_sent(db, user.id, outreach_id, message_id, body.sent_at)
+    founders.contact_changed(db, user.id, service.get(db, user.id, outreach_id).contact_id)
+    return MessageOut.build(m)
 
 
 @router.post(
@@ -246,11 +250,11 @@ def log_reply(
     user: User = Depends(current_user),
     db: Session = Depends(get_session),
 ) -> MessageOut:
-    return MessageOut.build(
-        service.log_reply(
-            db, user.id, outreach_id, body=body.body, received_at=body.received_at, response=body.response
-        )
+    m = service.log_reply(
+        db, user.id, outreach_id, body=body.body, received_at=body.received_at, response=body.response
     )
+    founders.contact_changed(db, user.id, service.get(db, user.id, outreach_id).contact_id)
+    return MessageOut.build(m)
 
 
 @router.get("/follow-ups", response_model=FollowUpsOut)

@@ -29,7 +29,7 @@ from app.db.base import Base, IdMixin
 from app.modules.contacts.models import FACT_STATUSES, SOURCES
 
 COMPANY_FIELDS = ("industry", "hq_country", "website", "size_band", "description")
-RUN_KINDS = ("company_research", "profile_lookup", "saved_posts")
+RUN_KINDS = ("company_research", "profile_lookup", "saved_posts", "founder_research", "founder_discovery")
 RUN_STATUSES = ("queued", "processing", "completed", "failed", "stopped")
 
 

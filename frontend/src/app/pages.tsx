@@ -12,6 +12,7 @@ import {
   HistoryOutlined,
   MessageOutlined,
   ProfileOutlined,
+  RocketOutlined,
   SearchOutlined,
   SendOutlined,
   SettingOutlined,
@@ -69,6 +70,13 @@ export const PAGES: PageInfo[] = [
     title: "Companies",
     description: "Where your connections work: find who you know at a company, and what it does.",
     icon: <ApartmentOutlined />,
+    group: "Network",
+  },
+  {
+    path: "/founders",
+    title: "Founders",
+    description: "Startup founders worth knowing: what they build, how you could be useful, and how to start.",
+    icon: <RocketOutlined />,
     group: "Network",
   },
   {

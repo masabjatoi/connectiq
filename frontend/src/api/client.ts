@@ -106,6 +106,23 @@ import type {
   Upload,
   User,
 } from "./types";
+import type {
+  ActivityItem as FounderActivityItem,
+  FindingInput,
+  Founder,
+  FounderDetail,
+  FounderInput,
+  FounderOptions,
+  FounderRun,
+  FounderSettings,
+  FounderSummary,
+  FounderUpdate,
+  IdeaInput,
+  PlanInput,
+  ResearchEstimate as FounderEstimate,
+  ResearchInput as FounderResearchInput,
+  Weekly,
+} from "../features/founders/types";
 import { API_BASE, API_CREDENTIALS } from "../lib/apiBase";
 import { resultParams } from "../lib/query";
 
@@ -349,6 +366,35 @@ export const api = {
     return request<Ranking>("GET", "/priorities/ranking", { params });
   },
   contactScores: (id: string) => request<ContactScores>("GET", `/contacts/${id}/scores`),
+  founderOptions: () => request<FounderOptions>("GET", "/founders/options"),
+  founders: (query: object) => request<Page<Founder>>("GET", "/founders", { params: queryParams(query) }),
+  founder: (id: string) => request<FounderDetail>("GET", `/founders/${id}`),
+  addFounder: (body: FounderInput) => request<FounderDetail>("POST", "/founders", { json: body }),
+  updateFounder: (id: string, body: FounderUpdate) => request<FounderDetail>("PATCH", `/founders/${id}`, { json: body }),
+  deleteFounder: (id: string) => request<void>("DELETE", `/founders/${id}`),
+  addFinding: (id: string, body: FindingInput) => request<FounderDetail>("POST", `/founders/${id}/findings`, { json: body }),
+  replaceFinding: (id: string, findingId: string, body: FindingInput) =>
+    request<FounderDetail>("PUT", `/founders/${id}/findings/${findingId}`, { json: body }),
+  removeFinding: (id: string, findingId: string) => request<FounderDetail>("DELETE", `/founders/${id}/findings/${findingId}`),
+  addIdea: (id: string, body: IdeaInput) => request<FounderDetail>("POST", `/founders/${id}/ideas`, { json: body }),
+  editIdea: (id: string, ideaId: string, body: IdeaInput) => request<FounderDetail>("PUT", `/founders/${id}/ideas/${ideaId}`, { json: body }),
+  removeIdea: (id: string, ideaId: string) => request<FounderDetail>("DELETE", `/founders/${id}/ideas/${ideaId}`),
+  savePlan: (id: string, body: PlanInput) => request<FounderDetail>("PUT", `/founders/${id}/plan`, { json: body }),
+  draftFounderMessage: (id: string, today: string) =>
+    request<{ outreach_id: string }>("POST", `/founders/${id}/draft`, { params: new URLSearchParams({ today }) }),
+  logEngagement: (id: string, body: { what: string; details: string | null; on: string }) =>
+    request<FounderDetail>("POST", `/founders/${id}/engagements`, { json: body }),
+  founderSummary: (today: string) => request<FounderSummary>("GET", "/founders/summary", { params: new URLSearchParams({ today }) }),
+  founderWeekly: (today: string, hours: number | null) => request<Weekly>("GET", "/founders/weekly", { params: queryParams({ today, hours }) }),
+  founderActivity: () => request<FounderActivityItem[]>("GET", "/founders/activity"),
+  compareFounders: (ids: string[]) => request<FounderDetail[]>("GET", "/founders/compare", { params: queryParams({ ids }) }),
+  founderSettings: () => request<FounderSettings>("GET", "/founders/settings"),
+  saveFounderSettings: (body: FounderSettings) => request<FounderSettings>("PUT", "/founders/settings", { json: body }),
+  estimateFounderResearch: (body: FounderResearchInput) => request<FounderEstimate>("POST", "/founders/research/estimate", { json: body }),
+  startFounderResearch: (body: FounderResearchInput) => request<FounderRun>("POST", "/founders/research", { json: body }),
+  discoverFounders: (body: { place: string; sector?: string }) => request<FounderRun>("POST", "/founders/discover", { json: body }),
+  founderRuns: () => request<FounderRun[]>("GET", "/founders/runs"),
+
   outreachOptions: () => request<OutreachOptions>("GET", "/outreach/options"),
   outreachList: (today: string, q: OutreachQuery) => {
     const params = new URLSearchParams({ today });
@@ -448,7 +494,9 @@ export function plainParams(q: Record<string, string | number | boolean | undefi
 }
 
 /** Query string for the contacts list: repeated keys for lists, nothing for empty values. */
-export function contactParams(q: ContactQuery): URLSearchParams {
+export const contactParams = (q: ContactQuery): URLSearchParams => queryParams(q);
+
+function queryParams(q: object): URLSearchParams {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(q)) {
     if (value === undefined || value === null || value === "") continue;

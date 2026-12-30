@@ -20,6 +20,7 @@ from app.modules.content.models import ContentPost, ContentRevision
 from app.modules.enrichment.models import CompanyFact, EnrichmentRun
 from app.modules.events.models import AppEvent
 from app.modules.extension.models import ExtensionInstallation
+from app.modules.founders.models import Finding, Founder, FounderSettings, Idea
 from app.modules.jobs.models import ProcessingJob
 from app.modules.linkedin.models import LinkedInAccount, LinkedInPublication, PublicationEvent
 from app.modules.outreach.models import Outreach, OutreachMessage
@@ -44,6 +45,10 @@ __all__ = [
     "PublicationEvent",
     "CompanyFact",
     "EnrichmentRun",
+    "Finding",
+    "Founder",
+    "FounderSettings",
+    "Idea",
     "Activity",
     "ContentPost",
     "ContentRevision",

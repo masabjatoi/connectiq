@@ -1,7 +1,6 @@
 """Celery entry points for background runs: one batch or step per task, then the next one is queued."""
 
 import uuid
-from types import ModuleType
 from typing import Any
 
 from redis.exceptions import ConnectionError as RedisConnectionError
@@ -36,7 +35,7 @@ def research_companies(self: Any, run_id: str) -> str:
     return "more" if more else "done"
 
 
-def _next_step(task: Any, run_id: str, steps: ModuleType, what: str) -> str:
+def next_step(task: Any, run_id: str, steps: Any, what: str) -> str:
     """One step of a step-by-step run; queues the next step after the wait the step asks for."""
     try:
         wait = steps.step(uuid.UUID(run_id))
@@ -60,9 +59,9 @@ def _next_step(task: Any, run_id: str, steps: ModuleType, what: str) -> str:
 
 @celery_app.task(bind=True, name=profiles.TASK, max_retries=8)
 def lookup_profiles(self: Any, run_id: str) -> str:
-    return _next_step(self, run_id, profiles, "profiles")
+    return next_step(self, run_id, profiles, "profiles")
 
 
 @celery_app.task(bind=True, name=saved_posts.TASK, max_retries=8)
 def collect_saved_posts(self: Any, run_id: str) -> str:
-    return _next_step(self, run_id, saved_posts, "saved_posts")
+    return next_step(self, run_id, saved_posts, "saved_posts")
